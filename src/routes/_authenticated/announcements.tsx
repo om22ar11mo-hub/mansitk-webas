@@ -46,6 +46,14 @@ function Announcements() {
                   </span>
                 )}
               </div>
+              {a.image_url && (
+                <img
+                  src={a.image_url}
+                  alt={a.title}
+                  loading="lazy"
+                  className="mt-3 max-h-64 w-full rounded-xl object-cover"
+                />
+              )}
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{a.content}</p>
               <p className="mt-2 text-[11px] text-muted-foreground">
                 {new Date(a.created_at).toLocaleDateString("ar-EG")}
