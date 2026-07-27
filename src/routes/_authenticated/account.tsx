@@ -7,6 +7,8 @@ import { AppShell } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DEVELOPERS } from "@/lib/consts";
+import { PRESET_AVATARS } from "@/lib/avatars";
+import { Lock } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
@@ -26,6 +28,11 @@ function Account() {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // moderators login (hidden until requested)
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [adminEmail, setAdminEmail] = useState("");
+  const [adminPass, setAdminPass] = useState("");
+
   async function changeName() {
     if (!name.trim() || !user) return;
     setBusy(true);
@@ -35,6 +42,14 @@ function Account() {
     setName("");
     await refreshProfile();
     toast.success("تم تغيير الاسم ✅");
+  }
+
+  async function saveAvatarUrl(url: string) {
+    if (!user) return;
+    const { error } = await supabase.from("profiles").update({ avatar_url: url }).eq("id", user.id);
+    if (error) return toast.error("تعذّر حفظ الصورة");
+    await refreshProfile();
+    toast.success("تم تغيير الصورة ✅");
   }
 
   async function changeAvatar(file: File) {
@@ -49,14 +64,23 @@ function Account() {
     const { data: signed } = await supabase.storage
       .from("avatars")
       .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ avatar_url: signed?.signedUrl ?? null })
-      .eq("id", user.id);
+    await saveAvatarUrl(signed?.signedUrl ?? "");
     setBusy(false);
-    if (error) return toast.error("تعذّر حفظ الصورة");
-    await refreshProfile();
-    toast.success("تم تغيير الصورة ✅");
+  }
+
+  async function adminLogin(e: React.FormEvent) {
+    e.preventDefault();
+    if (!adminEmail.trim() || !adminPass) return toast.error("البريد وكلمة المرور مطلوبان");
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithPassword({
+      email: adminEmail.trim().toLowerCase(),
+      password: adminPass,
+    });
+    setBusy(false);
+    if (error) return toast.error("بيانات الدخول غير صحيحة");
+    setAdminPass("");
+    toast.success("مرحباً بك أيها المشرف 🛡️");
+    router.navigate({ to: "/admin" });
   }
 
   return (
@@ -70,7 +94,9 @@ function Account() {
           )}
         </span>
         <p className="mt-3 text-xl font-extrabold">{profile?.name ?? "—"}</p>
-        <p className="text-sm text-muted-foreground">طالب مسجَّل في ابدأ للتعلم</p>
+        <p className="text-sm text-muted-foreground">
+          {isAdmin ? "مشرف في ابدأ للتعلم" : "طالب مسجَّل في ابدأ للتعلم"}
+        </p>
         <p className="mt-1 text-xs text-muted-foreground">📱 {profile?.phone ?? "—"}</p>
         <p className="text-xs text-muted-foreground">🎓 {profile?.grade ?? "—"}</p>
         <p className="mt-1 text-[11px] text-muted-foreground" dir="ltr">
@@ -85,8 +111,28 @@ function Account() {
             تغيير الاسم
           </Button>
         </div>
+
+        <div>
+          <span className="mb-2 block text-sm font-semibold">اختر أفاتار جاهز</span>
+          <div className="grid grid-cols-3 gap-3">
+            {PRESET_AVATARS.map((src) => (
+              <button
+                key={src}
+                type="button"
+                disabled={busy}
+                onClick={() => void saveAvatarUrl(src)}
+                className={`overflow-hidden rounded-full border-2 transition ${
+                  profile?.avatar_url === src ? "border-primary" : "border-border hover:border-primary/60"
+                }`}
+              >
+                <img src={src} alt="أفاتار" loading="lazy" width={512} height={512} className="size-full object-cover" />
+              </button>
+            ))}
+          </div>
+        </div>
+
         <label className="block">
-          <span className="mb-1 block text-sm font-semibold">تغيير الصورة</span>
+          <span className="mb-1 block text-sm font-semibold">أو ارفع صورة من جهازك</span>
           <Input
             type="file"
             accept="image/*"
@@ -97,6 +143,7 @@ function Account() {
             }}
           />
         </label>
+
         <Button asChild variant="secondary" className="w-full">
           <Link to="/support">🎧 الدعم الفني</Link>
         </Button>
@@ -121,10 +168,37 @@ function Account() {
         ))}
       </div>
 
-      {isAdmin && (
+      {isAdmin ? (
         <Button asChild className="mt-5 w-full">
           <Link to="/admin">🛡️ لوحة الإدارة (للمشرفين فقط)</Link>
         </Button>
+      ) : (
+        <div className="mt-5">
+          <Button variant="secondary" className="w-full" onClick={() => setShowAdmin((v) => !v)}>
+            <Lock className="ml-1 size-4" /> دخول المشرفين فقط
+          </Button>
+          {showAdmin && (
+            <form onSubmit={adminLogin} className="mt-3 space-y-3 rounded-2xl bg-card p-4 shadow-card">
+              <p className="text-center text-sm text-muted-foreground">🔒 منطقة محمية</p>
+              <Input
+                type="email"
+                dir="ltr"
+                placeholder="البريد الإلكتروني"
+                value={adminEmail}
+                onChange={(e) => setAdminEmail(e.target.value)}
+              />
+              <Input
+                type="password"
+                placeholder="كلمة المرور"
+                value={adminPass}
+                onChange={(e) => setAdminPass(e.target.value)}
+              />
+              <Button type="submit" disabled={busy} className="w-full">
+                🔓 دخول
+              </Button>
+            </form>
+          )}
+        </div>
       )}
 
       <Button
