@@ -37,10 +37,10 @@ function Library() {
     q.trim() ? `${b.title} ${b.subject}`.includes(q.trim()) : true,
   );
 
-  async function open(id: string, url: string) {
+  function open(url: string) {
     window.open(url, "_blank", "noreferrer");
-    await supabase.rpc as unknown; // no-op guard
   }
+
 
   return (
     <AppShell>
