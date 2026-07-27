@@ -42,10 +42,6 @@ function AuthPage() {
   const [grade, setGrade] = useState("");
   const [pass, setPass] = useState("");
 
-  // admin login
-  const [adminEmail, setAdminEmail] = useState("");
-  const [adminPass, setAdminPass] = useState("");
-
   useEffect(() => {
     if (!loading && user) navigate({ to: "/" });
   }, [loading, user, navigate]);
@@ -102,22 +98,6 @@ function AuthPage() {
     navigate({ to: "/" });
   }
 
-  async function adminLogin(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: adminEmail.trim().toLowerCase(),
-      password: adminPass,
-    });
-    setBusy(false);
-    if (error) {
-      toast.error("بيانات الدخول غير صحيحة");
-      return;
-    }
-    toast.success("مرحباً بك أيها المشرف 🛡️");
-    navigate({ to: "/admin" });
-  }
-
   return (
     <div className="min-h-screen bg-background">
       <header className="bg-header-gradient px-4 py-6 text-center shadow-card">
@@ -127,10 +107,9 @@ function AuthPage() {
 
       <div className="mx-auto max-w-md px-4 py-6">
         <Tabs defaultValue="login">
-          <TabsList className="grid w-full grid-cols-3 bg-surface">
+          <TabsList className="grid w-full grid-cols-2 bg-surface">
             <TabsTrigger value="login">دخول</TabsTrigger>
             <TabsTrigger value="signup">حساب جديد</TabsTrigger>
-            <TabsTrigger value="admin">مشرف</TabsTrigger>
           </TabsList>
 
           <TabsContent value="login">
@@ -189,28 +168,6 @@ function AuthPage() {
             </form>
           </TabsContent>
 
-          <TabsContent value="admin">
-            <form onSubmit={adminLogin} className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
-              <div className="text-center text-4xl">🔒</div>
-              <h2 className="text-center text-lg font-bold">دخول المشرفين</h2>
-              <p className="text-center text-sm text-muted-foreground">منطقة محمية</p>
-              <Input
-                type="email"
-                placeholder="البريد الإلكتروني"
-                value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
-              />
-              <Input
-                type="password"
-                placeholder="كلمة المرور"
-                value={adminPass}
-                onChange={(e) => setAdminPass(e.target.value)}
-              />
-              <Button type="submit" disabled={busy} className="w-full">
-                🔓 دخول
-              </Button>
-            </form>
-          </TabsContent>
         </Tabs>
       </div>
     </div>

@@ -38,8 +38,12 @@ function Teachers() {
         <div className="space-y-3">
           {(data ?? []).map((t) => (
             <div key={t.id} className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-card">
-              <span className="flex size-12 items-center justify-center rounded-full bg-primary/20 text-2xl">
-                {t.icon || "🎬"}
+              <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/20 text-2xl">
+                {t.icon_url ? (
+                  <img src={t.icon_url} alt={t.subject} loading="lazy" className="size-full object-cover" />
+                ) : (
+                  t.icon || "🎬"
+                )}
               </span>
               <div className="flex-1">
                 <p className="font-bold">{t.name}</p>

@@ -1,0 +1,96 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const addAdminSchema = z.object({
+  email: z.string().trim().email().max(255),
+  password: z.string().min(6).max(72),
+  name: z.string().trim().min(1).max(100),
+});
+
+async function assertAdmin(context: { supabase: any; userId: string }) {
+  const { data, error } = await context.supabase.rpc("has_role", {
+    _user_id: context.userId,
+    _role: "admin",
+  });
+  if (error || !data) throw new Error("Forbidden");
+}
+
+/** Grants admin role to an existing account, or creates the account then grants it. */
+export const addAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => addAdminSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const email = data.email.toLowerCase();
+    let userId: string | null = null;
+
+    const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    const existing = list?.users?.find((u) => u.email?.toLowerCase() === email);
+    if (existing) {
+      userId = existing.id;
+    } else {
+      const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+        email,
+        password: data.password,
+        email_confirm: true,
+        user_metadata: { name: data.name },
+      });
+      if (createErr || !created.user) throw new Error(createErr?.message ?? "تعذّر إنشاء الحساب");
+      userId = created.user.id;
+    }
+
+    await supabaseAdmin
+      .from("profiles")
+      .upsert({ id: userId, name: data.name }, { onConflict: "id" });
+
+    const { error: roleErr } = await supabaseAdmin
+      .from("user_roles")
+      .upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id,role" });
+    if (roleErr) throw new Error(roleErr.message);
+
+    return { ok: true, userId };
+  });
+
+/** Lists all admins (id, name, email) for the moderators panel. */
+export const listAdmins = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: roles } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "admin");
+    const ids = (roles ?? []).map((r) => r.user_id);
+    if (ids.length === 0) return [] as { id: string; name: string; email: string }[];
+
+    const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    const { data: profiles } = await supabaseAdmin.from("profiles").select("id, name").in("id", ids);
+
+    return ids.map((id) => ({
+      id,
+      name: profiles?.find((p) => p.id === id)?.name || "مشرف",
+      email: list?.users?.find((u) => u.id === id)?.email ?? "",
+    }));
+  });
+
+/** Removes the admin role from a user (cannot remove yourself). */
+export const removeAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ userId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    if (data.userId === context.userId) throw new Error("لا يمكنك إزالة نفسك");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("user_roles")
+      .delete()
+      .eq("user_id", data.userId)
+      .eq("role", "admin");
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
