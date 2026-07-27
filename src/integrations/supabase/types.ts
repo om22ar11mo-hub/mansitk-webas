@@ -14,16 +14,292 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      activity: {
+        Row: {
+          created_at: string
+          detail: string | null
+          event: string
+          id: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          detail?: string | null
+          event: string
+          id?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: string | null
+          event?: string
+          id?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      announcements: {
+        Row: {
+          content: string
+          created_at: string
+          created_by: string
+          id: string
+          pinned: boolean
+          title: string
+          type: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          pinned?: boolean
+          title: string
+          type?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          pinned?: boolean
+          title?: string
+          type?: string
+        }
+        Relationships: []
+      }
+      books: {
+        Row: {
+          created_at: string
+          created_by: string
+          download_count: number
+          file_url: string
+          id: string
+          subject: string
+          title: string
+          view_count: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          download_count?: number
+          file_url: string
+          id?: string
+          subject: string
+          title: string
+          view_count?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          download_count?: number
+          file_url?: string
+          id?: string
+          subject?: string
+          title?: string
+          view_count?: number
+        }
+        Relationships: []
+      }
+      chat_messages: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          text: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name?: string
+          text: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          text?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      hadiths: {
+        Row: {
+          created_at: string
+          id: string
+          ref: string
+          tafsir: string | null
+          text: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          ref: string
+          tafsir?: string | null
+          text: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ref?: string
+          tafsir?: string | null
+          text?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          banned: boolean
+          created_at: string
+          grade: string | null
+          id: string
+          name: string
+          phone: string | null
+        }
+        Insert: {
+          avatar_url?: string | null
+          banned?: boolean
+          created_at?: string
+          grade?: string | null
+          id: string
+          name?: string
+          phone?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          banned?: boolean
+          created_at?: string
+          grade?: string | null
+          id?: string
+          name?: string
+          phone?: string | null
+        }
+        Relationships: []
+      }
+      quran_verses: {
+        Row: {
+          created_at: string
+          id: string
+          ref: string
+          tafsir: string | null
+          text: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          ref: string
+          tafsir?: string | null
+          text: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ref?: string
+          tafsir?: string | null
+          text?: string
+        }
+        Relationships: []
+      }
+      support_tickets: {
+        Row: {
+          admin_reply: string | null
+          created_at: string
+          id: string
+          message: string
+          replied_at: string | null
+          status: string
+          student_name: string
+          subject: string
+          user_id: string
+        }
+        Insert: {
+          admin_reply?: string | null
+          created_at?: string
+          id?: string
+          message: string
+          replied_at?: string | null
+          status?: string
+          student_name?: string
+          subject: string
+          user_id: string
+        }
+        Update: {
+          admin_reply?: string | null
+          created_at?: string
+          id?: string
+          message?: string
+          replied_at?: string | null
+          status?: string
+          student_name?: string
+          subject?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      youtube_links: {
+        Row: {
+          created_at: string
+          icon: string
+          id: string
+          name: string
+          subject: string
+          url: string
+        }
+        Insert: {
+          created_at?: string
+          icon?: string
+          id?: string
+          name: string
+          subject: string
+          url: string
+        }
+        Update: {
+          created_at?: string
+          icon?: string
+          id?: string
+          name?: string
+          subject?: string
+          url?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_admin: { Args: never; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "student"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +426,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "student"],
+    },
   },
 } as const
