@@ -38,7 +38,7 @@ function Home() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("books")
-        .select("id, title, subject, file_path, created_at")
+        .select("id, title, subject, file_url, created_at")
         .order("created_at", { ascending: false })
         .limit(6);
       if (error) throw error;
@@ -128,9 +128,9 @@ function Home() {
           {(teachers ?? []).map((t) => (
             <div key={t.id} className="flex flex-col items-center gap-2 rounded-2xl bg-card p-3 text-center">
               <span className="flex size-14 items-center justify-center rounded-full bg-primary/25 text-xl font-bold text-primary">
-                {t.teacher_name.replace("مستر", "").trim()[0]}
+                {t.name.replace("مستر", "").trim()[0]}
               </span>
-              <p className="text-xs font-bold leading-tight">{t.teacher_name}</p>
+              <p className="text-xs font-bold leading-tight">{t.name}</p>
               <p className="text-[11px] text-muted-foreground">{t.subject}</p>
               <Button asChild size="sm" variant="destructive" className="h-7 w-full text-xs">
                 <a href={t.url} target="_blank" rel="noreferrer">
