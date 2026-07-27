@@ -549,6 +549,85 @@ function Admin() {
             ))}
           </div>
         </TabsContent>
+
+        {/* MODERATORS */}
+        <TabsContent value="mods" className="space-y-4">
+          <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
+            <h3 className="font-extrabold">🛡️ إضافة مشرف جديد</h3>
+            <p className="text-xs text-muted-foreground">
+              لو الحساب موجود بالفعل هيتحوّل لمشرف، ولو مش موجود هيتعمل له حساب جديد بالبيانات دي.
+            </p>
+            <Input placeholder="اسم المشرف" value={mName} onChange={(e) => setMName(e.target.value)} />
+            <Input
+              type="email"
+              dir="ltr"
+              placeholder="البريد الإلكتروني"
+              value={mEmail}
+              onChange={(e) => setMEmail(e.target.value)}
+            />
+            <Input
+              type="password"
+              placeholder="كلمة المرور (6 أحرف على الأقل)"
+              value={mPass}
+              onChange={(e) => setMPass(e.target.value)}
+            />
+            <Button
+              className="w-full"
+              disabled={busy}
+              onClick={async () => {
+                if (!mName.trim() || !mEmail.trim() || mPass.length < 6)
+                  return toast.error("كل الحقول مطلوبة وكلمة المرور 6 أحرف على الأقل");
+                setBusy(true);
+                try {
+                  await callAddAdmin({
+                    data: { name: mName.trim(), email: mEmail.trim(), password: mPass },
+                  });
+                  setMName("");
+                  setMEmail("");
+                  setMPass("");
+                  toast.success("تمت إضافة المشرف ✅");
+                  admins.refetch();
+                } catch {
+                  toast.error("تعذّرت إضافة المشرف");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              إضافة مشرف
+            </Button>
+          </div>
+
+          <div className="space-y-2">
+            {(admins.data ?? []).map((a) => (
+              <div key={a.id} className="flex items-center justify-between rounded-xl bg-card p-3">
+                <div>
+                  <p className="font-bold">{a.name}</p>
+                  <p className="text-xs text-muted-foreground" dir="ltr">
+                    {a.email}
+                  </p>
+                </div>
+                {a.id !== user?.id && (
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={async () => {
+                      try {
+                        await callRemoveAdmin({ data: { userId: a.id } });
+                        toast.success("تم إلغاء الإشراف");
+                        admins.refetch();
+                      } catch {
+                        toast.error("تعذّر التعديل");
+                      }
+                    }}
+                  >
+                    إلغاء الإشراف
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </TabsContent>
       </Tabs>
     </AppShell>
   );
