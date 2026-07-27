@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_authenticated/hadith")({
       { property: "og:description", content: "أحاديث نبوية مختارة مع الشرح." },
     ],
   }),
-  component: Hadith;
+  component: Hadith,
 });
 
 function Hadith() {
