@@ -103,11 +103,10 @@ function Admin() {
       setBusy(false);
       return toast.error("تعذّر رفع الملف");
     }
-    const { data: pub } = supabase.storage.from("books").getPublicUrl(path);
     const { error } = await supabase.from("books").insert({
       title: title.trim(),
       subject: subject.trim(),
-      file_url: pub.publicUrl,
+      file_url: path,
       created_by: user.id,
     });
     setBusy(false);
