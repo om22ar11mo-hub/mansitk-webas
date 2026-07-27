@@ -520,9 +520,18 @@ function Admin() {
           <div className="space-y-2">
             {(links.data ?? []).map((l) => (
               <div key={l.id} className="flex items-center justify-between rounded-xl bg-card p-3">
-                <div>
-                  <p className="font-bold">{l.name}</p>
-                  <p className="text-xs text-muted-foreground">{l.subject}</p>
+                <div className="flex items-center gap-2">
+                  <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/20 text-xl">
+                    {l.icon_url ? (
+                      <img src={l.icon_url} alt={l.subject} loading="lazy" className="size-full object-cover" />
+                    ) : (
+                      l.icon || "🎬"
+                    )}
+                  </span>
+                  <div>
+                    <p className="font-bold">{l.name}</p>
+                    <p className="text-xs text-muted-foreground">{l.subject}</p>
+                  </div>
                 </div>
                 <Button
                   size="sm"
