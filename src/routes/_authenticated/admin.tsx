@@ -475,20 +475,42 @@ function Admin() {
             <Input placeholder="اسم المدرس" value={tName} onChange={(e) => setTName(e.target.value)} />
             <Input placeholder="المادة" value={tSubject} onChange={(e) => setTSubject(e.target.value)} />
             <Input placeholder="رابط القناة" dir="ltr" value={tUrl} onChange={(e) => setTUrl(e.target.value)} />
+            <label className="block text-xs text-muted-foreground">
+              لوجو المادة (صورة من الجهاز — اختياري)
+              <Input
+                type="file"
+                accept="image/*"
+                className="mt-1"
+                onChange={(e) => setTIcon(e.target.files?.[0] ?? null)}
+              />
+            </label>
             <Button
               className="w-full"
+              disabled={busy}
               onClick={async () => {
                 if (!tName.trim() || !tSubject.trim() || !tUrl.trim())
                   return toast.error("كل الحقول مطلوبة");
-                const { error } = await supabase
-                  .from("youtube_links")
-                  .insert({ name: tName.trim(), subject: tSubject.trim(), url: tUrl.trim() });
-                if (error) return toast.error("تعذّر الحفظ");
-                setTName("");
-                setTSubject("");
-                setTUrl("");
-                toast.success("تمت الإضافة ✅");
-                qc.invalidateQueries({ queryKey: ["youtube_links"] });
+                setBusy(true);
+                try {
+                  const iconUrl = tIcon ? await uploadImage(tIcon, "teachers") : null;
+                  const { error } = await supabase.from("youtube_links").insert({
+                    name: tName.trim(),
+                    subject: tSubject.trim(),
+                    url: tUrl.trim(),
+                    icon_url: iconUrl,
+                  });
+                  if (error) throw new Error(error.message);
+                  setTName("");
+                  setTSubject("");
+                  setTUrl("");
+                  setTIcon(null);
+                  toast.success("تمت الإضافة ✅");
+                  qc.invalidateQueries({ queryKey: ["youtube_links"] });
+                } catch {
+                  toast.error("تعذّر الحفظ");
+                } finally {
+                  setBusy(false);
+                }
               }}
             >
               إضافة اللينك
