@@ -46,10 +46,12 @@ function Account() {
       setBusy(false);
       return toast.error("تعذّر رفع الصورة");
     }
-    const { data } = supabase.storage.from("avatars").getPublicUrl(path);
+    const { data: signed } = await supabase.storage
+      .from("avatars")
+      .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
     const { error } = await supabase
       .from("profiles")
-      .update({ avatar_url: data.publicUrl })
+      .update({ avatar_url: signed?.signedUrl ?? null })
       .eq("id", user.id);
     setBusy(false);
     if (error) return toast.error("تعذّر حفظ الصورة");

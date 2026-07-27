@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
@@ -37,8 +38,13 @@ function Library() {
     q.trim() ? `${b.title} ${b.subject}`.includes(q.trim()) : true,
   );
 
-  function open(url: string) {
-    window.open(url, "_blank", "noreferrer");
+  async function open(path: string) {
+    const { data, error } = await supabase.storage.from("books").createSignedUrl(path, 60 * 60);
+    if (error || !data) {
+      toast.error("تعذّر فتح الملف");
+      return;
+    }
+    window.open(data.signedUrl, "_blank", "noreferrer");
   }
 
 
