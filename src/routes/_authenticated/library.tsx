@@ -66,7 +66,7 @@ function Library() {
                   <p className="text-xs text-muted-foreground">{b.subject}</p>
                 </div>
               </div>
-              <Button className="mt-3 w-full" onClick={() => open(b.id, b.file_url)}>
+              <Button className="mt-3 w-full" onClick={() => open(b.file_url)}>
                 <Download className="size-4" /> فتح / تحميل
               </Button>
             </div>
