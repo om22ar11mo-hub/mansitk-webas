@@ -1,0 +1,146 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { Search, FileText } from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/")({
+  head: () => ({
+    meta: [
+      { title: "الرئيسية | ابدأ للتعلم" },
+      { name: "description", content: "الصفحة الرئيسية لمنصة ابدأ للتعلم: الكتب، المدرسون، الآيات والأحاديث." },
+      { property: "og:title", content: "الرئيسية | ابدأ للتعلم" },
+      { property: "og:description", content: "كل أدوات التعلم في مكان واحد على منصة ابدأ للتعلم." },
+    ],
+  }),
+  component: Home,
+});
+
+const TILES = [
+  { to: "/teachers", label: "المدرسون المميزون", icon: "👨‍🏫", cls: "bg-chart-1/20 text-chart-1" },
+  { to: "/library", label: "مكتبة الملفات", icon: "📚", cls: "bg-accent/20 text-accent" },
+  { to: "/quran", label: "آيات قرآنية", icon: "🕌", cls: "bg-success/20 text-success" },
+  { to: "/hadith", label: "أحاديث شريفة", icon: "📖", cls: "bg-primary/25 text-primary" },
+  { to: "/announcements", label: "الإعلانات", icon: "📢", cls: "bg-warning/20 text-warning" },
+  { to: "/support", label: "الدعم الفني", icon: "🎧", cls: "bg-destructive/20 text-destructive" },
+] as const;
+
+function Home() {
+  const { profile } = useAuth();
+  const [q, setQ] = useState("");
+
+  const { data: books } = useQuery({
+    queryKey: ["books", "latest"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("books")
+        .select("id, title, subject, file_path, created_at")
+        .order("created_at", { ascending: false })
+        .limit(6);
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: teachers } = useQuery({
+    queryKey: ["youtube_links"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("youtube_links")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const filtered = (books ?? []).filter((b) =>
+    q.trim() ? `${b.title} ${b.subject ?? ""}`.includes(q.trim()) : true,
+  );
+
+  return (
+    <AppShell>
+      <div className="relative mb-4">
+        <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="ابحث عن كتاب أو مادة..."
+          className="pr-9"
+        />
+      </div>
+
+      <div className="mb-5 rounded-2xl bg-welcome-gradient p-4 shadow-card">
+        <p className="text-lg font-extrabold text-primary-foreground">
+          أهلاً بعودتك، {profile?.name ?? "طالبنا العزيز"}! 👋
+        </p>
+        <p className="mt-1 text-sm text-primary-foreground/85">رحلة التعلم تبدأ من هنا</p>
+        <Button asChild variant="secondary" size="sm" className="mt-3">
+          <Link to="/library">ابدأ الآن</Link>
+        </Button>
+      </div>
+
+      <div className="mb-6 grid grid-cols-3 gap-3">
+        {TILES.map((t) => (
+          <Link
+            key={t.to}
+            to={t.to}
+            className="flex flex-col items-center gap-2 rounded-2xl bg-card p-3 text-center shadow-card"
+          >
+            <span className={`flex size-12 items-center justify-center rounded-xl text-2xl ${t.cls}`}>
+              {t.icon}
+            </span>
+            <span className="text-xs font-semibold leading-tight">{t.label}</span>
+          </Link>
+        ))}
+      </div>
+
+      <SectionTitle icon="📕" title="أحدث الكتب" />
+      {filtered.length === 0 ? (
+        <EmptyState text="لا توجد كتب بعد" />
+      ) : (
+        <div className="mb-6 space-y-2">
+          {filtered.map((b) => (
+            <Link
+              key={b.id}
+              to="/library"
+              className="flex items-center gap-3 rounded-xl bg-card p-3 shadow-card"
+            >
+              <FileText className="size-5 text-primary" />
+              <div>
+                <p className="font-bold">{b.title}</p>
+                <p className="text-xs text-muted-foreground">{b.subject}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <SectionTitle icon="🎬" title="قنوات المدرسين" />
+      {(teachers ?? []).length === 0 ? (
+        <EmptyState text="لا توجد قنوات بعد" />
+      ) : (
+        <div className="grid grid-cols-3 gap-3">
+          {(teachers ?? []).map((t) => (
+            <div key={t.id} className="flex flex-col items-center gap-2 rounded-2xl bg-card p-3 text-center">
+              <span className="flex size-14 items-center justify-center rounded-full bg-primary/25 text-xl font-bold text-primary">
+                {t.teacher_name.replace("مستر", "").trim()[0]}
+              </span>
+              <p className="text-xs font-bold leading-tight">{t.teacher_name}</p>
+              <p className="text-[11px] text-muted-foreground">{t.subject}</p>
+              <Button asChild size="sm" variant="destructive" className="h-7 w-full text-xs">
+                <a href={t.url} target="_blank" rel="noreferrer">
+                  القناة
+                </a>
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </AppShell>
+  );
+}
