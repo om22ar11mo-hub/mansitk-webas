@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell, EmptyState } from "@/components/AppShell";
@@ -9,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { addAdmin, listAdmins, removeAdmin } from "@/lib/admin.functions";
 import { UploadCloud } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -119,6 +121,17 @@ function Admin() {
     qc.invalidateQueries({ queryKey: ["books"] });
   }
 
+  // ---- image upload helper (private bucket + long-lived signed url)
+  async function uploadImage(file: File, prefix: string) {
+    const path = `${prefix}/${Date.now()}-${file.name.replace(/\s+/g, "-")}`;
+    const { error } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+    if (error) throw new Error(error.message);
+    const { data } = await supabase.storage
+      .from("avatars")
+      .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+    return data?.signedUrl ?? "";
+  }
+
   // ---- content forms
   const [vText, setVText] = useState("");
   const [vRef, setVRef] = useState("");
@@ -128,10 +141,41 @@ function Admin() {
   const [hTafsir, setHTafsir] = useState("");
   const [aTitle, setATitle] = useState("");
   const [aContent, setAContent] = useState("");
+  const [aImage, setAImage] = useState<File | null>(null);
   const [tName, setTName] = useState("");
   const [tSubject, setTSubject] = useState("");
   const [tUrl, setTUrl] = useState("");
+  const [tIcon, setTIcon] = useState<File | null>(null);
   const [reply, setReply] = useState<Record<string, string>>({});
+  const [openStudent, setOpenStudent] = useState<string | null>(null);
+
+  // ---- moderators
+  const callListAdmins = useServerFn(listAdmins);
+  const callAddAdmin = useServerFn(addAdmin);
+  const callRemoveAdmin = useServerFn(removeAdmin);
+  const admins = useQuery({
+    queryKey: ["admin", "admins"],
+    enabled: isAdmin,
+    queryFn: () => callListAdmins({ data: undefined }),
+  });
+  const [mEmail, setMEmail] = useState("");
+  const [mName, setMName] = useState("");
+  const [mPass, setMPass] = useState("");
+
+  const studentActivity = useQuery({
+    queryKey: ["admin", "activity", openStudent],
+    enabled: !!openStudent,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("activity")
+        .select("*")
+        .eq("user_id", openStudent!)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return data;
+    },
+  });
 
   if (loading || !isAdmin) return null;
 
@@ -154,12 +198,13 @@ function Admin() {
       </div>
 
       <Tabs defaultValue="books">
-        <TabsList className="grid w-full grid-cols-5 bg-surface">
+        <TabsList className="grid w-full grid-cols-6 bg-surface text-[11px]">
           <TabsTrigger value="books">الكتب</TabsTrigger>
           <TabsTrigger value="students">الطلاب</TabsTrigger>
           <TabsTrigger value="support">الدعم</TabsTrigger>
           <TabsTrigger value="content">المحتوى</TabsTrigger>
           <TabsTrigger value="teachers">المدرسون</TabsTrigger>
+          <TabsTrigger value="mods">المشرفون</TabsTrigger>
         </TabsList>
 
         {/* BOOKS */}
@@ -214,29 +259,70 @@ function Admin() {
             <EmptyState text="لا يوجد طلاب" />
           ) : (
             (students.data ?? []).map((s) => (
-              <div key={s.id} className="flex items-center justify-between rounded-xl bg-card p-3">
-                <div>
-                  <p className="font-bold">{s.name}</p>
-                  <p className="text-xs text-muted-foreground" dir="ltr">
-                    {s.phone}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{s.grade}</p>
+              <div key={s.id} className="rounded-xl bg-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/20 font-bold text-primary">
+                      {s.avatar_url ? (
+                        <img src={s.avatar_url} alt={s.name} loading="lazy" className="size-full object-cover" />
+                      ) : (
+                        (s.name?.[0] ?? "؟")
+                      )}
+                    </span>
+                    <div>
+                      <p className="font-bold">{s.name}</p>
+                      <p className="text-xs text-muted-foreground" dir="ltr">
+                        {s.phone}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {s.grade} • انضم {new Date(s.created_at).toLocaleDateString("ar-EG")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col gap-1">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setOpenStudent((v) => (v === s.id ? null : s.id))}
+                    >
+                      {openStudent === s.id ? "إخفاء" : "مراقبة"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={s.banned ? "secondary" : "destructive"}
+                      onClick={async () => {
+                        const { error } = await supabase
+                          .from("profiles")
+                          .update({ banned: !s.banned })
+                          .eq("id", s.id);
+                        if (error) return toast.error("تعذّر التعديل");
+                        toast.success(s.banned ? "تم فك الحظر" : "تم الحظر");
+                        qc.invalidateQueries({ queryKey: ["admin", "students"] });
+                      }}
+                    >
+                      {s.banned ? "فك الحظر" : "حظر"}
+                    </Button>
+                  </div>
                 </div>
-                <Button
-                  size="sm"
-                  variant={s.banned ? "secondary" : "destructive"}
-                  onClick={async () => {
-                    const { error } = await supabase
-                      .from("profiles")
-                      .update({ banned: !s.banned })
-                      .eq("id", s.id);
-                    if (error) return toast.error("تعذّر التعديل");
-                    toast.success(s.banned ? "تم فك الحظر" : "تم الحظر");
-                    qc.invalidateQueries({ queryKey: ["admin", "students"] });
-                  }}
-                >
-                  {s.banned ? "فك الحظر" : "حظر"}
-                </Button>
+
+                {openStudent === s.id && (
+                  <div className="mt-3 space-y-1 rounded-lg bg-surface-2 p-3 text-xs">
+                    <p className="font-bold">📊 نشاط الطالب</p>
+                    <p className="text-muted-foreground" dir="ltr">
+                      ID: {s.id.slice(0, 8)}
+                    </p>
+                    {(studentActivity.data ?? []).length === 0 ? (
+                      <p className="text-muted-foreground">لا يوجد نشاط مسجَّل بعد</p>
+                    ) : (
+                      (studentActivity.data ?? []).map((a) => (
+                        <p key={a.id} className="text-muted-foreground">
+                          • {a.event} {a.detail ? `— ${a.detail}` : ""} (
+                          {new Date(a.created_at).toLocaleString("ar-EG")})
+                        </p>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
             ))
           )}
