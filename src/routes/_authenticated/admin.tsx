@@ -427,18 +427,40 @@ function Admin() {
             <h3 className="font-extrabold">📢 إضافة إعلان</h3>
             <Input placeholder="عنوان الإعلان" value={aTitle} onChange={(e) => setATitle(e.target.value)} />
             <Textarea placeholder="محتوى الإعلان" value={aContent} onChange={(e) => setAContent(e.target.value)} />
+            <label className="block text-xs text-muted-foreground">
+              صورة الإعلان (اختياري)
+              <Input
+                type="file"
+                accept="image/*"
+                className="mt-1"
+                onChange={(e) => setAImage(e.target.files?.[0] ?? null)}
+              />
+            </label>
             <Button
               className="w-full"
+              disabled={busy}
               onClick={async () => {
                 if (!aTitle.trim() || !aContent.trim() || !user) return toast.error("كل الحقول مطلوبة");
-                const { error } = await supabase
-                  .from("announcements")
-                  .insert({ title: aTitle.trim(), content: aContent.trim(), created_by: user.id });
-                if (error) return toast.error("تعذّر الحفظ");
-                setATitle("");
-                setAContent("");
-                toast.success("تم نشر الإعلان ✅");
-                qc.invalidateQueries({ queryKey: ["announcements"] });
+                setBusy(true);
+                try {
+                  const imageUrl = aImage ? await uploadImage(aImage, "announcements") : null;
+                  const { error } = await supabase.from("announcements").insert({
+                    title: aTitle.trim(),
+                    content: aContent.trim(),
+                    created_by: user.id,
+                    image_url: imageUrl,
+                  });
+                  if (error) throw new Error(error.message);
+                  setATitle("");
+                  setAContent("");
+                  setAImage(null);
+                  toast.success("تم نشر الإعلان ✅");
+                  qc.invalidateQueries({ queryKey: ["announcements"] });
+                } catch {
+                  toast.error("تعذّر الحفظ");
+                } finally {
+                  setBusy(false);
+                }
               }}
             >
               نشر الإعلان
