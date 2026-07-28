@@ -1,0 +1,38 @@
+import { useEffect, useState } from "react";
+import developers from "@/assets/developers.jpg";
+import { Button } from "@/components/ui/button";
+
+/** One-time welcome greeting shown to a student after entering the platform. */
+export function WelcomeModal({ name }: { name?: string | null }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!name) return;
+    if (sessionStorage.getItem("ibda2-welcomed")) return;
+    sessionStorage.setItem("ibda2-welcomed", "1");
+    setOpen(true);
+  }, [name]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-sm overflow-hidden rounded-3xl bg-card shadow-card">
+        <img src={developers} alt="المطوران علاء وعمر" className="h-44 w-full object-cover" />
+        <div className="space-y-2 p-5 text-center">
+          <p className="text-xl font-extrabold">مرحبًا بك يا {name} 👋</p>
+          <p className="text-sm text-muted-foreground">
+            نورت منصة <span className="font-bold text-foreground">ابدأ للتعلم</span> 🚀 — كل أدوات
+            مذاكرتك في مكان واحد: مكتبة الكتب، قنوات المدرسين، الآيات والأحاديث والدعم الفني.
+          </p>
+          <p className="pt-1 text-sm font-bold text-primary">
+            تحياتنا: المطوران عمر مصطفى وعلاء عبد الحميد 💙
+          </p>
+          <Button className="mt-2 w-full" onClick={() => setOpen(false)}>
+            يلا نبدأ
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
