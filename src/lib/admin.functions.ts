@@ -170,9 +170,9 @@ export const listAdminActivity = createServerFn({ method: "POST" })
       .select("user_id")
       .eq("role", "admin");
     const ids = (roles ?? []).map((r) => r.user_id);
-    if (ids.length === 0) return [] as { id: string; name: string; event: string; detail: string | null; created_at: string }[];
+    if (ids.length === 0) return [] as { id: string; name: string; email: string; event: string; detail: string | null; created_at: string }[];
 
-    const [{ data: rows }, { data: profiles }] = await Promise.all([
+    const [{ data: rows }, { data: profiles }, { data: list }] = await Promise.all([
       supabaseAdmin
         .from("activity")
         .select("*")
@@ -180,14 +180,17 @@ export const listAdminActivity = createServerFn({ method: "POST" })
         .order("created_at", { ascending: false })
         .limit(200),
       supabaseAdmin.from("profiles").select("id, name").in("id", ids),
+      supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
     ]);
 
     return (rows ?? []).map((r) => ({
       id: r.id,
       name: profiles?.find((p) => p.id === r.user_id)?.name ?? "مشرف",
+      email: list?.users?.find((u) => u.id === r.user_id)?.email ?? "",
       event: r.event,
       detail: r.detail,
       created_at: r.created_at,
     }));
   });
+
 
