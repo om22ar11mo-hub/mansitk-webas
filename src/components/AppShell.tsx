@@ -2,7 +2,9 @@ import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { Home, BookOpen, MessagesSquare, Headphones, User, Bell, Settings, LogOut } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { cn } from "@/lib/utils";
+
 
 const TABS = [
   { to: "/", label: "الرئيسية", icon: Home },
@@ -38,7 +40,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <Bell className="size-5" />
             </Link>
+            <ThemeToggle />
             {user && (
+
               <button
                 aria-label="خروج"
                 onClick={async () => {
