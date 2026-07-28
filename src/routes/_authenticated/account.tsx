@@ -8,7 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DEVELOPERS } from "@/lib/consts";
 import { PRESET_AVATARS } from "@/lib/avatars";
+import { logActivity } from "@/lib/activity";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Lock } from "lucide-react";
+
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
@@ -189,12 +192,8 @@ function Account() {
                 value={adminEmail}
                 onChange={(e) => setAdminEmail(e.target.value)}
               />
-              <Input
-                type="password"
-                placeholder="كلمة المرور"
-                value={adminPass}
-                onChange={(e) => setAdminPass(e.target.value)}
-              />
+              <PasswordInput value={adminPass} onChange={setAdminPass} />
+
               <Button type="submit" disabled={busy} className="w-full">
                 🔓 دخول
               </Button>
