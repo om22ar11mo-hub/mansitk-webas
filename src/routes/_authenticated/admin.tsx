@@ -316,10 +316,10 @@ function Admin() {
 
         {/* STUDENTS */}
         <TabsContent value="students" className="space-y-2">
-          {(students.data ?? []).length === 0 ? (
+          {studentRows.length === 0 ? (
             <EmptyState text="لا يوجد طلاب" />
           ) : (
-            (students.data ?? []).map((s) => (
+            studentRows.map((s) => (
               <div key={s.id} className="rounded-xl bg-card p-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -331,7 +331,9 @@ function Admin() {
                       )}
                     </span>
                     <div>
-                      <p className="font-bold">{s.name}</p>
+                      <p className="font-bold">
+                        {s.name} {s.banned && <span className="text-xs text-destructive">(معلَّق)</span>}
+                      </p>
                       <p className="text-xs text-muted-foreground" dir="ltr">
                         {s.phone}
                       </p>
@@ -346,7 +348,7 @@ function Admin() {
                       variant="secondary"
                       onClick={() => setOpenStudent((v) => (v === s.id ? null : s.id))}
                     >
-                      {openStudent === s.id ? "إخفاء" : "مراقبة"}
+                      {openStudent === s.id ? "إخفاء" : "التفاصيل"}
                     </Button>
                     <Button
                       size="sm"
@@ -356,22 +358,83 @@ function Admin() {
                           .from("profiles")
                           .update({ banned: !s.banned })
                           .eq("id", s.id);
-                        if (error) return toast.error("تعذّر التعديل");
-                        toast.success(s.banned ? "تم فك الحظر" : "تم الحظر");
-                        qc.invalidateQueries({ queryKey: ["admin", "students"] });
+                        if (error) return toast.error(errorText(error, "تعذّر التعديل"));
+                        await logActivity(
+                          user?.id,
+                          s.banned ? "فك تعليق حساب" : "تعليق حساب",
+                          s.name,
+                        );
+                        toast.success(s.banned ? "تم فك التعليق" : "تم تعليق الحساب");
+                        students.refetch();
                       }}
                     >
-                      {s.banned ? "فك الحظر" : "حظر"}
+                      {s.banned ? "فك التعليق" : "تعليق"}
                     </Button>
                   </div>
                 </div>
 
                 {openStudent === s.id && (
-                  <div className="mt-3 space-y-1 rounded-lg bg-surface-2 p-3 text-xs">
-                    <p className="font-bold">📊 نشاط الطالب</p>
+                  <div className="mt-3 space-y-2 rounded-lg bg-surface-2 p-3 text-xs">
+                    <p className="font-bold">🗂️ بيانات الطالب</p>
+                    <p className="text-muted-foreground" dir="ltr">
+                      {s.email}
+                    </p>
+                    <p className="text-muted-foreground">
+                      آخر دخول:{" "}
+                      {s.last_sign_in_at
+                        ? new Date(s.last_sign_in_at).toLocaleString("ar-EG")
+                        : "لم يسجّل دخول بعد"}
+                    </p>
                     <p className="text-muted-foreground" dir="ltr">
                       ID: {s.id.slice(0, 8)}
                     </p>
+
+                    <div className="space-y-2 rounded-lg bg-card p-2">
+                      <p className="font-bold">🔑 تعيين كلمة مرور جديدة</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        كلمات المرور مشفَّرة ولا يمكن عرض القديمة — اكتب كلمة جديدة وابعتها للطالب.
+                      </p>
+                      <PasswordInput
+                        value={newPass[s.id] ?? ""}
+                        onChange={(v) => setNewPass((p) => ({ ...p, [s.id]: v }))}
+                        placeholder="كلمة مرور جديدة (6 أحرف على الأقل)"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          size="sm"
+                          disabled={busy}
+                          onClick={async () => {
+                            const pw = (newPass[s.id] ?? "").trim();
+                            if (pw.length < 6) return toast.error("6 أحرف على الأقل");
+                            setBusy(true);
+                            try {
+                              await callSetPassword({ data: { userId: s.id, password: pw } });
+                              await logActivity(user?.id, "تغيير كلمة مرور طالب", s.name);
+                              toast.success("تم تغيير كلمة المرور ✅");
+                            } catch (err) {
+                              toast.error(errorText(err, "تعذّر التغيير"));
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          حفظ الكلمة
+                        </Button>
+                        <Button size="sm" variant="secondary" asChild>
+                          <a
+                            href={`https://wa.me/2${(s.phone ?? "").replace(/\D/g, "")}?text=${encodeURIComponent(
+                              `كلمة المرور الجديدة لحسابك في منصة ابدأ للتعلم: ${newPass[s.id] ?? ""}`,
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            إرسال واتساب
+                          </a>
+                        </Button>
+                      </div>
+                    </div>
+
+                    <p className="font-bold">📊 نشاط الطالب</p>
                     {(studentActivity.data ?? []).length === 0 ? (
                       <p className="text-muted-foreground">لا يوجد نشاط مسجَّل بعد</p>
                     ) : (
@@ -382,12 +445,37 @@ function Admin() {
                         </p>
                       ))
                     )}
+
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="w-full"
+                      disabled={busy}
+                      onClick={async () => {
+                        if (!confirm(`حذف حساب ${s.name} نهائيًا؟`)) return;
+                        setBusy(true);
+                        try {
+                          await callDeleteUser({ data: { userId: s.id } });
+                          await logActivity(user?.id, "حذف حساب طالب", s.name);
+                          toast.success("تم حذف الحساب");
+                          setOpenStudent(null);
+                          students.refetch();
+                        } catch (err) {
+                          toast.error(errorText(err, "تعذّر الحذف"));
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      🗑️ حذف الحساب نهائيًا
+                    </Button>
                   </div>
                 )}
               </div>
             ))
           )}
         </TabsContent>
+
 
         {/* SUPPORT */}
         <TabsContent value="support" className="space-y-3">
