@@ -72,16 +72,18 @@ function Account() {
     e.preventDefault();
     if (!adminEmail.trim() || !adminPass) return toast.error("البريد وكلمة المرور مطلوبان");
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: adminEmail.trim().toLowerCase(),
       password: adminPass,
     });
     setBusy(false);
-    if (error) return toast.error("بيانات الدخول غير صحيحة");
+    if (error || !data.user) return toast.error("بيانات الدخول غير صحيحة");
     setAdminPass("");
+    await logActivity(data.user.id, "دخول مشرف", adminEmail.trim().toLowerCase());
     toast.success("مرحباً بك أيها المشرف 🛡️");
     router.navigate({ to: "/admin" });
   }
+
 
   return (
     <AppShell>
