@@ -777,7 +777,87 @@ function Admin() {
             ))}
           </div>
         </TabsContent>
+
+        {/* PASSWORD RESET REQUESTS */}
+        <TabsContent value="resets" className="space-y-2">
+          {(resets.data ?? []).length === 0 ? (
+            <EmptyState text="لا توجد طلبات استعادة كلمة مرور" />
+          ) : (
+            (resets.data ?? []).map((r) => (
+              <div key={r.id} className="rounded-xl bg-card p-3">
+                <div className="flex items-center justify-between">
+                  <p className="font-bold">{r.name || "طالب"}</p>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      r.status === "open" ? "bg-warning/20 text-warning" : "bg-success/20 text-success"
+                    }`}
+                  >
+                    {r.status === "open" ? "جديد" : "تم"}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground" dir="ltr">
+                  {r.phone}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {new Date(r.created_at).toLocaleString("ar-EG")}
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <Button size="sm" variant="secondary" asChild>
+                    <a
+                      href={`https://wa.me/2${(r.phone ?? "").replace(/\D/g, "")}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      واتساب الطالب
+                    </a>
+                  </Button>
+                  {r.status === "open" && (
+                    <Button
+                      size="sm"
+                      onClick={async () => {
+                        const { error } = await supabase
+                          .from("password_reset_requests")
+                          .update({ status: "done" })
+                          .eq("id", r.id);
+                        if (error) return toast.error(errorText(error, "تعذّر التعديل"));
+                        await logActivity(user?.id, "معالجة طلب كلمة مرور", r.phone ?? "");
+                        resets.refetch();
+                      }}
+                    >
+                      تم الحل
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+          <p className="pt-2 text-center text-[11px] text-muted-foreground" dir="ltr">
+            WhatsApp: {SUPPORT_WHATSAPP}
+          </p>
+        </TabsContent>
+
+        {/* SUPER ADMIN LOG */}
+        <TabsContent value="log" className="space-y-2">
+          {(adminLog.data ?? []).length === 0 ? (
+            <EmptyState text="لا يوجد سجل نشاط للمشرفين" />
+          ) : (
+            (adminLog.data ?? []).map((a) => (
+              <div key={a.id} className="rounded-xl bg-card p-3 text-sm">
+                <p className="font-bold">
+                  {a.name} <span className="text-xs text-muted-foreground">({a.email})</span>
+                </p>
+                <p className="text-muted-foreground">
+                  {a.event} {a.detail ? `— ${a.detail}` : ""}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {new Date(a.created_at).toLocaleString("ar-EG")}
+                </p>
+              </div>
+            ))
+          )}
+        </TabsContent>
       </Tabs>
+
     </AppShell>
   );
 }
