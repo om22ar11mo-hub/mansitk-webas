@@ -9,9 +9,27 @@ import { AppShell, EmptyState } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { addAdmin, listAdmins, removeAdmin } from "@/lib/admin.functions";
+import {
+  addAdmin,
+  listAdmins,
+  removeAdmin,
+  listStudentAccounts,
+  setUserPassword,
+  deleteUserAccount,
+  listAdminActivity,
+} from "@/lib/admin.functions";
+import { logActivity } from "@/lib/activity";
+import { SUPPORT_WHATSAPP } from "@/lib/consts";
 import { UploadCloud } from "lucide-react";
+
+const MAX_UPLOAD_MB = 45;
+
+function errorText(e: unknown, fallback: string) {
+  const msg = e instanceof Error ? e.message : String(e ?? "");
+  return msg ? `${fallback}: ${msg}` : fallback;
+}
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -37,17 +55,19 @@ function Admin() {
     }
   }, [loading, isAdmin, navigate]);
 
+  // ---- server functions
+  const callListAdmins = useServerFn(listAdmins);
+  const callAddAdmin = useServerFn(addAdmin);
+  const callRemoveAdmin = useServerFn(removeAdmin);
+  const callListStudents = useServerFn(listStudentAccounts);
+  const callSetPassword = useServerFn(setUserPassword);
+  const callDeleteUser = useServerFn(deleteUserAccount);
+  const callAdminActivity = useServerFn(listAdminActivity);
+
   const students = useQuery({
     queryKey: ["admin", "students"],
     enabled: isAdmin,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => callListStudents({ data: undefined }),
   });
 
   const books = useQuery({
@@ -86,6 +106,25 @@ function Admin() {
     },
   });
 
+  const resets = useQuery({
+    queryKey: ["admin", "resets"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("password_reset_requests")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const adminLog = useQuery({
+    queryKey: ["admin", "log"],
+    enabled: isAdmin,
+    queryFn: () => callAdminActivity({ data: undefined }),
+  });
+
   // ---- book upload
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
@@ -98,33 +137,48 @@ function Admin() {
       toast.error("اسم الكتاب والمادة والملف مطلوبة");
       return;
     }
-    setBusy(true);
-    const path = `${Date.now()}-${file.name.replace(/\s+/g, "-")}`;
-    const { error: upErr } = await supabase.storage.from("books").upload(path, file);
-    if (upErr) {
-      setBusy(false);
-      return toast.error("تعذّر رفع الملف");
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+      toast.error(`حجم الملف كبير جدًا (الحد الأقصى ${MAX_UPLOAD_MB} ميجا)`);
+      return;
     }
-    const { error } = await supabase.from("books").insert({
-      title: title.trim(),
-      subject: subject.trim(),
-      file_url: path,
-      created_by: user.id,
-    });
-    setBusy(false);
-    if (error) return toast.error("تعذّر حفظ الكتاب");
-    setTitle("");
-    setSubject("");
-    setFile(null);
-    toast.success("تم رفع الكتاب ✅");
-    qc.invalidateQueries({ queryKey: ["admin", "books"] });
-    qc.invalidateQueries({ queryKey: ["books"] });
+    setBusy(true);
+    try {
+      const path = `${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "-")}`;
+      const { error: upErr } = await supabase.storage
+        .from("books")
+        .upload(path, file, { contentType: file.type || "application/pdf" });
+      if (upErr) throw new Error(upErr.message);
+
+      const { error } = await supabase.from("books").insert({
+        title: title.trim(),
+        subject: subject.trim(),
+        file_url: path,
+        created_by: user.id,
+      });
+      if (error) throw new Error(error.message);
+
+      await logActivity(user.id, "رفع كتاب", title.trim());
+      setTitle("");
+      setSubject("");
+      setFile(null);
+      toast.success("تم رفع الكتاب ✅");
+      qc.invalidateQueries({ queryKey: ["admin", "books"] });
+      qc.invalidateQueries({ queryKey: ["books"] });
+    } catch (err) {
+      toast.error(errorText(err, "تعذّر رفع الكتاب"));
+    } finally {
+      setBusy(false);
+    }
   }
 
   // ---- image upload helper (private bucket + long-lived signed url)
   async function uploadImage(file: File, prefix: string) {
-    const path = `${prefix}/${Date.now()}-${file.name.replace(/\s+/g, "-")}`;
-    const { error } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024)
+      throw new Error(`حجم الصورة كبير (الحد ${MAX_UPLOAD_MB} ميجا)`);
+    const path = `${prefix}/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "-")}`;
+    const { error } = await supabase.storage
+      .from("avatars")
+      .upload(path, file, { upsert: true, contentType: file.type || "image/jpeg" });
     if (error) throw new Error(error.message);
     const { data } = await supabase.storage
       .from("avatars")
@@ -148,11 +202,9 @@ function Admin() {
   const [tIcon, setTIcon] = useState<File | null>(null);
   const [reply, setReply] = useState<Record<string, string>>({});
   const [openStudent, setOpenStudent] = useState<string | null>(null);
+  const [newPass, setNewPass] = useState<Record<string, string>>({});
 
   // ---- moderators
-  const callListAdmins = useServerFn(listAdmins);
-  const callAddAdmin = useServerFn(addAdmin);
-  const callRemoveAdmin = useServerFn(removeAdmin);
   const admins = useQuery({
     queryKey: ["admin", "admins"],
     enabled: isAdmin,
@@ -179,13 +231,17 @@ function Admin() {
 
   if (loading || !isAdmin) return null;
 
+  const studentRows = (students.data ?? []).filter((s) => !s.isAdmin);
+  const openResets = (resets.data ?? []).filter((r) => r.status === "open");
+
   return (
     <AppShell>
       <h2 className="mb-3 text-lg font-extrabold">🛡️ لوحة التحكم</h2>
 
-      <div className="mb-4 grid grid-cols-4 gap-2 text-center">
+      <div className="mb-4 grid grid-cols-5 gap-2 text-center">
         {[
-          { l: "الطلاب", v: students.data?.length ?? 0 },
+          { l: "الطلاب", v: studentRows.length },
+          { l: "المشرفون", v: admins.data?.length ?? 0 },
           { l: "الكتب", v: books.data?.length ?? 0 },
           { l: "الدعم", v: tickets.data?.length ?? 0 },
           { l: "القنوات", v: links.data?.length ?? 0 },
@@ -198,14 +254,19 @@ function Admin() {
       </div>
 
       <Tabs defaultValue="books">
-        <TabsList className="grid w-full grid-cols-6 bg-surface text-[11px]">
+        <TabsList className="grid w-full grid-cols-4 gap-1 bg-surface text-[11px] [height:auto] [grid-auto-rows:minmax(0,1fr)] [grid-template-rows:repeat(2,minmax(0,1fr))]">
           <TabsTrigger value="books">الكتب</TabsTrigger>
           <TabsTrigger value="students">الطلاب</TabsTrigger>
           <TabsTrigger value="support">الدعم</TabsTrigger>
           <TabsTrigger value="content">المحتوى</TabsTrigger>
           <TabsTrigger value="teachers">المدرسون</TabsTrigger>
           <TabsTrigger value="mods">المشرفون</TabsTrigger>
+          <TabsTrigger value="resets">
+            كلمات السر{openResets.length ? ` (${openResets.length})` : ""}
+          </TabsTrigger>
+          <TabsTrigger value="log">السجل</TabsTrigger>
         </TabsList>
+
 
         {/* BOOKS */}
         <TabsContent value="books" className="space-y-4">
