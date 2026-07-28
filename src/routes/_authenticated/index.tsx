@@ -70,7 +70,9 @@ function Home() {
 
   return (
     <AppShell>
+      <WelcomeModal name={profile?.name} />
       <div className="relative mb-4">
+
         <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={q}
@@ -133,9 +135,14 @@ function Home() {
         <div className="grid grid-cols-3 gap-3">
           {(teachers ?? []).map((t) => (
             <div key={t.id} className="flex flex-col items-center gap-2 rounded-2xl bg-card p-3 text-center">
-              <span className="flex size-14 items-center justify-center rounded-full bg-primary/25 text-xl font-bold text-primary">
-                {t.name.replace("مستر", "").trim()[0]}
+              <span className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-primary/25 text-xl font-bold text-primary">
+                {t.icon_url ? (
+                  <img src={t.icon_url} alt={t.subject} loading="lazy" className="size-full object-cover" />
+                ) : (
+                  t.name.replace("مستر", "").trim()[0]
+                )}
               </span>
+
               <p className="text-xs font-bold leading-tight">{t.name}</p>
               <p className="text-[11px] text-muted-foreground">{t.subject}</p>
               <Button asChild size="sm" variant="destructive" className="h-7 w-full text-xs">
