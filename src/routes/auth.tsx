@@ -3,9 +3,12 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { GRADES, phoneToEmail } from "@/lib/consts";
+import { GRADES, phoneToEmail, SUPPORT_WHATSAPP } from "@/lib/consts";
+import { logActivity } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { PasswordInput } from "@/components/PasswordInput";
 import {
   Select,
   SelectContent,
@@ -22,6 +25,8 @@ export const Route = createFileRoute("/auth")({
       { name: "description", content: "سجّل دخولك أو أنشئ حساب طالب جديد على منصة ابدأ للتعلم." },
       { property: "og:title", content: "تسجيل الدخول | ابدأ للتعلم" },
       { property: "og:description", content: "الدخول إلى منصة ابدأ للتعلم للطلاب والمشرفين." },
+      { property: "og:image", content: "https://mansitk-webas.lovable.app/cover.jpg" },
+      { name: "twitter:image", content: "https://mansitk-webas.lovable.app/cover.jpg" },
     ],
   }),
   component: AuthPage,
@@ -42,6 +47,12 @@ function AuthPage() {
   const [grade, setGrade] = useState("");
   const [pass, setPass] = useState("");
 
+  // forgot password
+  const [showForgot, setShowForgot] = useState(false);
+  const [fName, setFName] = useState("");
+  const [fPhone, setFPhone] = useState("");
+  const [fNote, setFNote] = useState("");
+
   useEffect(() => {
     if (!loading && user) navigate({ to: "/" });
   }, [loading, user, navigate]);
@@ -53,15 +64,30 @@ function AuthPage() {
       return;
     }
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: phoneToEmail(loginPhone),
       password: loginPass,
     });
-    setBusy(false);
-    if (error) {
+    if (error || !data.user) {
+      setBusy(false);
       toast.error("بيانات الدخول غير صحيحة");
       return;
     }
+
+    const { data: prof } = await supabase
+      .from("profiles")
+      .select("banned")
+      .eq("id", data.user.id)
+      .maybeSingle();
+    if (prof?.banned) {
+      await supabase.auth.signOut();
+      setBusy(false);
+      toast.error("حسابك معلَّق — تواصل مع الدعم الفني");
+      return;
+    }
+
+    await logActivity(data.user.id, "تسجيل دخول");
+    setBusy(false);
     toast.success("أهلاً بك 👋");
     navigate({ to: "/" });
   }
@@ -98,6 +124,38 @@ function AuthPage() {
     navigate({ to: "/" });
   }
 
+  async function sendResetRequest(e: React.FormEvent) {
+    e.preventDefault();
+    if (!fName.trim() || !/^0\d{10}$/.test(fPhone.trim())) {
+      toast.error("الاسم ورقم الهاتف المسجَّل مطلوبان");
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.from("password_reset_requests").insert({
+      name: fName.trim(),
+      phone: fPhone.trim(),
+      note: fNote.trim() || null,
+    });
+    setBusy(false);
+    if (error) {
+      toast.error("تعذّر إرسال الطلب، حاول مرة أخرى");
+      return;
+    }
+
+    const text = encodeURIComponent(
+      `السلام عليكم أ/ عمر عبدالحكيم 👋\nنسيت كلمة المرور في منصة ابدأ للتعلم.\nالاسم: ${fName.trim()}\nرقم الهاتف المسجَّل: ${fPhone.trim()}${
+        fNote.trim() ? `\nملاحظة: ${fNote.trim()}` : ""
+      }`,
+    );
+    window.open(`https://wa.me/${SUPPORT_WHATSAPP}?text=${text}`, "_blank", "noreferrer");
+
+    setFName("");
+    setFPhone("");
+    setFNote("");
+    setShowForgot(false);
+    toast.success("تم إرسال طلبك للإدارة ✅");
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <header className="bg-header-gradient px-4 py-6 text-center shadow-card">
@@ -121,16 +179,46 @@ function AuthPage() {
                 value={loginPhone}
                 onChange={(e) => setLoginPhone(e.target.value)}
               />
-              <Input
-                type="password"
-                placeholder="كلمة المرور"
-                value={loginPass}
-                onChange={(e) => setLoginPass(e.target.value)}
-              />
+              <PasswordInput value={loginPass} onChange={setLoginPass} />
               <Button type="submit" disabled={busy} className="w-full">
                 دخول
               </Button>
+              <button
+                type="button"
+                onClick={() => setShowForgot((v) => !v)}
+                className="w-full text-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                نسيت كلمة السر؟
+              </button>
             </form>
+
+            {showForgot && (
+              <form
+                onSubmit={sendResetRequest}
+                className="mt-3 space-y-3 rounded-2xl bg-card p-4 shadow-card"
+              >
+                <p className="text-sm font-bold">🔓 طلب استعادة كلمة المرور</p>
+                <p className="text-xs text-muted-foreground">
+                  هيوصل طلبك للإدارة، وهتتواصل معاك على واتساب لإعادة تعيين كلمة المرور.
+                </p>
+                <Input placeholder="اسمك بالكامل" value={fName} onChange={(e) => setFName(e.target.value)} />
+                <Input
+                  placeholder="رقم الهاتف المسجَّل بالحساب"
+                  inputMode="tel"
+                  value={fPhone}
+                  onChange={(e) => setFPhone(e.target.value)}
+                />
+                <Textarea
+                  placeholder="ملاحظة (اختياري)"
+                  rows={2}
+                  value={fNote}
+                  onChange={(e) => setFNote(e.target.value)}
+                />
+                <Button type="submit" disabled={busy} className="w-full">
+                  إرسال الطلب للإدارة عبر واتساب
+                </Button>
+              </form>
+            )}
           </TabsContent>
 
           <TabsContent value="signup">
@@ -155,11 +243,10 @@ function AuthPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <Input
-                type="password"
-                placeholder="كلمة المرور (6 أحرف على الأقل)"
+              <PasswordInput
                 value={pass}
-                onChange={(e) => setPass(e.target.value)}
+                onChange={setPass}
+                placeholder="كلمة المرور (6 أحرف على الأقل)"
               />
               <p className="text-xs text-muted-foreground">كل الحقول إجبارية ✅</p>
               <Button type="submit" disabled={busy} className="w-full">
@@ -167,7 +254,6 @@ function AuthPage() {
               </Button>
             </form>
           </TabsContent>
-
         </Tabs>
       </div>
     </div>
