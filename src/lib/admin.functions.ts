@@ -94,3 +94,100 @@ export const removeAdmin = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/** Full student directory for the admin panel: profile + email + last sign-in. */
+export const listStudentAccounts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const [{ data: profiles }, { data: roles }, { data: list }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("*").order("created_at", { ascending: false }),
+      supabaseAdmin.from("user_roles").select("user_id, role"),
+      supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    ]);
+
+    const adminIds = new Set((roles ?? []).filter((r) => r.role === "admin").map((r) => r.user_id));
+
+    return (profiles ?? []).map((p) => {
+      const u = list?.users?.find((x) => x.id === p.id);
+      return {
+        id: p.id,
+        name: p.name,
+        phone: p.phone,
+        grade: p.grade,
+        avatar_url: p.avatar_url,
+        banned: p.banned,
+        created_at: p.created_at,
+        email: u?.email ?? "",
+        last_sign_in_at: u?.last_sign_in_at ?? null,
+        isAdmin: adminIds.has(p.id),
+      };
+    });
+  });
+
+/** Sets a new password for a user (admins cannot read existing passwords — they are hashed). */
+export const setUserPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ userId: z.string().uuid(), password: z.string().min(6).max(72) }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
+      password: data.password,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Permanently deletes a user account and its profile. */
+export const deleteUserAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ userId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    if (data.userId === context.userId) throw new Error("لا يمكنك حذف حسابك");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId);
+    await supabaseAdmin.from("profiles").delete().eq("id", data.userId);
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Activity log of all moderators — visible to the main admin. */
+export const listAdminActivity = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: roles } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "admin");
+    const ids = (roles ?? []).map((r) => r.user_id);
+    if (ids.length === 0) return [] as { id: string; name: string; event: string; detail: string | null; created_at: string }[];
+
+    const [{ data: rows }, { data: profiles }] = await Promise.all([
+      supabaseAdmin
+        .from("activity")
+        .select("*")
+        .in("user_id", ids)
+        .order("created_at", { ascending: false })
+        .limit(200),
+      supabaseAdmin.from("profiles").select("id, name").in("id", ids),
+    ]);
+
+    return (rows ?? []).map((r) => ({
+      id: r.id,
+      name: profiles?.find((p) => p.id === r.user_id)?.name ?? "مشرف",
+      event: r.event,
+      detail: r.detail,
+      created_at: r.created_at,
+    }));
+  });
+
