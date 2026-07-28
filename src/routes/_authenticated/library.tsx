@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { FileText, Download } from "lucide-react";
+import { FileText, Download, BookOpen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
@@ -38,15 +38,24 @@ function Library() {
     q.trim() ? `${b.title} ${b.subject}`.includes(q.trim()) : true,
   );
 
-  async function open(path: string) {
+  async function download(path: string, title: string) {
     const { data, error } = await supabase.storage.from("books").createSignedUrl(path, 60 * 60);
     if (error || !data) {
-      toast.error("تعذّر فتح الملف");
+      toast.error("تعذّر تحميل الملف");
       return;
     }
-    window.open(data.signedUrl, "_blank", "noreferrer");
+    try {
+      const res = await fetch(data.signedUrl);
+      const blob = await res.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${title}.pdf`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch {
+      window.open(data.signedUrl, "_blank", "noreferrer");
+    }
   }
-
 
   return (
     <AppShell>
@@ -72,9 +81,16 @@ function Library() {
                   <p className="text-xs text-muted-foreground">{b.subject}</p>
                 </div>
               </div>
-              <Button className="mt-3 w-full" onClick={() => open(b.file_url)}>
-                <Download className="size-4" /> فتح / تحميل
-              </Button>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Button asChild>
+                  <Link to="/read/$bookId" params={{ bookId: b.id }}>
+                    <BookOpen className="size-4" /> قراءة
+                  </Link>
+                </Button>
+                <Button variant="secondary" onClick={() => download(b.file_url, b.title)}>
+                  <Download className="size-4" /> تحميل
+                </Button>
+              </div>
             </div>
           ))}
         </div>
@@ -82,3 +98,4 @@ function Library() {
     </AppShell>
   );
 }
+

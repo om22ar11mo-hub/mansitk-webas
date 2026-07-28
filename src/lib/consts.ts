@@ -20,6 +20,11 @@ export const DEVELOPERS = [
 
 export const SUPER_ADMIN_EMAIL = "om22ar11mo@gmail.com";
 
+/** رقم واتساب الإدارة لاستقبال طلبات استعادة كلمة المرور (عمر عبدالحكيم). */
+export const SUPPORT_WHATSAPP = "201552003888";
+export const SUPPORT_WHATSAPP_NAME = "عمر عبدالحكيم";
+
+
 /** Students sign in with their phone number; we map it to a stable internal email. */
 export function phoneToEmail(phone: string) {
   return `s${phone.replace(/\D/g, "")}@ibda2.app`;

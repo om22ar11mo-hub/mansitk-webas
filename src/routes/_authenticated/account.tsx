@@ -8,7 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DEVELOPERS } from "@/lib/consts";
 import { PRESET_AVATARS } from "@/lib/avatars";
+import { logActivity } from "@/lib/activity";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Lock } from "lucide-react";
+
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
@@ -72,16 +75,18 @@ function Account() {
     e.preventDefault();
     if (!adminEmail.trim() || !adminPass) return toast.error("البريد وكلمة المرور مطلوبان");
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: adminEmail.trim().toLowerCase(),
       password: adminPass,
     });
     setBusy(false);
-    if (error) return toast.error("بيانات الدخول غير صحيحة");
+    if (error || !data.user) return toast.error("بيانات الدخول غير صحيحة");
     setAdminPass("");
+    await logActivity(data.user.id, "دخول مشرف", adminEmail.trim().toLowerCase());
     toast.success("مرحباً بك أيها المشرف 🛡️");
     router.navigate({ to: "/admin" });
   }
+
 
   return (
     <AppShell>
@@ -187,12 +192,8 @@ function Account() {
                 value={adminEmail}
                 onChange={(e) => setAdminEmail(e.target.value)}
               />
-              <Input
-                type="password"
-                placeholder="كلمة المرور"
-                value={adminPass}
-                onChange={(e) => setAdminPass(e.target.value)}
-              />
+              <PasswordInput value={adminPass} onChange={setAdminPass} />
+
               <Button type="submit" disabled={busy} className="w-full">
                 🔓 دخول
               </Button>

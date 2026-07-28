@@ -3,22 +3,28 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
+import { WelcomeModal } from "@/components/WelcomeModal";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Search, FileText } from "lucide-react";
+
+const COVER = "https://mansitk-webas.lovable.app/cover.jpg";
 
 export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
       { title: "الرئيسية | ابدأ للتعلم" },
       { name: "description", content: "الصفحة الرئيسية لمنصة ابدأ للتعلم: الكتب، المدرسون، الآيات والأحاديث." },
-      { property: "og:title", content: "الرئيسية | ابدأ للتعلم" },
+      { property: "og:title", content: "ابدأ للتعلم 🚀 | منصتك التعليمية" },
       { property: "og:description", content: "كل أدوات التعلم في مكان واحد على منصة ابدأ للتعلم." },
+      { property: "og:image", content: COVER },
+      { name: "twitter:image", content: COVER },
     ],
   }),
   component: Home,
 });
+
 
 const TILES = [
   { to: "/teachers", label: "المدرسون المميزون", icon: "👨‍🏫", cls: "bg-chart-1/20 text-chart-1" },
@@ -64,7 +70,9 @@ function Home() {
 
   return (
     <AppShell>
+      <WelcomeModal name={profile?.name} />
       <div className="relative mb-4">
+
         <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={q}
@@ -127,9 +135,14 @@ function Home() {
         <div className="grid grid-cols-3 gap-3">
           {(teachers ?? []).map((t) => (
             <div key={t.id} className="flex flex-col items-center gap-2 rounded-2xl bg-card p-3 text-center">
-              <span className="flex size-14 items-center justify-center rounded-full bg-primary/25 text-xl font-bold text-primary">
-                {t.name.replace("مستر", "").trim()[0]}
+              <span className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-primary/25 text-xl font-bold text-primary">
+                {t.icon_url ? (
+                  <img src={t.icon_url} alt={t.subject} loading="lazy" className="size-full object-cover" />
+                ) : (
+                  t.name.replace("مستر", "").trim()[0]
+                )}
               </span>
+
               <p className="text-xs font-bold leading-tight">{t.name}</p>
               <p className="text-[11px] text-muted-foreground">{t.subject}</p>
               <Button asChild size="sm" variant="destructive" className="h-7 w-full text-xs">

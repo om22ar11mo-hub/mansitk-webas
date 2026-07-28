@@ -9,9 +9,27 @@ import { AppShell, EmptyState } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { addAdmin, listAdmins, removeAdmin } from "@/lib/admin.functions";
+import {
+  addAdmin,
+  listAdmins,
+  removeAdmin,
+  listStudentAccounts,
+  setUserPassword,
+  deleteUserAccount,
+  listAdminActivity,
+} from "@/lib/admin.functions";
+import { logActivity } from "@/lib/activity";
+import { SUPPORT_WHATSAPP } from "@/lib/consts";
 import { UploadCloud } from "lucide-react";
+
+const MAX_UPLOAD_MB = 45;
+
+function errorText(e: unknown, fallback: string) {
+  const msg = e instanceof Error ? e.message : String(e ?? "");
+  return msg ? `${fallback}: ${msg}` : fallback;
+}
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -37,17 +55,19 @@ function Admin() {
     }
   }, [loading, isAdmin, navigate]);
 
+  // ---- server functions
+  const callListAdmins = useServerFn(listAdmins);
+  const callAddAdmin = useServerFn(addAdmin);
+  const callRemoveAdmin = useServerFn(removeAdmin);
+  const callListStudents = useServerFn(listStudentAccounts);
+  const callSetPassword = useServerFn(setUserPassword);
+  const callDeleteUser = useServerFn(deleteUserAccount);
+  const callAdminActivity = useServerFn(listAdminActivity);
+
   const students = useQuery({
     queryKey: ["admin", "students"],
     enabled: isAdmin,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => callListStudents({ data: undefined }),
   });
 
   const books = useQuery({
@@ -86,6 +106,25 @@ function Admin() {
     },
   });
 
+  const resets = useQuery({
+    queryKey: ["admin", "resets"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("password_reset_requests")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const adminLog = useQuery({
+    queryKey: ["admin", "log"],
+    enabled: isAdmin,
+    queryFn: () => callAdminActivity({ data: undefined }),
+  });
+
   // ---- book upload
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
@@ -98,33 +137,48 @@ function Admin() {
       toast.error("اسم الكتاب والمادة والملف مطلوبة");
       return;
     }
-    setBusy(true);
-    const path = `${Date.now()}-${file.name.replace(/\s+/g, "-")}`;
-    const { error: upErr } = await supabase.storage.from("books").upload(path, file);
-    if (upErr) {
-      setBusy(false);
-      return toast.error("تعذّر رفع الملف");
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+      toast.error(`حجم الملف كبير جدًا (الحد الأقصى ${MAX_UPLOAD_MB} ميجا)`);
+      return;
     }
-    const { error } = await supabase.from("books").insert({
-      title: title.trim(),
-      subject: subject.trim(),
-      file_url: path,
-      created_by: user.id,
-    });
-    setBusy(false);
-    if (error) return toast.error("تعذّر حفظ الكتاب");
-    setTitle("");
-    setSubject("");
-    setFile(null);
-    toast.success("تم رفع الكتاب ✅");
-    qc.invalidateQueries({ queryKey: ["admin", "books"] });
-    qc.invalidateQueries({ queryKey: ["books"] });
+    setBusy(true);
+    try {
+      const path = `${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "-")}`;
+      const { error: upErr } = await supabase.storage
+        .from("books")
+        .upload(path, file, { contentType: file.type || "application/pdf" });
+      if (upErr) throw new Error(upErr.message);
+
+      const { error } = await supabase.from("books").insert({
+        title: title.trim(),
+        subject: subject.trim(),
+        file_url: path,
+        created_by: user.id,
+      });
+      if (error) throw new Error(error.message);
+
+      await logActivity(user.id, "رفع كتاب", title.trim());
+      setTitle("");
+      setSubject("");
+      setFile(null);
+      toast.success("تم رفع الكتاب ✅");
+      qc.invalidateQueries({ queryKey: ["admin", "books"] });
+      qc.invalidateQueries({ queryKey: ["books"] });
+    } catch (err) {
+      toast.error(errorText(err, "تعذّر رفع الكتاب"));
+    } finally {
+      setBusy(false);
+    }
   }
 
   // ---- image upload helper (private bucket + long-lived signed url)
   async function uploadImage(file: File, prefix: string) {
-    const path = `${prefix}/${Date.now()}-${file.name.replace(/\s+/g, "-")}`;
-    const { error } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024)
+      throw new Error(`حجم الصورة كبير (الحد ${MAX_UPLOAD_MB} ميجا)`);
+    const path = `${prefix}/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "-")}`;
+    const { error } = await supabase.storage
+      .from("avatars")
+      .upload(path, file, { upsert: true, contentType: file.type || "image/jpeg" });
     if (error) throw new Error(error.message);
     const { data } = await supabase.storage
       .from("avatars")
@@ -148,11 +202,9 @@ function Admin() {
   const [tIcon, setTIcon] = useState<File | null>(null);
   const [reply, setReply] = useState<Record<string, string>>({});
   const [openStudent, setOpenStudent] = useState<string | null>(null);
+  const [newPass, setNewPass] = useState<Record<string, string>>({});
 
   // ---- moderators
-  const callListAdmins = useServerFn(listAdmins);
-  const callAddAdmin = useServerFn(addAdmin);
-  const callRemoveAdmin = useServerFn(removeAdmin);
   const admins = useQuery({
     queryKey: ["admin", "admins"],
     enabled: isAdmin,
@@ -179,13 +231,17 @@ function Admin() {
 
   if (loading || !isAdmin) return null;
 
+  const studentRows = (students.data ?? []).filter((s) => !s.isAdmin);
+  const openResets = (resets.data ?? []).filter((r) => r.status === "open");
+
   return (
     <AppShell>
       <h2 className="mb-3 text-lg font-extrabold">🛡️ لوحة التحكم</h2>
 
-      <div className="mb-4 grid grid-cols-4 gap-2 text-center">
+      <div className="mb-4 grid grid-cols-5 gap-2 text-center">
         {[
-          { l: "الطلاب", v: students.data?.length ?? 0 },
+          { l: "الطلاب", v: studentRows.length },
+          { l: "المشرفون", v: admins.data?.length ?? 0 },
           { l: "الكتب", v: books.data?.length ?? 0 },
           { l: "الدعم", v: tickets.data?.length ?? 0 },
           { l: "القنوات", v: links.data?.length ?? 0 },
@@ -198,14 +254,19 @@ function Admin() {
       </div>
 
       <Tabs defaultValue="books">
-        <TabsList className="grid w-full grid-cols-6 bg-surface text-[11px]">
+        <TabsList className="grid w-full grid-cols-4 gap-1 bg-surface text-[11px] [height:auto] [grid-auto-rows:minmax(0,1fr)] [grid-template-rows:repeat(2,minmax(0,1fr))]">
           <TabsTrigger value="books">الكتب</TabsTrigger>
           <TabsTrigger value="students">الطلاب</TabsTrigger>
           <TabsTrigger value="support">الدعم</TabsTrigger>
           <TabsTrigger value="content">المحتوى</TabsTrigger>
           <TabsTrigger value="teachers">المدرسون</TabsTrigger>
           <TabsTrigger value="mods">المشرفون</TabsTrigger>
+          <TabsTrigger value="resets">
+            كلمات السر{openResets.length ? ` (${openResets.length})` : ""}
+          </TabsTrigger>
+          <TabsTrigger value="log">السجل</TabsTrigger>
         </TabsList>
+
 
         {/* BOOKS */}
         <TabsContent value="books" className="space-y-4">
@@ -255,10 +316,10 @@ function Admin() {
 
         {/* STUDENTS */}
         <TabsContent value="students" className="space-y-2">
-          {(students.data ?? []).length === 0 ? (
+          {studentRows.length === 0 ? (
             <EmptyState text="لا يوجد طلاب" />
           ) : (
-            (students.data ?? []).map((s) => (
+            studentRows.map((s) => (
               <div key={s.id} className="rounded-xl bg-card p-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -270,7 +331,9 @@ function Admin() {
                       )}
                     </span>
                     <div>
-                      <p className="font-bold">{s.name}</p>
+                      <p className="font-bold">
+                        {s.name} {s.banned && <span className="text-xs text-destructive">(معلَّق)</span>}
+                      </p>
                       <p className="text-xs text-muted-foreground" dir="ltr">
                         {s.phone}
                       </p>
@@ -285,7 +348,7 @@ function Admin() {
                       variant="secondary"
                       onClick={() => setOpenStudent((v) => (v === s.id ? null : s.id))}
                     >
-                      {openStudent === s.id ? "إخفاء" : "مراقبة"}
+                      {openStudent === s.id ? "إخفاء" : "التفاصيل"}
                     </Button>
                     <Button
                       size="sm"
@@ -295,22 +358,83 @@ function Admin() {
                           .from("profiles")
                           .update({ banned: !s.banned })
                           .eq("id", s.id);
-                        if (error) return toast.error("تعذّر التعديل");
-                        toast.success(s.banned ? "تم فك الحظر" : "تم الحظر");
-                        qc.invalidateQueries({ queryKey: ["admin", "students"] });
+                        if (error) return toast.error(errorText(error, "تعذّر التعديل"));
+                        await logActivity(
+                          user?.id,
+                          s.banned ? "فك تعليق حساب" : "تعليق حساب",
+                          s.name,
+                        );
+                        toast.success(s.banned ? "تم فك التعليق" : "تم تعليق الحساب");
+                        students.refetch();
                       }}
                     >
-                      {s.banned ? "فك الحظر" : "حظر"}
+                      {s.banned ? "فك التعليق" : "تعليق"}
                     </Button>
                   </div>
                 </div>
 
                 {openStudent === s.id && (
-                  <div className="mt-3 space-y-1 rounded-lg bg-surface-2 p-3 text-xs">
-                    <p className="font-bold">📊 نشاط الطالب</p>
+                  <div className="mt-3 space-y-2 rounded-lg bg-surface-2 p-3 text-xs">
+                    <p className="font-bold">🗂️ بيانات الطالب</p>
+                    <p className="text-muted-foreground" dir="ltr">
+                      {s.email}
+                    </p>
+                    <p className="text-muted-foreground">
+                      آخر دخول:{" "}
+                      {s.last_sign_in_at
+                        ? new Date(s.last_sign_in_at).toLocaleString("ar-EG")
+                        : "لم يسجّل دخول بعد"}
+                    </p>
                     <p className="text-muted-foreground" dir="ltr">
                       ID: {s.id.slice(0, 8)}
                     </p>
+
+                    <div className="space-y-2 rounded-lg bg-card p-2">
+                      <p className="font-bold">🔑 تعيين كلمة مرور جديدة</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        كلمات المرور مشفَّرة ولا يمكن عرض القديمة — اكتب كلمة جديدة وابعتها للطالب.
+                      </p>
+                      <PasswordInput
+                        value={newPass[s.id] ?? ""}
+                        onChange={(v) => setNewPass((p) => ({ ...p, [s.id]: v }))}
+                        placeholder="كلمة مرور جديدة (6 أحرف على الأقل)"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          size="sm"
+                          disabled={busy}
+                          onClick={async () => {
+                            const pw = (newPass[s.id] ?? "").trim();
+                            if (pw.length < 6) return toast.error("6 أحرف على الأقل");
+                            setBusy(true);
+                            try {
+                              await callSetPassword({ data: { userId: s.id, password: pw } });
+                              await logActivity(user?.id, "تغيير كلمة مرور طالب", s.name);
+                              toast.success("تم تغيير كلمة المرور ✅");
+                            } catch (err) {
+                              toast.error(errorText(err, "تعذّر التغيير"));
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          حفظ الكلمة
+                        </Button>
+                        <Button size="sm" variant="secondary" asChild>
+                          <a
+                            href={`https://wa.me/2${(s.phone ?? "").replace(/\D/g, "")}?text=${encodeURIComponent(
+                              `كلمة المرور الجديدة لحسابك في منصة ابدأ للتعلم: ${newPass[s.id] ?? ""}`,
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            إرسال واتساب
+                          </a>
+                        </Button>
+                      </div>
+                    </div>
+
+                    <p className="font-bold">📊 نشاط الطالب</p>
                     {(studentActivity.data ?? []).length === 0 ? (
                       <p className="text-muted-foreground">لا يوجد نشاط مسجَّل بعد</p>
                     ) : (
@@ -321,12 +445,37 @@ function Admin() {
                         </p>
                       ))
                     )}
+
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="w-full"
+                      disabled={busy}
+                      onClick={async () => {
+                        if (!confirm(`حذف حساب ${s.name} نهائيًا؟`)) return;
+                        setBusy(true);
+                        try {
+                          await callDeleteUser({ data: { userId: s.id } });
+                          await logActivity(user?.id, "حذف حساب طالب", s.name);
+                          toast.success("تم حذف الحساب");
+                          setOpenStudent(null);
+                          students.refetch();
+                        } catch (err) {
+                          toast.error(errorText(err, "تعذّر الحذف"));
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      🗑️ حذف الحساب نهائيًا
+                    </Button>
                   </div>
                 )}
               </div>
             ))
           )}
         </TabsContent>
+
 
         {/* SUPPORT */}
         <TabsContent value="support" className="space-y-3">
@@ -628,7 +777,87 @@ function Admin() {
             ))}
           </div>
         </TabsContent>
+
+        {/* PASSWORD RESET REQUESTS */}
+        <TabsContent value="resets" className="space-y-2">
+          {(resets.data ?? []).length === 0 ? (
+            <EmptyState text="لا توجد طلبات استعادة كلمة مرور" />
+          ) : (
+            (resets.data ?? []).map((r) => (
+              <div key={r.id} className="rounded-xl bg-card p-3">
+                <div className="flex items-center justify-between">
+                  <p className="font-bold">{r.name || "طالب"}</p>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      r.status === "open" ? "bg-warning/20 text-warning" : "bg-success/20 text-success"
+                    }`}
+                  >
+                    {r.status === "open" ? "جديد" : "تم"}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground" dir="ltr">
+                  {r.phone}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {new Date(r.created_at).toLocaleString("ar-EG")}
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <Button size="sm" variant="secondary" asChild>
+                    <a
+                      href={`https://wa.me/2${(r.phone ?? "").replace(/\D/g, "")}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      واتساب الطالب
+                    </a>
+                  </Button>
+                  {r.status === "open" && (
+                    <Button
+                      size="sm"
+                      onClick={async () => {
+                        const { error } = await supabase
+                          .from("password_reset_requests")
+                          .update({ status: "done" })
+                          .eq("id", r.id);
+                        if (error) return toast.error(errorText(error, "تعذّر التعديل"));
+                        await logActivity(user?.id, "معالجة طلب كلمة مرور", r.phone ?? "");
+                        resets.refetch();
+                      }}
+                    >
+                      تم الحل
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+          <p className="pt-2 text-center text-[11px] text-muted-foreground" dir="ltr">
+            WhatsApp: {SUPPORT_WHATSAPP}
+          </p>
+        </TabsContent>
+
+        {/* SUPER ADMIN LOG */}
+        <TabsContent value="log" className="space-y-2">
+          {(adminLog.data ?? []).length === 0 ? (
+            <EmptyState text="لا يوجد سجل نشاط للمشرفين" />
+          ) : (
+            (adminLog.data ?? []).map((a) => (
+              <div key={a.id} className="rounded-xl bg-card p-3 text-sm">
+                <p className="font-bold">
+                  {a.name} <span className="text-xs text-muted-foreground">({a.email})</span>
+                </p>
+                <p className="text-muted-foreground">
+                  {a.event} {a.detail ? `— ${a.detail}` : ""}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {new Date(a.created_at).toLocaleString("ar-EG")}
+                </p>
+              </div>
+            ))
+          )}
+        </TabsContent>
       </Tabs>
+
     </AppShell>
   );
 }
