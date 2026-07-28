@@ -3,22 +3,28 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
+import { WelcomeModal } from "@/components/WelcomeModal";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Search, FileText } from "lucide-react";
+
+const COVER = "https://mansitk-webas.lovable.app/cover.jpg";
 
 export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
       { title: "الرئيسية | ابدأ للتعلم" },
       { name: "description", content: "الصفحة الرئيسية لمنصة ابدأ للتعلم: الكتب، المدرسون، الآيات والأحاديث." },
-      { property: "og:title", content: "الرئيسية | ابدأ للتعلم" },
+      { property: "og:title", content: "ابدأ للتعلم 🚀 | منصتك التعليمية" },
       { property: "og:description", content: "كل أدوات التعلم في مكان واحد على منصة ابدأ للتعلم." },
+      { property: "og:image", content: COVER },
+      { name: "twitter:image", content: COVER },
     ],
   }),
   component: Home,
 });
+
 
 const TILES = [
   { to: "/teachers", label: "المدرسون المميزون", icon: "👨‍🏫", cls: "bg-chart-1/20 text-chart-1" },
