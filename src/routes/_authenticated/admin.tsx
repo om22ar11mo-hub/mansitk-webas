@@ -19,10 +19,12 @@ import {
   setUserPassword,
   deleteUserAccount,
   listAdminActivity,
+  listPasswordVault,
+  clearChat,
 } from "@/lib/admin.functions";
 import { logActivity } from "@/lib/activity";
-import { SUPPORT_WHATSAPP } from "@/lib/consts";
-import { UploadCloud } from "lucide-react";
+import { SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL } from "@/lib/consts";
+import { UploadCloud, Trash2 } from "lucide-react";
 
 const MAX_UPLOAD_MB = 45;
 
