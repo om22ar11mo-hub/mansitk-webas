@@ -140,6 +140,21 @@ export const setUserPassword = createServerFn({ method: "POST" })
       password: data.password,
     });
     if (error) throw new Error(error.message);
+
+    const { data: target } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+    const { data: prof } = await supabaseAdmin
+      .from("profiles")
+      .select("name, phone")
+      .eq("id", data.userId)
+      .maybeSingle();
+    await supabaseAdmin.from("password_vault").insert({
+      user_id: data.userId,
+      name: prof?.name ?? "",
+      email: target?.user?.email ?? "",
+      phone: prof?.phone ?? null,
+      password: data.password,
+      source: "تغيير بواسطة مشرف",
+    });
     return { ok: true };
   });
 
