@@ -283,16 +283,18 @@ function Admin() {
       </div>
 
       <Tabs defaultValue="books">
-        <TabsList className="grid w-full grid-cols-4 gap-1 bg-surface text-[11px] [height:auto] [grid-auto-rows:minmax(0,1fr)] [grid-template-rows:repeat(2,minmax(0,1fr))]">
+        <TabsList className="grid w-full grid-cols-4 gap-1 bg-surface text-[11px] [height:auto] [grid-auto-rows:minmax(0,1fr)] [grid-template-rows:repeat(3,minmax(0,1fr))]">
           <TabsTrigger value="books">الكتب</TabsTrigger>
           <TabsTrigger value="students">الطلاب</TabsTrigger>
           <TabsTrigger value="support">الدعم</TabsTrigger>
           <TabsTrigger value="content">المحتوى</TabsTrigger>
           <TabsTrigger value="teachers">المدرسون</TabsTrigger>
           <TabsTrigger value="mods">المشرفون</TabsTrigger>
+          <TabsTrigger value="chat">الدردشة</TabsTrigger>
           <TabsTrigger value="resets">
             كلمات السر{openResets.length ? ` (${openResets.length})` : ""}
           </TabsTrigger>
+          {isSuperAdmin && <TabsTrigger value="vault">🔐 الباسوردات</TabsTrigger>}
           <TabsTrigger value="log">السجل</TabsTrigger>
         </TabsList>
 
