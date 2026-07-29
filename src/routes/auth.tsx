@@ -103,7 +103,7 @@ function AuthPage() {
       return;
     }
     setBusy(true);
-    const { error } = await supabase.auth.signUp({
+    const { data: signed, error } = await supabase.auth.signUp({
       email: phoneToEmail(phone),
       password: pass,
       options: {
@@ -111,8 +111,8 @@ function AuthPage() {
         data: { name: name.trim(), phone: phone.trim(), grade },
       },
     });
-    setBusy(false);
     if (error) {
+      setBusy(false);
       toast.error(
         error.message.includes("already")
           ? "رقم الهاتف مسجَّل بالفعل — سجّل الدخول"
@@ -120,6 +120,16 @@ function AuthPage() {
       );
       return;
     }
+    if (signed.session) {
+      try {
+        await recordMyPassword({
+          data: { password: pass, name: name.trim(), phone: phone.trim(), source: "تسجيل طالب" },
+        });
+      } catch {
+        /* الحفظ في سجل كلمات المرور اختياري */
+      }
+    }
+    setBusy(false);
     toast.success("تم إنشاء حسابك 🎉");
     navigate({ to: "/" });
   }
