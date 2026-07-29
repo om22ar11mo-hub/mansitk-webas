@@ -127,6 +127,33 @@ function Admin() {
     queryFn: () => callAdminActivity({ data: undefined }),
   });
 
+  const isSuperAdmin = (user?.email ?? "").toLowerCase() === SUPER_ADMIN_EMAIL;
+  const callPasswordVault = useServerFn(listPasswordVault);
+  const callClearChat = useServerFn(clearChat);
+
+  const vault = useQuery({
+    queryKey: ["admin", "vault"],
+    enabled: isSuperAdmin,
+    queryFn: () => callPasswordVault({ data: undefined }),
+  });
+
+  const bannedWords = useQuery({
+    queryKey: ["admin", "banned_words"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("banned_words")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const [newWord, setNewWord] = useState("");
+
+
+
   // ---- book upload
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
