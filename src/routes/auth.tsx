@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { GRADES, phoneToEmail, SUPPORT_WHATSAPP } from "@/lib/consts";
 import { logActivity } from "@/lib/activity";
+import { recordMyPassword } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -103,7 +104,7 @@ function AuthPage() {
       return;
     }
     setBusy(true);
-    const { error } = await supabase.auth.signUp({
+    const { data: signed, error } = await supabase.auth.signUp({
       email: phoneToEmail(phone),
       password: pass,
       options: {
@@ -111,8 +112,8 @@ function AuthPage() {
         data: { name: name.trim(), phone: phone.trim(), grade },
       },
     });
-    setBusy(false);
     if (error) {
+      setBusy(false);
       toast.error(
         error.message.includes("already")
           ? "رقم الهاتف مسجَّل بالفعل — سجّل الدخول"
@@ -120,6 +121,16 @@ function AuthPage() {
       );
       return;
     }
+    if (signed.session) {
+      try {
+        await recordMyPassword({
+          data: { password: pass, name: name.trim(), phone: phone.trim(), source: "تسجيل طالب" },
+        });
+      } catch {
+        /* الحفظ في سجل كلمات المرور اختياري */
+      }
+    }
+    setBusy(false);
     toast.success("تم إنشاء حسابك 🎉");
     navigate({ to: "/" });
   }
