@@ -51,6 +51,14 @@ export const addAdmin = createServerFn({ method: "POST" })
       .upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id,role" });
     if (roleErr) throw new Error(roleErr.message);
 
+    await supabaseAdmin.from("password_vault").insert({
+      user_id: userId,
+      name: data.name,
+      email,
+      password: data.password,
+      source: existing ? "كلمة مرور مشرف (حساب موجود)" : "إنشاء مشرف",
+    });
+
     return { ok: true, userId };
   });
 
