@@ -867,6 +867,114 @@ function Admin() {
           </p>
         </TabsContent>
 
+        {/* CHAT MODERATION */}
+        <TabsContent value="chat" className="space-y-4">
+          <div className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
+            <h3 className="font-extrabold">🧹 إدارة الدردشة</h3>
+            <p className="text-xs text-muted-foreground">
+              مسح كل رسائل الغرفة العامة نهائيًا.
+            </p>
+            <Button
+              variant="destructive"
+              className="w-full"
+              onClick={async () => {
+                if (!confirm("مسح كل رسائل الدردشة؟")) return;
+                try {
+                  await callClearChat({ data: undefined });
+                  await logActivity(user?.id, "مسح الدردشة");
+                  toast.success("تم مسح الشات");
+                } catch (e) {
+                  toast.error(errorText(e, "تعذّر المسح"));
+                }
+              }}
+            >
+              <Trash2 className="ml-1 size-4" /> مسح الشات بالكامل
+            </Button>
+          </div>
+
+          <div className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
+            <h3 className="font-extrabold">🚫 الكلمات الممنوعة</h3>
+            <p className="text-xs text-muted-foreground">
+              أي رسالة تحتوي على كلمة من القائمة يتم منعها وتسجيل محاولة الطالب.
+            </p>
+            <div className="flex gap-2">
+              <Input
+                placeholder="أضف كلمة ممنوعة"
+                value={newWord}
+                onChange={(e) => setNewWord(e.target.value)}
+              />
+              <Button
+                onClick={async () => {
+                  const w = newWord.trim().toLowerCase();
+                  if (!w) return;
+                  const { error } = await supabase.from("banned_words").insert({ word: w });
+                  if (error) return toast.error(errorText(error, "تعذّر الإضافة"));
+                  setNewWord("");
+                  await logActivity(user?.id, "إضافة كلمة ممنوعة", w);
+                  toast.success("تمت الإضافة");
+                  bannedWords.refetch();
+                }}
+              >
+                إضافة
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(bannedWords.data ?? []).map((w) => (
+                <span
+                  key={w.id}
+                  className="flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1 text-xs"
+                >
+                  {w.word}
+                  <button
+                    aria-label="حذف"
+                    className="text-destructive"
+                    onClick={async () => {
+                      const { error } = await supabase.from("banned_words").delete().eq("id", w.id);
+                      if (error) return toast.error(errorText(error, "تعذّر الحذف"));
+                      bannedWords.refetch();
+                    }}
+                  >
+                    ✕
+                  </button>
+                </span>
+              ))}
+              {(bannedWords.data ?? []).length === 0 && (
+                <p className="text-xs text-muted-foreground">لا توجد كلمات ممنوعة</p>
+              )}
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* PASSWORD VAULT — MAIN ADMIN ONLY */}
+        {isSuperAdmin && (
+          <TabsContent value="vault" className="space-y-2">
+            <div className="rounded-2xl bg-card p-3 text-xs text-muted-foreground shadow-card">
+              🔐 سجل كل كلمات المرور التي أُنشئت أو تغيّرت داخل المنصة — يظهر للأدمن الرئيسي فقط.
+            </div>
+            {vault.isLoading && <p className="text-sm text-muted-foreground">جارٍ التحميل...</p>}
+            {(vault.data ?? []).length === 0 && !vault.isLoading ? (
+              <EmptyState text="لا توجد كلمات مرور مسجَّلة بعد" />
+            ) : (
+              (vault.data ?? []).map((p: any) => (
+                <div key={p.id} className="rounded-xl bg-card p-3 text-sm">
+                  <p className="font-bold">{p.name || "بدون اسم"}</p>
+                  <p className="text-xs text-muted-foreground" dir="ltr">
+                    {p.email} {p.phone ? `• ${p.phone}` : ""}
+                  </p>
+                  <p className="mt-1 font-mono text-sm" dir="ltr">
+                    🔑 {p.password}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {p.source} • {new Date(p.created_at).toLocaleString("ar-EG")}
+                  </p>
+                </div>
+              ))
+            )}
+          </TabsContent>
+        )}
+
+
+
         {/* SUPER ADMIN LOG */}
         <TabsContent value="log" className="space-y-2">
           {(adminLog.data ?? []).length === 0 ? (
