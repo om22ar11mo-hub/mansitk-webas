@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { GRADES, phoneToEmail, SUPPORT_WHATSAPP } from "@/lib/consts";
 import { logActivity } from "@/lib/activity";
+import { recordMyPassword } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
