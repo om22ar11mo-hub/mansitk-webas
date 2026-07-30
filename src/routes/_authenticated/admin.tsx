@@ -312,6 +312,7 @@ function Admin() {
       <div className="mb-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
         {[
           { l: "الطلاب", v: studentRows.length },
+          { l: "متصل الآن", v: onlineCount },
           { l: "المشرفون", v: admins.data?.length ?? 0 },
           { l: "الكتب", v: books.data?.length ?? 0 },
           { l: "الدعم", v: tickets.data?.length ?? 0 },
@@ -562,7 +563,72 @@ function Admin() {
 
 
         {/* SUPPORT */}
+        {/* MONITORING */}
+        <TabsContent value="watch" className="space-y-4">
+          <div className="rounded-2xl bg-card p-4 shadow-card">
+            <h3 className="mb-2 font-extrabold">🟢 حالة الطلاب الآن</h3>
+            {(presence.data ?? []).length === 0 ? (
+              <EmptyState text="لا توجد بيانات متابعة بعد" />
+            ) : (
+              <div className="space-y-2">
+                {(presence.data ?? []).map((p) => (
+                  <div key={p.user_id} className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 p-3">
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 font-bold">
+                        <span
+                          className={`size-2.5 rounded-full ${p.isOnline ? "bg-success" : "bg-muted-foreground/50"}`}
+                        />
+                        {p.name}
+                      </p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {p.isOnline ? `يتصفح الآن: ${p.current_page ?? "—"}` : `آخر صفحة: ${p.current_page ?? "—"}`}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        دخل: {new Date(p.session_started_at).toLocaleString("ar-EG")}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {p.isOnline
+                          ? `مدة الجلسة ${humanDuration(Date.now() - new Date(p.session_started_at).getTime())}`
+                          : `خرج: ${new Date(p.last_seen).toLocaleString("ar-EG")}`}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-bold ${
+                        p.isOnline ? "bg-success/20 text-success" : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {p.isOnline ? "متصل" : "غير متصل"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl bg-card p-4 shadow-card">
+            <h3 className="mb-2 font-extrabold">📜 سجل التحركات (مباشر)</h3>
+            {(feed.data ?? []).length === 0 ? (
+              <EmptyState text="لا توجد تحركات بعد" />
+            ) : (
+              <div className="space-y-1.5">
+                {(feed.data ?? []).map((a) => (
+                  <div key={a.id} className="rounded-lg bg-surface-2 p-2 text-xs">
+                    <p className="font-bold">
+                      {a.name} — {a.event}
+                    </p>
+                    {a.detail && <p className="text-muted-foreground">{a.detail}</p>}
+                    <p className="text-[11px] text-muted-foreground">
+                      {new Date(a.created_at).toLocaleString("ar-EG")}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </TabsContent>
+
         <TabsContent value="support" className="space-y-3">
+
           {(tickets.data ?? []).length === 0 ? (
             <EmptyState text="لا توجد طلبات دعم" />
           ) : (
