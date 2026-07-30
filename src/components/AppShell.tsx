@@ -22,6 +22,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { profile, isAdmin, user, signOut } = useAuth();
   const { count: unreadCount } = useUnreadAnnouncements();
   useAnnouncementToast();
+  usePresenceTracker();
+
 
 
   return (
