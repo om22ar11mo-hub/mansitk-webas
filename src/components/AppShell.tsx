@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useUnreadAnnouncements, useAnnouncementToast } from "@/hooks/use-announcements-unread";
+import { usePresenceTracker } from "@/hooks/use-presence";
 import { cn } from "@/lib/utils";
 
 
@@ -21,6 +22,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { profile, isAdmin, user, signOut } = useAuth();
   const { count: unreadCount } = useUnreadAnnouncements();
   useAnnouncementToast();
+  usePresenceTracker();
+
 
 
   return (

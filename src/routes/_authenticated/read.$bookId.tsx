@@ -1,10 +1,13 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import { ArrowRight, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
+import { logActivity } from "@/lib/activity";
 
 export const Route = createFileRoute("/_authenticated/read/$bookId")({
   head: () => ({
@@ -20,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/read/$bookId")({
 
 function Reader() {
   const { bookId } = useParams({ from: "/_authenticated/read/$bookId" });
+  const { user } = useAuth();
 
   const { data, isLoading } = useQuery({
     queryKey: ["book", bookId],
@@ -38,6 +42,10 @@ function Reader() {
     },
   });
 
+  useEffect(() => {
+    if (data?.book && user) void logActivity(user.id, "قرأ كتاب", data.book.title);
+  }, [data?.book, user]);
+
   async function download() {
     if (!data?.url) return;
     try {
@@ -48,10 +56,12 @@ function Reader() {
       a.download = `${data.book.title}.pdf`;
       a.click();
       URL.revokeObjectURL(a.href);
+      void logActivity(user?.id, "حمّل كتاب", data.book.title);
     } catch {
       toast.error("تعذّر التحميل، حاول مرة أخرى");
     }
   }
+
 
   return (
     <AppShell>

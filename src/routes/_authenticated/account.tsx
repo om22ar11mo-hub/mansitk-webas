@@ -42,6 +42,7 @@ function Account() {
     const { error } = await supabase.from("profiles").update({ name: name.trim() }).eq("id", user.id);
     setBusy(false);
     if (error) return toast.error("تعذّر تغيير الاسم");
+    await logActivity(user.id, "غيّر الاسم", `${profile?.name ?? "—"} ← ${name.trim()}`);
     setName("");
     await refreshProfile();
     toast.success("تم تغيير الاسم ✅");
@@ -51,9 +52,11 @@ function Account() {
     if (!user) return;
     const { error } = await supabase.from("profiles").update({ avatar_url: url }).eq("id", user.id);
     if (error) return toast.error("تعذّر حفظ الصورة");
+    await logActivity(user.id, "غيّر الصورة الشخصية");
     await refreshProfile();
     toast.success("تم تغيير الصورة ✅");
   }
+
 
   async function changeAvatar(file: File) {
     if (!user) return;
