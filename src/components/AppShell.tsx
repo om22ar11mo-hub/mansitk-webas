@@ -3,6 +3,7 @@ import { Home, BookOpen, MessagesSquare, Headphones, User, Bell, Settings, LogOu
 import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useUnreadAnnouncements, useAnnouncementToast } from "@/hooks/use-announcements-unread";
 import { cn } from "@/lib/utils";
 
 
