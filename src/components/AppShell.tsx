@@ -18,6 +18,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const router = useRouter();
   const { profile, isAdmin, user, signOut } = useAuth();
+  const { count: unreadCount } = useUnreadAnnouncements();
+  useAnnouncementToast();
+
 
   return (
     <div className="min-h-screen bg-background pb-24">
