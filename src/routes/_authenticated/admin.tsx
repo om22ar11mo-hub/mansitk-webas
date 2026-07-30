@@ -267,7 +267,7 @@ function Admin() {
     <AppShell>
       <h2 className="mb-3 text-lg font-extrabold">🛡️ لوحة التحكم</h2>
 
-      <div className="mb-4 grid grid-cols-5 gap-2 text-center">
+      <div className="mb-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
         {[
           { l: "الطلاب", v: studentRows.length },
           { l: "المشرفون", v: admins.data?.length ?? 0 },
@@ -275,28 +275,36 @@ function Admin() {
           { l: "الدعم", v: tickets.data?.length ?? 0 },
           { l: "القنوات", v: links.data?.length ?? 0 },
         ].map((s) => (
-          <div key={s.l} className="rounded-xl bg-card p-3 shadow-card">
+          <div
+            key={s.l}
+            className="flex min-w-0 flex-col items-center justify-center rounded-xl bg-card p-3 shadow-card"
+          >
             <p className="text-xl font-extrabold text-primary">{s.v}</p>
-            <p className="text-[11px] text-muted-foreground">{s.l}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{s.l}</p>
           </div>
         ))}
       </div>
 
       <Tabs defaultValue="books">
-        <TabsList className="grid w-full grid-cols-4 gap-1 bg-surface text-[11px] [height:auto] [grid-auto-rows:minmax(0,1fr)] [grid-template-rows:repeat(3,minmax(0,1fr))]">
-          <TabsTrigger value="books">الكتب</TabsTrigger>
-          <TabsTrigger value="students">الطلاب</TabsTrigger>
-          <TabsTrigger value="support">الدعم</TabsTrigger>
-          <TabsTrigger value="content">المحتوى</TabsTrigger>
-          <TabsTrigger value="teachers">المدرسون</TabsTrigger>
-          <TabsTrigger value="mods">المشرفون</TabsTrigger>
-          <TabsTrigger value="chat">الدردشة</TabsTrigger>
-          <TabsTrigger value="resets">
-            كلمات السر{openResets.length ? ` (${openResets.length})` : ""}
-          </TabsTrigger>
-          {isSuperAdmin && <TabsTrigger value="vault">🔐 الباسوردات</TabsTrigger>}
-          <TabsTrigger value="log">السجل</TabsTrigger>
-        </TabsList>
+        <div className="-mx-4 mb-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <TabsList className="inline-flex w-max gap-1 bg-surface text-xs">
+            <TabsTrigger value="books" className="shrink-0 px-3">الكتب</TabsTrigger>
+            <TabsTrigger value="students" className="shrink-0 px-3">الطلاب</TabsTrigger>
+            <TabsTrigger value="support" className="shrink-0 px-3">الدعم</TabsTrigger>
+            <TabsTrigger value="content" className="shrink-0 px-3">المحتوى</TabsTrigger>
+            <TabsTrigger value="teachers" className="shrink-0 px-3">المدرسون</TabsTrigger>
+            <TabsTrigger value="mods" className="shrink-0 px-3">المشرفون</TabsTrigger>
+            <TabsTrigger value="chat" className="shrink-0 px-3">الدردشة</TabsTrigger>
+            <TabsTrigger value="resets" className="shrink-0 px-3">
+              كلمات السر{openResets.length ? ` (${openResets.length})` : ""}
+            </TabsTrigger>
+            {isSuperAdmin && (
+              <TabsTrigger value="vault" className="shrink-0 px-3">🔐 الباسوردات</TabsTrigger>
+            )}
+            <TabsTrigger value="log" className="shrink-0 px-3">السجل</TabsTrigger>
+          </TabsList>
+        </div>
+
 
 
         {/* BOOKS */}
