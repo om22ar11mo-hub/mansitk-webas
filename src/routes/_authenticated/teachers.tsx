@@ -19,6 +19,7 @@ export const Route = createFileRoute("/_authenticated/teachers")({
 });
 
 function Teachers() {
+  const { user } = useAuth();
   const { data } = useQuery({
     queryKey: ["youtube_links"],
     queryFn: async () => {
