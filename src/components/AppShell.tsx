@@ -3,6 +3,7 @@ import { Home, BookOpen, MessagesSquare, Headphones, User, Bell, Settings, LogOu
 import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useUnreadAnnouncements, useAnnouncementToast } from "@/hooks/use-announcements-unread";
 import { cn } from "@/lib/utils";
 
 
@@ -18,6 +19,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const router = useRouter();
   const { profile, isAdmin, user, signOut } = useAuth();
+  const { count: unreadCount } = useUnreadAnnouncements();
+  useAnnouncementToast();
+
 
   return (
     <div className="min-h-screen bg-background pb-24">
@@ -35,10 +39,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
             <Link
               to="/announcements"
-              aria-label="الإعلانات"
-              className="flex size-10 items-center justify-center rounded-full bg-primary-foreground/15 text-primary-foreground"
+              aria-label={unreadCount > 0 ? `الإعلانات، ${unreadCount} جديد` : "الإعلانات"}
+              className="relative flex size-10 items-center justify-center rounded-full bg-primary-foreground/15 text-primary-foreground"
             >
               <Bell className="size-5" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 flex min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-extrabold leading-5 text-destructive-foreground shadow-card">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
             </Link>
             <ThemeToggle />
             {user && (

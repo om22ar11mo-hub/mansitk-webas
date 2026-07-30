@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, EmptyState } from "@/components/AppShell";
+import { useMarkAnnouncementsSeen } from "@/hooks/use-announcements-unread";
 
 export const Route = createFileRoute("/_authenticated/announcements")({
   head: () => ({
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/_authenticated/announcements")({
 });
 
 function Announcements() {
+  useMarkAnnouncementsSeen();
   const { data } = useQuery({
     queryKey: ["announcements"],
     queryFn: async () => {
