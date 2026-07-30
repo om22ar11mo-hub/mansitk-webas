@@ -16,6 +16,7 @@ export const Route = createFileRoute("/_authenticated/announcements")({
 });
 
 function Announcements() {
+  useMarkAnnouncementsSeen();
   const { data } = useQuery({
     queryKey: ["announcements"],
     queryFn: async () => {
