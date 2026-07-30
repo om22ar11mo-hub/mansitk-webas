@@ -24,6 +24,7 @@ import {
 } from "@/lib/admin.functions";
 import { logActivity } from "@/lib/activity";
 import { SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL } from "@/lib/consts";
+import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2 } from "lucide-react";
 
 const MAX_UPLOAD_MB = 45;
@@ -258,10 +259,51 @@ function Admin() {
     },
   });
 
+  // ---- live monitoring
+  const presence = useQuery({
+    queryKey: ["admin", "presence"],
+    enabled: isAdmin,
+    refetchInterval: 15_000,
+    queryFn: async () => {
+      const [{ data: pres, error }, { data: profs }] = await Promise.all([
+        supabase.from("user_presence").select("*").order("last_seen", { ascending: false }),
+        supabase.from("profiles").select("id, name, avatar_url"),
+      ]);
+      if (error) throw error;
+      const names = new Map((profs ?? []).map((p) => [p.id, p.name]));
+      return (pres ?? []).map((p) => ({
+        ...p,
+        name: names.get(p.user_id) ?? "مستخدم",
+        isOnline: p.online && Date.now() - new Date(p.last_seen).getTime() < 90_000,
+      }));
+    },
+  });
+
+  const feed = useQuery({
+    queryKey: ["admin", "feed"],
+    enabled: isAdmin,
+    refetchInterval: 15_000,
+    queryFn: async () => {
+      const [{ data: acts, error }, { data: profs }] = await Promise.all([
+        supabase.from("activity").select("*").order("created_at", { ascending: false }).limit(120),
+        supabase.from("profiles").select("id, name"),
+      ]);
+      if (error) throw error;
+      const names = new Map((profs ?? []).map((p) => [p.id, p.name]));
+      return (acts ?? []).map((a) => ({
+        ...a,
+        name: (a.user_id && names.get(a.user_id)) || "مستخدم",
+      }));
+    },
+  });
+
+  const onlineCount = (presence.data ?? []).filter((p) => p.isOnline).length;
+
   if (loading || !isAdmin) return null;
 
   const studentRows = (students.data ?? []).filter((s) => !s.isAdmin);
   const openResets = (resets.data ?? []).filter((r) => r.status === "open");
+
 
   return (
     <AppShell>
@@ -290,6 +332,9 @@ function Admin() {
           <TabsList className="inline-flex w-max gap-1 bg-surface text-xs">
             <TabsTrigger value="books" className="shrink-0 px-3">الكتب</TabsTrigger>
             <TabsTrigger value="students" className="shrink-0 px-3">الطلاب</TabsTrigger>
+            <TabsTrigger value="watch" className="shrink-0 px-3">
+              المتابعة{onlineCount ? ` (${onlineCount})` : ""}
+            </TabsTrigger>
             <TabsTrigger value="support" className="shrink-0 px-3">الدعم</TabsTrigger>
             <TabsTrigger value="content" className="shrink-0 px-3">المحتوى</TabsTrigger>
             <TabsTrigger value="teachers" className="shrink-0 px-3">المدرسون</TabsTrigger>
