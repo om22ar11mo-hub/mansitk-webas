@@ -53,7 +53,12 @@ function Teachers() {
                 <p className="text-xs text-muted-foreground">{t.subject}</p>
               </div>
               <Button asChild size="sm" variant="destructive">
-                <a href={t.url} target="_blank" rel="noreferrer">
+                <a
+                  href={t.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => void logActivity(user?.id, "فتح قناة مدرس", `${t.name} — ${t.subject}`)}
+                >
                   القناة
                 </a>
               </Button>
