@@ -17,8 +17,12 @@ export function WelcomeModal({ name }: { name?: string | null }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-sm overflow-hidden rounded-3xl bg-card shadow-card">
-        <img src={developers} alt="المطوران علاء وعمر" className="h-44 w-full object-cover" />
+      <div className="max-h-[92vh] w-full max-w-sm overflow-y-auto rounded-3xl bg-card shadow-card">
+        <img
+          src={developers}
+          alt="المطوران علاء وعمر"
+          className="max-h-[48vh] w-full bg-surface object-contain object-top"
+        />
         <div className="space-y-2 p-5 text-center">
           <p className="text-xl font-extrabold">مرحبًا بك يا {name} 👋</p>
           <p className="text-sm text-muted-foreground">
