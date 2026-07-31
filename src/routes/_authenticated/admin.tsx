@@ -24,6 +24,8 @@ import {
 } from "@/lib/admin.functions";
 import { logActivity } from "@/lib/activity";
 import { SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL } from "@/lib/consts";
+import { passwordError } from "@/lib/password";
+
 import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2 } from "lucide-react";
 
@@ -543,7 +545,8 @@ function Admin() {
                       <PasswordInput
                         value={newPass[s.id] ?? ""}
                         onChange={(v) => setNewPass((p) => ({ ...p, [s.id]: v }))}
-                        placeholder="كلمة مرور جديدة (6 أحرف على الأقل)"
+                        placeholder="كلمة مرور جديدة"
+                        showRules
                       />
                       <div className="grid grid-cols-2 gap-2">
                         <Button
@@ -551,7 +554,9 @@ function Admin() {
                           disabled={busy}
                           onClick={async () => {
                             const pw = (newPass[s.id] ?? "").trim();
-                            if (pw.length < 6) return toast.error("6 أحرف على الأقل");
+                            const pwErr = passwordError(pw);
+                            if (pwErr) return toast.error(pwErr);
+
                             setBusy(true);
                             try {
                               await callSetPassword({ data: { userId: s.id, password: pw } });
@@ -929,18 +934,20 @@ function Admin() {
               value={mEmail}
               onChange={(e) => setMEmail(e.target.value)}
             />
-            <Input
-              type="password"
-              placeholder="كلمة المرور (6 أحرف على الأقل)"
+            <PasswordInput
               value={mPass}
-              onChange={(e) => setMPass(e.target.value)}
+              onChange={setMPass}
+              placeholder="كلمة المرور"
+              showRules
             />
             <Button
               className="w-full"
               disabled={busy}
               onClick={async () => {
-                if (!mName.trim() || !mEmail.trim() || mPass.length < 6)
-                  return toast.error("كل الحقول مطلوبة وكلمة المرور 6 أحرف على الأقل");
+                if (!mName.trim() || !mEmail.trim()) return toast.error("كل الحقول مطلوبة");
+                const pwErr = passwordError(mPass);
+                if (pwErr) return toast.error(pwErr);
+
                 setBusy(true);
                 try {
                   await callAddAdmin({
@@ -1076,7 +1083,9 @@ function Admin() {
             </Button>
           </div>
 
+          {isSuperAdmin && (
           <div className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
+
             <h3 className="font-extrabold">🚫 الكلمات الممنوعة</h3>
             <p className="text-xs text-muted-foreground">
               أي رسالة تحتوي على كلمة من القائمة يتم منعها وتسجيل محاولة الطالب.
@@ -1127,6 +1136,8 @@ function Admin() {
               )}
             </div>
           </div>
+          )}
+
         </TabsContent>
 
         {/* PASSWORD VAULT — MAIN ADMIN ONLY */}
