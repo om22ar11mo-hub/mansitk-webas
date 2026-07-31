@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PasswordInput } from "@/components/PasswordInput";
+import { passwordError } from "@/lib/password";
+
 import {
   Select,
   SelectContent,
@@ -263,8 +265,10 @@ function AuthPage() {
               <PasswordInput
                 value={pass}
                 onChange={setPass}
-                placeholder="كلمة المرور (6 أحرف على الأقل)"
+                placeholder="كلمة المرور"
+                showRules
               />
+
               <p className="text-xs text-muted-foreground">كل الحقول إجبارية ✅</p>
               <Button type="submit" disabled={busy} className="w-full">
                 إنشاء الحساب
