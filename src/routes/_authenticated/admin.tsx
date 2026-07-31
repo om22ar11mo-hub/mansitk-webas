@@ -369,7 +369,8 @@ function Admin() {
       <div className="mb-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
         {[
           { l: "الطلاب", v: studentRows.length },
-          { l: "متصل الآن", v: onlineCount },
+          ...(isSuperAdmin ? [{ l: "متصل الآن", v: onlineCount }] : []),
+
           { l: "المشرفون", v: admins.data?.length ?? 0 },
           { l: "الكتب", v: books.data?.length ?? 0 },
           { l: "الدعم", v: tickets.data?.length ?? 0 },
@@ -623,10 +624,12 @@ function Admin() {
 
 
         {/* SUPPORT */}
-        {/* MONITORING */}
+        {/* MONITORING — MAIN ADMIN ONLY */}
+        {isSuperAdmin && (
         <TabsContent value="watch" className="space-y-4">
           <div className="rounded-2xl bg-card p-4 shadow-card">
-            <h3 className="mb-2 font-extrabold">🟢 حالة الطلاب الآن</h3>
+            <h3 className="mb-2 font-extrabold">🟢 حالة الطلاب والمشرفين الآن</h3>
+
             {(presence.data ?? []).length === 0 ? (
               <EmptyState text="لا توجد بيانات متابعة بعد" />
             ) : (
@@ -686,6 +689,8 @@ function Admin() {
             )}
           </div>
         </TabsContent>
+        )}
+
 
         <TabsContent value="support" className="space-y-3">
 
