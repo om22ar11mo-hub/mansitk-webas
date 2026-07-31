@@ -95,14 +95,20 @@ function AuthPage() {
 
   async function studentSignup(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !phone.trim() || !grade || pass.length < 6) {
-      toast.error("كل الحقول مطلوبة وكلمة المرور 6 أحرف على الأقل");
+    if (!name.trim() || !phone.trim() || !grade) {
+      toast.error("كل الحقول مطلوبة");
       return;
     }
     if (!/^0\d{10}$/.test(phone.trim())) {
       toast.error("أدخل رقم هاتف صحيح (11 رقم يبدأ بـ 0)");
       return;
     }
+    const pwErr = passwordError(pass);
+    if (pwErr) {
+      toast.error(pwErr);
+      return;
+    }
+
     setBusy(true);
     const { data: signed, error } = await supabase.auth.signUp({
       email: phoneToEmail(phone),
