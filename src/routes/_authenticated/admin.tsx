@@ -762,11 +762,37 @@ function Admin() {
                 setVTafsir("");
                 toast.success("تمت الإضافة ✅");
                 qc.invalidateQueries({ queryKey: ["quran_verses"] });
+                verses.refetch();
               }}
             >
               إضافة الآية
             </Button>
+
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-xs font-bold text-muted-foreground">الآيات المنشورة</p>
+              {(verses.data ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">لا توجد آيات</p>
+              ) : (
+                (verses.data ?? []).map((v) => (
+                  <div key={v.id} className="flex items-start justify-between gap-2 rounded-xl bg-surface-2 p-2">
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 text-sm">{v.text}</p>
+                      <p className="text-[11px] text-muted-foreground">{v.ref}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="shrink-0"
+                      onClick={() => removeRow("quran_verses", v.id, "quran_verses", "الآية")}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
+
 
           <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
             <h3 className="font-extrabold">📖 إضافة حديث</h3>
@@ -786,11 +812,37 @@ function Admin() {
                 setHTafsir("");
                 toast.success("تمت الإضافة ✅");
                 qc.invalidateQueries({ queryKey: ["hadiths"] });
+                hadiths.refetch();
               }}
             >
               إضافة الحديث
             </Button>
+
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-xs font-bold text-muted-foreground">الأحاديث المنشورة</p>
+              {(hadiths.data ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">لا توجد أحاديث</p>
+              ) : (
+                (hadiths.data ?? []).map((h) => (
+                  <div key={h.id} className="flex items-start justify-between gap-2 rounded-xl bg-surface-2 p-2">
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 text-sm">{h.text}</p>
+                      <p className="text-[11px] text-muted-foreground">{h.ref}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="shrink-0"
+                      onClick={() => removeRow("hadiths", h.id, "hadiths", "الحديث")}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
+
 
           <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
             <h3 className="font-extrabold">📢 إضافة إعلان</h3>
@@ -825,6 +877,7 @@ function Admin() {
                   setAImage(null);
                   toast.success("تم نشر الإعلان ✅");
                   qc.invalidateQueries({ queryKey: ["announcements"] });
+                  anns.refetch();
                 } catch {
                   toast.error("تعذّر الحفظ");
                 } finally {
@@ -834,7 +887,32 @@ function Admin() {
             >
               نشر الإعلان
             </Button>
+
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-xs font-bold text-muted-foreground">الإعلانات المنشورة</p>
+              {(anns.data ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">لا توجد إعلانات</p>
+              ) : (
+                (anns.data ?? []).map((a) => (
+                  <div key={a.id} className="flex items-start justify-between gap-2 rounded-xl bg-surface-2 p-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold">{a.title}</p>
+                      <p className="line-clamp-2 text-[11px] text-muted-foreground">{a.content}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="shrink-0"
+                      onClick={() => removeRow("announcements", a.id, "announcements", "الإعلان")}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
+
         </TabsContent>
 
         {/* TEACHERS */}
