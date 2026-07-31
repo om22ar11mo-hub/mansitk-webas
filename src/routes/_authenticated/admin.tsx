@@ -317,8 +317,9 @@ function Admin() {
   // ---- live monitoring
   const presence = useQuery({
     queryKey: ["admin", "presence"],
-    enabled: isAdmin,
+    enabled: isSuperAdmin,
     refetchInterval: 15_000,
+
     queryFn: async () => {
       const [{ data: pres, error }, { data: profs }] = await Promise.all([
         supabase.from("user_presence").select("*").order("last_seen", { ascending: false }),
@@ -336,8 +337,9 @@ function Admin() {
 
   const feed = useQuery({
     queryKey: ["admin", "feed"],
-    enabled: isAdmin,
+    enabled: isSuperAdmin,
     refetchInterval: 15_000,
+
     queryFn: async () => {
       const [{ data: acts, error }, { data: profs }] = await Promise.all([
         supabase.from("activity").select("*").order("created_at", { ascending: false }).limit(120),
@@ -388,9 +390,12 @@ function Admin() {
           <TabsList className="inline-flex w-max gap-1 bg-surface text-xs">
             <TabsTrigger value="books" className="shrink-0 px-3">الكتب</TabsTrigger>
             <TabsTrigger value="students" className="shrink-0 px-3">الطلاب</TabsTrigger>
-            <TabsTrigger value="watch" className="shrink-0 px-3">
-              المتابعة{onlineCount ? ` (${onlineCount})` : ""}
-            </TabsTrigger>
+            {isSuperAdmin && (
+              <TabsTrigger value="watch" className="shrink-0 px-3">
+                المتابعة{onlineCount ? ` (${onlineCount})` : ""}
+              </TabsTrigger>
+            )}
+
             <TabsTrigger value="support" className="shrink-0 px-3">الدعم</TabsTrigger>
             <TabsTrigger value="content" className="shrink-0 px-3">المحتوى</TabsTrigger>
             <TabsTrigger value="teachers" className="shrink-0 px-3">المدرسون</TabsTrigger>
