@@ -24,6 +24,8 @@ import {
 } from "@/lib/admin.functions";
 import { logActivity } from "@/lib/activity";
 import { SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL } from "@/lib/consts";
+import { passwordError } from "@/lib/password";
+
 import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2 } from "lucide-react";
 
@@ -140,7 +142,7 @@ function Admin() {
 
   const bannedWords = useQuery({
     queryKey: ["admin", "banned_words"],
-    enabled: isAdmin,
+    enabled: isSuperAdmin,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("banned_words")
@@ -151,7 +153,62 @@ function Admin() {
     },
   });
 
+  const verses = useQuery({
+    queryKey: ["admin", "quran_verses"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("quran_verses")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const hadiths = useQuery({
+    queryKey: ["admin", "hadiths"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("hadiths")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const anns = useQuery({
+    queryKey: ["admin", "announcements"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("announcements")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  async function removeRow(
+    table: "quran_verses" | "hadiths" | "announcements",
+    id: string,
+    key: string,
+    label: string,
+  ) {
+    if (!confirm(`حذف ${label} نهائيًا؟`)) return;
+    const { error } = await supabase.from(table).delete().eq("id", id);
+    if (error) return toast.error(errorText(error, "تعذّر الحذف"));
+    await logActivity(user?.id, `حذف ${label}`);
+    toast.success("تم الحذف ✅");
+    qc.invalidateQueries({ queryKey: ["admin", table] });
+    qc.invalidateQueries({ queryKey: [key] });
+  }
+
   const [newWord, setNewWord] = useState("");
+
 
 
 
@@ -262,8 +319,9 @@ function Admin() {
   // ---- live monitoring
   const presence = useQuery({
     queryKey: ["admin", "presence"],
-    enabled: isAdmin,
+    enabled: isSuperAdmin,
     refetchInterval: 15_000,
+
     queryFn: async () => {
       const [{ data: pres, error }, { data: profs }] = await Promise.all([
         supabase.from("user_presence").select("*").order("last_seen", { ascending: false }),
@@ -281,8 +339,9 @@ function Admin() {
 
   const feed = useQuery({
     queryKey: ["admin", "feed"],
-    enabled: isAdmin,
+    enabled: isSuperAdmin,
     refetchInterval: 15_000,
+
     queryFn: async () => {
       const [{ data: acts, error }, { data: profs }] = await Promise.all([
         supabase.from("activity").select("*").order("created_at", { ascending: false }).limit(120),
@@ -312,7 +371,8 @@ function Admin() {
       <div className="mb-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
         {[
           { l: "الطلاب", v: studentRows.length },
-          { l: "متصل الآن", v: onlineCount },
+          ...(isSuperAdmin ? [{ l: "متصل الآن", v: onlineCount }] : []),
+
           { l: "المشرفون", v: admins.data?.length ?? 0 },
           { l: "الكتب", v: books.data?.length ?? 0 },
           { l: "الدعم", v: tickets.data?.length ?? 0 },
@@ -333,9 +393,12 @@ function Admin() {
           <TabsList className="inline-flex w-max gap-1 bg-surface text-xs">
             <TabsTrigger value="books" className="shrink-0 px-3">الكتب</TabsTrigger>
             <TabsTrigger value="students" className="shrink-0 px-3">الطلاب</TabsTrigger>
-            <TabsTrigger value="watch" className="shrink-0 px-3">
-              المتابعة{onlineCount ? ` (${onlineCount})` : ""}
-            </TabsTrigger>
+            {isSuperAdmin && (
+              <TabsTrigger value="watch" className="shrink-0 px-3">
+                المتابعة{onlineCount ? ` (${onlineCount})` : ""}
+              </TabsTrigger>
+            )}
+
             <TabsTrigger value="support" className="shrink-0 px-3">الدعم</TabsTrigger>
             <TabsTrigger value="content" className="shrink-0 px-3">المحتوى</TabsTrigger>
             <TabsTrigger value="teachers" className="shrink-0 px-3">المدرسون</TabsTrigger>
@@ -482,7 +545,8 @@ function Admin() {
                       <PasswordInput
                         value={newPass[s.id] ?? ""}
                         onChange={(v) => setNewPass((p) => ({ ...p, [s.id]: v }))}
-                        placeholder="كلمة مرور جديدة (6 أحرف على الأقل)"
+                        placeholder="كلمة مرور جديدة"
+                        showRules
                       />
                       <div className="grid grid-cols-2 gap-2">
                         <Button
@@ -490,7 +554,9 @@ function Admin() {
                           disabled={busy}
                           onClick={async () => {
                             const pw = (newPass[s.id] ?? "").trim();
-                            if (pw.length < 6) return toast.error("6 أحرف على الأقل");
+                            const pwErr = passwordError(pw);
+                            if (pwErr) return toast.error(pwErr);
+
                             setBusy(true);
                             try {
                               await callSetPassword({ data: { userId: s.id, password: pw } });
@@ -563,10 +629,12 @@ function Admin() {
 
 
         {/* SUPPORT */}
-        {/* MONITORING */}
+        {/* MONITORING — MAIN ADMIN ONLY */}
+        {isSuperAdmin && (
         <TabsContent value="watch" className="space-y-4">
           <div className="rounded-2xl bg-card p-4 shadow-card">
-            <h3 className="mb-2 font-extrabold">🟢 حالة الطلاب الآن</h3>
+            <h3 className="mb-2 font-extrabold">🟢 حالة الطلاب والمشرفين الآن</h3>
+
             {(presence.data ?? []).length === 0 ? (
               <EmptyState text="لا توجد بيانات متابعة بعد" />
             ) : (
@@ -626,6 +694,8 @@ function Admin() {
             )}
           </div>
         </TabsContent>
+        )}
+
 
         <TabsContent value="support" className="space-y-3">
 
@@ -692,11 +762,37 @@ function Admin() {
                 setVTafsir("");
                 toast.success("تمت الإضافة ✅");
                 qc.invalidateQueries({ queryKey: ["quran_verses"] });
+                verses.refetch();
               }}
             >
               إضافة الآية
             </Button>
+
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-xs font-bold text-muted-foreground">الآيات المنشورة</p>
+              {(verses.data ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">لا توجد آيات</p>
+              ) : (
+                (verses.data ?? []).map((v) => (
+                  <div key={v.id} className="flex items-start justify-between gap-2 rounded-xl bg-surface-2 p-2">
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 text-sm">{v.text}</p>
+                      <p className="text-[11px] text-muted-foreground">{v.ref}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="shrink-0"
+                      onClick={() => removeRow("quran_verses", v.id, "quran_verses", "الآية")}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
+
 
           <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
             <h3 className="font-extrabold">📖 إضافة حديث</h3>
@@ -716,11 +812,37 @@ function Admin() {
                 setHTafsir("");
                 toast.success("تمت الإضافة ✅");
                 qc.invalidateQueries({ queryKey: ["hadiths"] });
+                hadiths.refetch();
               }}
             >
               إضافة الحديث
             </Button>
+
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-xs font-bold text-muted-foreground">الأحاديث المنشورة</p>
+              {(hadiths.data ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">لا توجد أحاديث</p>
+              ) : (
+                (hadiths.data ?? []).map((h) => (
+                  <div key={h.id} className="flex items-start justify-between gap-2 rounded-xl bg-surface-2 p-2">
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 text-sm">{h.text}</p>
+                      <p className="text-[11px] text-muted-foreground">{h.ref}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="shrink-0"
+                      onClick={() => removeRow("hadiths", h.id, "hadiths", "الحديث")}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
+
 
           <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
             <h3 className="font-extrabold">📢 إضافة إعلان</h3>
@@ -755,6 +877,7 @@ function Admin() {
                   setAImage(null);
                   toast.success("تم نشر الإعلان ✅");
                   qc.invalidateQueries({ queryKey: ["announcements"] });
+                  anns.refetch();
                 } catch {
                   toast.error("تعذّر الحفظ");
                 } finally {
@@ -764,7 +887,32 @@ function Admin() {
             >
               نشر الإعلان
             </Button>
+
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-xs font-bold text-muted-foreground">الإعلانات المنشورة</p>
+              {(anns.data ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">لا توجد إعلانات</p>
+              ) : (
+                (anns.data ?? []).map((a) => (
+                  <div key={a.id} className="flex items-start justify-between gap-2 rounded-xl bg-surface-2 p-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold">{a.title}</p>
+                      <p className="line-clamp-2 text-[11px] text-muted-foreground">{a.content}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="shrink-0"
+                      onClick={() => removeRow("announcements", a.id, "announcements", "الإعلان")}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
+
         </TabsContent>
 
         {/* TEACHERS */}
@@ -864,18 +1012,20 @@ function Admin() {
               value={mEmail}
               onChange={(e) => setMEmail(e.target.value)}
             />
-            <Input
-              type="password"
-              placeholder="كلمة المرور (6 أحرف على الأقل)"
+            <PasswordInput
               value={mPass}
-              onChange={(e) => setMPass(e.target.value)}
+              onChange={setMPass}
+              placeholder="كلمة المرور"
+              showRules
             />
             <Button
               className="w-full"
               disabled={busy}
               onClick={async () => {
-                if (!mName.trim() || !mEmail.trim() || mPass.length < 6)
-                  return toast.error("كل الحقول مطلوبة وكلمة المرور 6 أحرف على الأقل");
+                if (!mName.trim() || !mEmail.trim()) return toast.error("كل الحقول مطلوبة");
+                const pwErr = passwordError(mPass);
+                if (pwErr) return toast.error(pwErr);
+
                 setBusy(true);
                 try {
                   await callAddAdmin({
@@ -1011,7 +1161,9 @@ function Admin() {
             </Button>
           </div>
 
+          {isSuperAdmin && (
           <div className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
+
             <h3 className="font-extrabold">🚫 الكلمات الممنوعة</h3>
             <p className="text-xs text-muted-foreground">
               أي رسالة تحتوي على كلمة من القائمة يتم منعها وتسجيل محاولة الطالب.
@@ -1062,6 +1214,8 @@ function Admin() {
               )}
             </div>
           </div>
+          )}
+
         </TabsContent>
 
         {/* PASSWORD VAULT — MAIN ADMIN ONLY */}

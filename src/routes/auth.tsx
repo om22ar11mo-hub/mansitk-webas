@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PasswordInput } from "@/components/PasswordInput";
+import { passwordError } from "@/lib/password";
+
 import {
   Select,
   SelectContent,
@@ -95,14 +97,20 @@ function AuthPage() {
 
   async function studentSignup(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !phone.trim() || !grade || pass.length < 6) {
-      toast.error("كل الحقول مطلوبة وكلمة المرور 6 أحرف على الأقل");
+    if (!name.trim() || !phone.trim() || !grade) {
+      toast.error("كل الحقول مطلوبة");
       return;
     }
     if (!/^0\d{10}$/.test(phone.trim())) {
       toast.error("أدخل رقم هاتف صحيح (11 رقم يبدأ بـ 0)");
       return;
     }
+    const pwErr = passwordError(pass);
+    if (pwErr) {
+      toast.error(pwErr);
+      return;
+    }
+
     setBusy(true);
     const { data: signed, error } = await supabase.auth.signUp({
       email: phoneToEmail(phone),
@@ -257,8 +265,10 @@ function AuthPage() {
               <PasswordInput
                 value={pass}
                 onChange={setPass}
-                placeholder="كلمة المرور (6 أحرف على الأقل)"
+                placeholder="كلمة المرور"
+                showRules
               />
+
               <p className="text-xs text-muted-foreground">كل الحقول إجبارية ✅</p>
               <Button type="submit" disabled={busy} className="w-full">
                 إنشاء الحساب
