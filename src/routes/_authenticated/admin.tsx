@@ -140,7 +140,7 @@ function Admin() {
 
   const bannedWords = useQuery({
     queryKey: ["admin", "banned_words"],
-    enabled: isAdmin,
+    enabled: isSuperAdmin,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("banned_words")
@@ -151,7 +151,62 @@ function Admin() {
     },
   });
 
+  const verses = useQuery({
+    queryKey: ["admin", "quran_verses"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("quran_verses")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const hadiths = useQuery({
+    queryKey: ["admin", "hadiths"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("hadiths")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const anns = useQuery({
+    queryKey: ["admin", "announcements"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("announcements")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  async function removeRow(
+    table: "quran_verses" | "hadiths" | "announcements",
+    id: string,
+    key: string,
+    label: string,
+  ) {
+    if (!confirm(`حذف ${label} نهائيًا؟`)) return;
+    const { error } = await supabase.from(table).delete().eq("id", id);
+    if (error) return toast.error(errorText(error, "تعذّر الحذف"));
+    await logActivity(user?.id, `حذف ${label}`);
+    toast.success("تم الحذف ✅");
+    qc.invalidateQueries({ queryKey: ["admin", table] });
+    qc.invalidateQueries({ queryKey: [key] });
+  }
+
   const [newWord, setNewWord] = useState("");
+
 
 
 
