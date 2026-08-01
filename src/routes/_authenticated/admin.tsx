@@ -217,6 +217,7 @@ function Admin() {
   const [subject, setSubject] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
 
   async function uploadBook(e: React.FormEvent) {
     e.preventDefault();
@@ -224,17 +225,11 @@ function Admin() {
       toast.error("اسم الكتاب والمادة والملف مطلوبة");
       return;
     }
-    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
-      toast.error(`حجم الملف كبير جدًا (الحد الأقصى ${MAX_UPLOAD_MB} ميجا)`);
-      return;
-    }
     setBusy(true);
+    setProgress(0);
     try {
-      const path = `${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "-")}`;
-      const { error: upErr } = await supabase.storage
-        .from("books")
-        .upload(path, file, { contentType: file.type || "application/pdf" });
-      if (upErr) throw new Error(upErr.message);
+      const path = safeFileName(file.name);
+      await uploadWithProgress("books", path, file, setProgress);
 
       const { error } = await supabase.from("books").insert({
         title: title.trim(),
@@ -255,18 +250,19 @@ function Admin() {
       toast.error(errorText(err, "تعذّر رفع الكتاب"));
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
   // ---- image upload helper (private bucket + long-lived signed url)
   async function uploadImage(file: File, prefix: string) {
-    if (file.size > MAX_UPLOAD_MB * 1024 * 1024)
-      throw new Error(`حجم الصورة كبير (الحد ${MAX_UPLOAD_MB} ميجا)`);
-    const path = `${prefix}/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "-")}`;
-    const { error } = await supabase.storage
-      .from("avatars")
-      .upload(path, file, { upsert: true, contentType: file.type || "image/jpeg" });
-    if (error) throw new Error(error.message);
+    const path = `${prefix}/${safeFileName(file.name)}`;
+    setProgress(0);
+    try {
+      await uploadWithProgress("avatars", path, file, setProgress, { upsert: true });
+    } finally {
+      setProgress(null);
+    }
     const { data } = await supabase.storage
       .from("avatars")
       .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
