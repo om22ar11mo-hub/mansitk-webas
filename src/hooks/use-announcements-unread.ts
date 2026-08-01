@@ -1,9 +1,10 @@
-import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
-const SEEN_KEY = "ebda2:announcements:seen-at";
+const SEEN_IDS_KEY = "ebda2:announcements:seen-ids";
+const SEEN_EVENT = "ebda2:announcements:seen-changed";
 
 export interface AnnouncementLite {
   id: string;
@@ -12,9 +13,43 @@ export interface AnnouncementLite {
   created_at: string;
 }
 
-function getSeenAt() {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(SEEN_KEY);
+function readSeenIds(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(SEEN_IDS_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeSeenIds(ids: string[]) {
+  window.localStorage.setItem(SEEN_IDS_KEY, JSON.stringify(ids.slice(-300)));
+  window.dispatchEvent(new Event(SEEN_EVENT));
+}
+
+/** Reactive list of announcement ids the student has already opened. */
+function useSeenIds() {
+  const [ids, setIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    const sync = () => setIds(readSeenIds());
+    sync();
+    window.addEventListener(SEEN_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(SEEN_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  const markSeen = useCallback((newIds: string[]) => {
+    const current = readSeenIds();
+    const merged = Array.from(new Set([...current, ...newIds]));
+    if (merged.length !== current.length) writeSeenIds(merged);
+  }, []);
+
+  return { ids, markSeen };
 }
 
 /** All announcements (light columns) — shared cache with the badge + toast. */
@@ -34,24 +69,23 @@ export function useAnnouncementsFeed() {
   });
 }
 
-/** Number of announcements published after the student last opened the page. */
+/** Only announcements the student has never opened. */
 export function useUnreadAnnouncements() {
   const { data } = useAnnouncementsFeed();
-  const seenAt = getSeenAt();
-  const unread = (data ?? []).filter((a) => !seenAt || a.created_at > seenAt);
+  const { ids } = useSeenIds();
+  const seen = new Set(ids);
+  const unread = (data ?? []).filter((a) => !seen.has(a.id));
   return { unread, count: unread.length };
 }
 
-/** Marks everything as read (call from the announcements page). */
+/** Marks everything currently loaded as read (call from the announcements page). */
 export function useMarkAnnouncementsSeen() {
-  const qc = useQueryClient();
   const { data } = useAnnouncementsFeed();
+  const { markSeen } = useSeenIds();
   useEffect(() => {
-    if (!data) return;
-    const newest = data[0]?.created_at ?? new Date().toISOString();
-    window.localStorage.setItem(SEEN_KEY, newest);
-    qc.invalidateQueries({ queryKey: ["announcements", "feed"] });
-  }, [data, qc]);
+    if (!data || data.length === 0) return;
+    markSeen(data.map((a) => a.id));
+  }, [data, markSeen]);
 }
 
 const TOASTED_KEY = "ebda2:announcements:toasted";
@@ -64,7 +98,8 @@ export function useAnnouncementToast() {
     if (unread.length === 0) return;
     let toasted: string[] = [];
     try {
-      toasted = JSON.parse(window.localStorage.getItem(TOASTED_KEY) ?? "[]");
+      const raw = JSON.parse(window.localStorage.getItem(TOASTED_KEY) ?? "[]");
+      toasted = Array.isArray(raw) ? raw : [];
     } catch {
       toasted = [];
     }
@@ -80,7 +115,7 @@ export function useAnnouncementToast() {
     }
     window.localStorage.setItem(
       TOASTED_KEY,
-      JSON.stringify([...toasted, ...fresh.map((a) => a.id)].slice(-100)),
+      JSON.stringify([...toasted, ...fresh.map((a) => a.id)].slice(-300)),
     );
   }, [unread]);
 }

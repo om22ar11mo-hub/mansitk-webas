@@ -25,11 +25,11 @@ import {
 import { logActivity } from "@/lib/activity";
 import { SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL } from "@/lib/consts";
 import { passwordError } from "@/lib/password";
+import { uploadWithProgress, safeFileName } from "@/lib/upload";
 
 import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2 } from "lucide-react";
 
-const MAX_UPLOAD_MB = 45;
 
 function errorText(e: unknown, fallback: string) {
   const msg = e instanceof Error ? e.message : String(e ?? "");
@@ -49,7 +49,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 function Admin() {
-  const { isAdmin, loading, user } = useAuth();
+  const { isAdmin, loading, user, profile } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -217,6 +217,7 @@ function Admin() {
   const [subject, setSubject] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
 
   async function uploadBook(e: React.FormEvent) {
     e.preventDefault();
@@ -224,17 +225,11 @@ function Admin() {
       toast.error("اسم الكتاب والمادة والملف مطلوبة");
       return;
     }
-    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
-      toast.error(`حجم الملف كبير جدًا (الحد الأقصى ${MAX_UPLOAD_MB} ميجا)`);
-      return;
-    }
     setBusy(true);
+    setProgress(0);
     try {
-      const path = `${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "-")}`;
-      const { error: upErr } = await supabase.storage
-        .from("books")
-        .upload(path, file, { contentType: file.type || "application/pdf" });
-      if (upErr) throw new Error(upErr.message);
+      const path = safeFileName(file.name);
+      await uploadWithProgress("books", path, file, setProgress);
 
       const { error } = await supabase.from("books").insert({
         title: title.trim(),
@@ -255,18 +250,19 @@ function Admin() {
       toast.error(errorText(err, "تعذّر رفع الكتاب"));
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
   // ---- image upload helper (private bucket + long-lived signed url)
   async function uploadImage(file: File, prefix: string) {
-    if (file.size > MAX_UPLOAD_MB * 1024 * 1024)
-      throw new Error(`حجم الصورة كبير (الحد ${MAX_UPLOAD_MB} ميجا)`);
-    const path = `${prefix}/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "-")}`;
-    const { error } = await supabase.storage
-      .from("avatars")
-      .upload(path, file, { upsert: true, contentType: file.type || "image/jpeg" });
-    if (error) throw new Error(error.message);
+    const path = `${prefix}/${safeFileName(file.name)}`;
+    setProgress(0);
+    try {
+      await uploadWithProgress("avatars", path, file, setProgress, { upsert: true });
+    } finally {
+      setProgress(null);
+    }
     const { data } = await supabase.storage
       .from("avatars")
       .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
@@ -432,8 +428,21 @@ function Admin() {
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />
             </label>
+            {progress !== null && (
+              <div className="space-y-1">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
+                  <div
+                    className="h-full rounded-full bg-success transition-all duration-200"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+                <p className="text-center text-xs font-bold text-muted-foreground">
+                  جاري الرفع… {progress}%
+                </p>
+              </div>
+            )}
             <Button type="submit" disabled={busy} className="w-full bg-success text-success-foreground hover:bg-success/90">
-              رفع الكتاب
+              {busy ? "جاري الرفع…" : "رفع الكتاب"}
             </Button>
           </form>
 
@@ -868,7 +877,7 @@ function Admin() {
                   const { error } = await supabase.from("announcements").insert({
                     title: aTitle.trim(),
                     content: aContent.trim(),
-                    created_by: user.id,
+                    created_by: (profile?.name?.trim() || user.email || "الإدارة"),
                     image_url: imageUrl,
                   });
                   if (error) throw new Error(error.message);
