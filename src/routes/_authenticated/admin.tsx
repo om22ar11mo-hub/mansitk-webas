@@ -30,7 +30,6 @@ import { uploadWithProgress, safeFileName } from "@/lib/upload";
 import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2 } from "lucide-react";
 
-const MAX_UPLOAD_MB = 45;
 
 function errorText(e: unknown, fallback: string) {
   const msg = e instanceof Error ? e.message : String(e ?? "");
