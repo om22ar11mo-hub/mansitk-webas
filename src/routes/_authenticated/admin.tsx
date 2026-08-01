@@ -25,6 +25,7 @@ import {
 import { logActivity } from "@/lib/activity";
 import { SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL } from "@/lib/consts";
 import { passwordError } from "@/lib/password";
+import { uploadWithProgress, safeFileName } from "@/lib/upload";
 
 import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2 } from "lucide-react";
