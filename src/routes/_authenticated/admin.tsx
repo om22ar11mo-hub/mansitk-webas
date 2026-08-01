@@ -49,7 +49,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 function Admin() {
-  const { isAdmin, loading, user } = useAuth();
+  const { isAdmin, loading, user, profile } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -877,7 +877,7 @@ function Admin() {
                   const { error } = await supabase.from("announcements").insert({
                     title: aTitle.trim(),
                     content: aContent.trim(),
-                    created_by: user.id,
+                    created_by: (profile?.name?.trim() || user.email || "الإدارة"),
                     image_url: imageUrl,
                   });
                   if (error) throw new Error(error.message);
