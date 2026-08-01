@@ -428,8 +428,21 @@ function Admin() {
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />
             </label>
+            {progress !== null && (
+              <div className="space-y-1">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
+                  <div
+                    className="h-full rounded-full bg-success transition-all duration-200"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+                <p className="text-center text-xs font-bold text-muted-foreground">
+                  جاري الرفع… {progress}%
+                </p>
+              </div>
+            )}
             <Button type="submit" disabled={busy} className="w-full bg-success text-success-foreground hover:bg-success/90">
-              رفع الكتاب
+              {busy ? "جاري الرفع…" : "رفع الكتاب"}
             </Button>
           </form>
 
