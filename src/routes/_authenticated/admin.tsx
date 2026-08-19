@@ -29,6 +29,7 @@ import { uploadWithProgress, safeFileName } from "@/lib/upload";
 
 import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2 } from "lucide-react";
+import { trackLabel } from "@/lib/tracks";
 
 
 function errorText(e: unknown, fallback: string) {
@@ -497,6 +498,10 @@ function Admin() {
                       <p className="text-xs text-muted-foreground">
                         {s.grade} • انضم {new Date(s.created_at).toLocaleDateString("ar-EG")}
                       </p>
+                      <p className="text-xs text-muted-foreground">
+                        📘 {trackLabel(s.track, s.study_path, s.elective)}
+                      </p>
+
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-col gap-1">

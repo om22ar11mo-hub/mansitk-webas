@@ -39,23 +39,20 @@ function Library() {
   );
 
   async function download(path: string, title: string) {
-    const { data, error } = await supabase.storage.from("books").createSignedUrl(path, 60 * 60);
-    if (error || !data) {
+    const { data, error } = await supabase.storage
+      .from("books")
+      .createSignedUrl(path, 60 * 60 * 12, { download: `${title}.pdf` });
+    if (error || !data?.signedUrl) {
       toast.error("تعذّر تحميل الملف");
       return;
     }
-    try {
-      const res = await fetch(data.signedUrl);
-      const blob = await res.blob();
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `${title}.pdf`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    } catch {
-      window.open(data.signedUrl, "_blank", "noreferrer");
-    }
+    // رابط مباشر — يشتغل مع أي حجم كتاب بدون تحميله في الذاكرة
+    const a = document.createElement("a");
+    a.href = data.signedUrl;
+    a.rel = "noreferrer";
+    a.click();
   }
+
 
   return (
     <AppShell>

@@ -8,7 +8,11 @@ export interface Profile {
   phone: string | null;
   grade: string | null;
   avatar_url: string | null;
+  track?: string | null;
+  study_path?: string | null;
+  elective?: string | null;
   banned: boolean;
+
 }
 
 interface AuthState {

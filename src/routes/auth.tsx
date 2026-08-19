@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { GRADES, phoneToEmail, SUPPORT_WHATSAPP } from "@/lib/consts";
+import { TRACKS, pathsOf, electivesOf } from "@/lib/tracks";
+
 import { logActivity } from "@/lib/activity";
 import { recordMyPassword } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
@@ -48,7 +50,11 @@ function AuthPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [grade, setGrade] = useState("");
+  const [track, setTrack] = useState("");
+  const [studyPath, setStudyPath] = useState("");
+  const [elective, setElective] = useState("");
   const [pass, setPass] = useState("");
+
 
   // forgot password
   const [showForgot, setShowForgot] = useState(false);
@@ -101,6 +107,11 @@ function AuthPage() {
       toast.error("كل الحقول مطلوبة");
       return;
     }
+    if (!track || !studyPath || !elective) {
+      toast.error("اختر النظام الدراسي والمسار والمادة التخصصية");
+      return;
+    }
+
     if (!/^0\d{10}$/.test(phone.trim())) {
       toast.error("أدخل رقم هاتف صحيح (11 رقم يبدأ بـ 0)");
       return;
@@ -117,7 +128,15 @@ function AuthPage() {
       password: pass,
       options: {
         emailRedirectTo: window.location.origin,
-        data: { name: name.trim(), phone: phone.trim(), grade },
+        data: {
+          name: name.trim(),
+          phone: phone.trim(),
+          grade,
+          track,
+          study_path: studyPath,
+          elective,
+        },
+
       },
     });
     if (error) {
@@ -262,6 +281,63 @@ function AuthPage() {
                   ))}
                 </SelectContent>
               </Select>
+
+              <Select
+                value={track}
+                onValueChange={(v) => {
+                  setTrack(v);
+                  setStudyPath("");
+                  setElective("");
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="النظام الدراسي (عام / أزهر / بكالوريا)" />
+                </SelectTrigger>
+                <SelectContent>
+                  {TRACKS.map((t) => (
+                    <SelectItem key={t.name} value={t.name}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {track && (
+                <Select
+                  value={studyPath}
+                  onValueChange={(v) => {
+                    setStudyPath(v);
+                    setElective("");
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="المسار / الشعبة" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {pathsOf(track).map((p) => (
+                      <SelectItem key={p.name} value={p.name}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+
+              {studyPath && (
+                <Select value={elective} onValueChange={setElective}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="المادة التخصصية" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {electivesOf(track, studyPath).map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+
               <PasswordInput
                 value={pass}
                 onChange={setPass}

@@ -11,6 +11,7 @@ import { PRESET_AVATARS } from "@/lib/avatars";
 import { logActivity } from "@/lib/activity";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Lock } from "lucide-react";
+import { trackLabel } from "@/lib/tracks";
 
 
 export const Route = createFileRoute("/_authenticated/account")({
@@ -107,6 +108,10 @@ function Account() {
         </p>
         <p className="mt-1 text-xs text-muted-foreground">📱 {profile?.phone ?? "—"}</p>
         <p className="text-xs text-muted-foreground">🎓 {profile?.grade ?? "—"}</p>
+        <p className="text-xs text-muted-foreground">
+          📘 {trackLabel(profile?.track, profile?.study_path, profile?.elective)}
+        </p>
+
         <p className="mt-1 text-[11px] text-muted-foreground" dir="ltr">
           ID: {user?.id?.slice(0, 8)}
         </p>
