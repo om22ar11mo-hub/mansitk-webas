@@ -48,7 +48,11 @@ function AuthPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [grade, setGrade] = useState("");
+  const [track, setTrack] = useState("");
+  const [studyPath, setStudyPath] = useState("");
+  const [elective, setElective] = useState("");
   const [pass, setPass] = useState("");
+
 
   // forgot password
   const [showForgot, setShowForgot] = useState(false);
