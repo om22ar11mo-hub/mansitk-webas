@@ -238,28 +238,37 @@ export type Database = {
           avatar_url: string | null
           banned: boolean
           created_at: string
+          elective: string | null
           grade: string | null
           id: string
           name: string
           phone: string | null
+          study_path: string | null
+          track: string | null
         }
         Insert: {
           avatar_url?: string | null
           banned?: boolean
           created_at?: string
+          elective?: string | null
           grade?: string | null
           id: string
           name?: string
           phone?: string | null
+          study_path?: string | null
+          track?: string | null
         }
         Update: {
           avatar_url?: string | null
           banned?: boolean
           created_at?: string
+          elective?: string | null
           grade?: string | null
           id?: string
           name?: string
           phone?: string | null
+          study_path?: string | null
+          track?: string | null
         }
         Relationships: []
       }
