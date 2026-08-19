@@ -105,6 +105,11 @@ function AuthPage() {
       toast.error("كل الحقول مطلوبة");
       return;
     }
+    if (!track || !studyPath || !elective) {
+      toast.error("اختر النظام الدراسي والمسار والمادة التخصصية");
+      return;
+    }
+
     if (!/^0\d{10}$/.test(phone.trim())) {
       toast.error("أدخل رقم هاتف صحيح (11 رقم يبدأ بـ 0)");
       return;
@@ -121,7 +126,15 @@ function AuthPage() {
       password: pass,
       options: {
         emailRedirectTo: window.location.origin,
-        data: { name: name.trim(), phone: phone.trim(), grade },
+        data: {
+          name: name.trim(),
+          phone: phone.trim(),
+          grade,
+          track,
+          study_path: studyPath,
+          elective,
+        },
+
       },
     });
     if (error) {
