@@ -11,6 +11,7 @@ import { PRESET_AVATARS } from "@/lib/avatars";
 import { logActivity } from "@/lib/activity";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Lock } from "lucide-react";
+import { trackLabel } from "@/lib/tracks";
 
 
 export const Route = createFileRoute("/_authenticated/account")({

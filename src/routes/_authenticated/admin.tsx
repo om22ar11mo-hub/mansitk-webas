@@ -29,6 +29,7 @@ import { uploadWithProgress, safeFileName } from "@/lib/upload";
 
 import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2 } from "lucide-react";
+import { trackLabel } from "@/lib/tracks";
 
 
 function errorText(e: unknown, fallback: string) {
