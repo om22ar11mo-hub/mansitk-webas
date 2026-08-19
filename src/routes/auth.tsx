@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { GRADES, phoneToEmail, SUPPORT_WHATSAPP } from "@/lib/consts";
+import { TRACKS, pathsOf, electivesOf } from "@/lib/tracks";
+
 import { logActivity } from "@/lib/activity";
 import { recordMyPassword } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
@@ -279,6 +281,63 @@ function AuthPage() {
                   ))}
                 </SelectContent>
               </Select>
+
+              <Select
+                value={track}
+                onValueChange={(v) => {
+                  setTrack(v);
+                  setStudyPath("");
+                  setElective("");
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="النظام الدراسي (عام / أزهر / بكالوريا)" />
+                </SelectTrigger>
+                <SelectContent>
+                  {TRACKS.map((t) => (
+                    <SelectItem key={t.name} value={t.name}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {track && (
+                <Select
+                  value={studyPath}
+                  onValueChange={(v) => {
+                    setStudyPath(v);
+                    setElective("");
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="المسار / الشعبة" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {pathsOf(track).map((p) => (
+                      <SelectItem key={p.name} value={p.name}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+
+              {studyPath && (
+                <Select value={elective} onValueChange={setElective}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="المادة التخصصية" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {electivesOf(track, studyPath).map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+
               <PasswordInput
                 value={pass}
                 onChange={setPass}
