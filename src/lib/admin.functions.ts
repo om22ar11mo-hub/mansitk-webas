@@ -206,13 +206,6 @@ export const listAdminActivity = createServerFn({ method: "POST" })
 /* Password vault (main admin only) + chat moderation                  */
 /* ------------------------------------------------------------------ */
 
-const SUPER_ADMIN_EMAIL = "om22ar11mo@gmail.com";
-
-function assertSuperAdmin(context: { claims: Record<string, any> }) {
-  const email = String(context.claims?.email ?? "").toLowerCase();
-  if (email !== SUPER_ADMIN_EMAIL) throw new Error("هذه الصفحة للأدمن الرئيسي فقط");
-}
-
 /** Deletes every message in the public chat room. */
 export const clearChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
