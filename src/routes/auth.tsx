@@ -122,7 +122,7 @@ function AuthPage() {
     }
 
     setBusy(true);
-    const { data: signed, error } = await supabase.auth.signUp({
+    const { error } = await supabase.auth.signUp({
       email: phoneToEmail(phone),
       password: pass,
       options: {

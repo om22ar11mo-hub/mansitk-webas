@@ -19,7 +19,6 @@ import {
   setUserPassword,
   deleteUserAccount,
   listAdminActivity,
-  listPasswordVault,
   clearChat,
 } from "@/lib/admin.functions";
 import { logActivity } from "@/lib/activity";
@@ -132,14 +131,7 @@ function Admin() {
   });
 
   const isSuperAdmin = (user?.email ?? "").toLowerCase() === SUPER_ADMIN_EMAIL;
-  const callPasswordVault = useServerFn(listPasswordVault);
   const callClearChat = useServerFn(clearChat);
-
-  const vault = useQuery({
-    queryKey: ["admin", "vault"],
-    enabled: isSuperAdmin,
-    queryFn: () => callPasswordVault({ data: undefined }),
-  });
 
   const bannedWords = useQuery({
     queryKey: ["admin", "banned_words"],
@@ -404,9 +396,6 @@ function Admin() {
             <TabsTrigger value="resets" className="shrink-0 px-3">
               كلمات السر{openResets.length ? ` (${openResets.length})` : ""}
             </TabsTrigger>
-            {isSuperAdmin && (
-              <TabsTrigger value="vault" className="shrink-0 px-3">🔐 الباسوردات</TabsTrigger>
-            )}
             <TabsTrigger value="log" className="shrink-0 px-3">السجل</TabsTrigger>
           </TabsList>
         </div>
@@ -1231,36 +1220,6 @@ function Admin() {
           )}
 
         </TabsContent>
-
-        {/* PASSWORD VAULT — MAIN ADMIN ONLY */}
-        {isSuperAdmin && (
-          <TabsContent value="vault" className="space-y-2">
-            <div className="rounded-2xl bg-card p-3 text-xs text-muted-foreground shadow-card">
-              🔐 سجل كل كلمات المرور التي أُنشئت أو تغيّرت داخل المنصة — يظهر للأدمن الرئيسي فقط.
-            </div>
-            {vault.isLoading && <p className="text-sm text-muted-foreground">جارٍ التحميل...</p>}
-            {(vault.data ?? []).length === 0 && !vault.isLoading ? (
-              <EmptyState text="لا توجد كلمات مرور مسجَّلة بعد" />
-            ) : (
-              (vault.data ?? []).map((p: any) => (
-                <div key={p.id} className="rounded-xl bg-card p-3 text-sm">
-                  <p className="font-bold">{p.name || "بدون اسم"}</p>
-                  <p className="text-xs text-muted-foreground" dir="ltr">
-                    {p.email} {p.phone ? `• ${p.phone}` : ""}
-                  </p>
-                  <p className="mt-1 font-mono text-sm" dir="ltr">
-                    🔑 {p.password}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {p.source} • {new Date(p.created_at).toLocaleString("ar-EG")}
-                  </p>
-                </div>
-              ))
-            )}
-          </TabsContent>
-        )}
-
-
 
         {/* SUPER ADMIN LOG */}
         <TabsContent value="log" className="space-y-2">
