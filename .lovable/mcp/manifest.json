@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "sdk_version": "0.26.2",
+  "path": "/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://vmziyrosvlokfodzcbmv.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "mansitk-webas",
+      "version": "0.1.0",
+      "title": "mansitk-webas"
+    },
+    "tools": [
+      {
+        "name": "my_profile",
+        "title": "My profile",
+        "description": "Get the signed-in student's profile on منصة ابدأ للتعلم: name, grade, education track, study path and elective subject.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_books",
+        "title": "List books",
+        "description": "List the PDF books available in the library, optionally filtered by subject or title search.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "subject": {
+              "description": "Filter by subject name, e.g. رياضة.",
+              "type": "string"
+            },
+            "search": {
+              "description": "Case-insensitive search in the book title.",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Max rows to return (default 25).",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_channels",
+        "title": "List teacher channels",
+        "description": "List the teachers' YouTube channels published on the platform, optionally filtered by subject.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "subject": {
+              "description": "Filter by subject name.",
+              "type": "string"
+            }
+          }
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_announcements",
+        "title": "List announcements",
+        "description": "List the latest announcements published by the platform admins.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "limit": {
+              "description": "Max announcements to return (default 10).",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_islamic_content",
+        "title": "List Quran verses and hadiths",
+        "description": "List the Quran verses and/or prophetic hadiths published on the platform, newest first.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "description": "Which content to return (default both).",
+              "type": "string",
+              "enum": [
+                "quran",
+                "hadith",
+                "both"
+              ]
+            },
+            "limit": {
+              "description": "Max rows per kind (default 10).",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "create_support_ticket",
+        "title": "Create support ticket",
+        "description": "Open a technical-support ticket on behalf of the signed-in student.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 120,
+              "description": "Short subject of the ticket."
+            },
+            "message": {
+              "type": "string",
+              "minLength": 5,
+              "maxLength": 4000,
+              "description": "Full description of the problem."
+            }
+          },
+          "required": [
+            "subject",
+            "message"
+          ]
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "my_support_tickets",
+        "title": "My support tickets",
+        "description": "List the signed-in student's support tickets with their status and any admin reply.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}
