@@ -59,7 +59,7 @@ export function TrackSetupModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-background/90 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-background/90 p-4 backdrop-blur-sm">
       <div className="max-h-[92vh] w-full max-w-sm space-y-3 overflow-y-auto rounded-3xl bg-card p-5 shadow-card">
         <h2 className="text-lg font-extrabold">🎓 أكمل بياناتك الدراسية</h2>
         <p className="text-sm text-muted-foreground">
@@ -72,7 +72,7 @@ export function TrackSetupModal() {
             <SelectTrigger>
               <SelectValue placeholder="السنة الدراسية" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="z-[80]">
               {GRADES.map((g) => (
                 <SelectItem key={g} value={g}>
                   {g}
@@ -93,7 +93,7 @@ export function TrackSetupModal() {
           <SelectTrigger>
             <SelectValue placeholder="النظام الدراسي (عام / أزهر / بكالوريا)" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="z-[80]">
             {TRACKS.map((t) => (
               <SelectItem key={t.name} value={t.name}>
                 {t.name}
@@ -113,7 +113,7 @@ export function TrackSetupModal() {
             <SelectTrigger>
               <SelectValue placeholder="المسار / الشعبة" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="z-[80]">
               {pathsOf(track).map((p) => (
                 <SelectItem key={p.name} value={p.name}>
                   {p.name}
@@ -128,7 +128,7 @@ export function TrackSetupModal() {
             <SelectTrigger>
               <SelectValue placeholder="المادة التخصصية" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="z-[80]">
               {electivesOf(track, studyPath).map((s) => (
                 <SelectItem key={s} value={s}>
                   {s}
