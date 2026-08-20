@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import { ArrowRight, Download, ExternalLink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,6 +8,7 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { logActivity } from "@/lib/activity";
+import { PdfViewer } from "@/components/PdfViewer";
 
 export const Route = createFileRoute("/_authenticated/read/$bookId")({
   head: () => ({
@@ -24,7 +25,6 @@ export const Route = createFileRoute("/_authenticated/read/$bookId")({
 function Reader() {
   const { bookId } = useParams({ from: "/_authenticated/read/$bookId" });
   const { user } = useAuth();
-  const [embedFailed, setEmbedFailed] = useState(false);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["book", bookId],
@@ -101,28 +101,11 @@ function Reader() {
               </Button>
             </div>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              لو الكتاب كبير الحجم، فتحه بملء الشاشة أسرع وأخف على الجهاز.
+              الكتاب بيتعرض هنا جوه المنصة، ولو حبيت تقرأه بملء الشاشة أو تحمّله استخدم الأزرار فوق.
             </p>
           </div>
 
-          {embedFailed ? (
-            <div className="rounded-2xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
-              متصفحك مش بيعرض ملفات PDF جوه الصفحة — استخدم زر «فتح بملء الشاشة» أو «تحميل».
-            </div>
-          ) : (
-            <object
-              data={data.url}
-              type="application/pdf"
-              className="h-[75vh] w-full rounded-2xl border border-border bg-card"
-              onError={() => setEmbedFailed(true)}
-            >
-              <iframe
-                src={data.url}
-                title={data.book.title}
-                className="h-[75vh] w-full rounded-2xl border border-border bg-card"
-              />
-            </object>
-          )}
+          <PdfViewer url={data.url} />
         </div>
       )}
     </AppShell>
