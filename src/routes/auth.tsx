@@ -7,7 +7,6 @@ import { GRADES, phoneToEmail, SUPPORT_WHATSAPP } from "@/lib/consts";
 import { TRACKS, pathsOf, electivesOf } from "@/lib/tracks";
 
 import { logActivity } from "@/lib/activity";
-import { recordMyPassword } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -123,7 +122,7 @@ function AuthPage() {
     }
 
     setBusy(true);
-    const { data: signed, error } = await supabase.auth.signUp({
+    const { error } = await supabase.auth.signUp({
       email: phoneToEmail(phone),
       password: pass,
       options: {
@@ -147,15 +146,6 @@ function AuthPage() {
           : "تعذّر إنشاء الحساب",
       );
       return;
-    }
-    if (signed.session) {
-      try {
-        await recordMyPassword({
-          data: { password: pass, name: name.trim(), phone: phone.trim(), source: "تسجيل طالب" },
-        });
-      } catch {
-        /* الحفظ في سجل كلمات المرور اختياري */
-      }
     }
     setBusy(false);
     toast.success("تم إنشاء حسابك 🎉");

@@ -34,7 +34,6 @@ interface Msg {
 function Chat() {
   const { user, profile, isAdmin } = useAuth();
   const [messages, setMessages] = useState<Msg[]>([]);
-  const [words, setWords] = useState<string[]>([]);
   const [text, setText] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const callClearChat = useServerFn(clearChat);
@@ -46,11 +45,6 @@ function Chat() {
       .order("created_at", { ascending: true })
       .limit(200)
       .then(({ data }) => setMessages((data as Msg[]) ?? []));
-
-    supabase
-      .from("banned_words")
-      .select("word")
-      .then(({ data }) => setWords((data ?? []).map((w) => w.word.toLowerCase())));
 
     const channel = supabase
       .channel("public-chat")
@@ -78,21 +72,21 @@ function Chat() {
     const value = text.trim();
     if (!value || !user) return;
 
-    const lower = value.toLowerCase();
-    const hit = words.find((w) => w && lower.includes(w));
-    if (hit) {
-      toast.error("رسالتك تحتوي على كلمة غير لائقة — التزم بالأدب من فضلك");
-      await logActivity(user.id, "محاولة إرسال كلمة ممنوعة", hit);
-      return;
-    }
-
     setText("");
     const { error } = await supabase.from("chat_messages").insert({
       user_id: user.id,
       name: profile?.name ?? "طالب",
       text: value,
     });
-    if (error) toast.error("تعذّر إرسال الرسالة");
+    if (error) {
+      if (error.message.includes("BANNED_WORD")) {
+        toast.error("رسالتك تحتوي على كلمة غير لائقة — التزم بالأدب من فضلك");
+        await logActivity(user.id, "محاولة إرسال كلمة ممنوعة");
+        setText(value);
+      } else {
+        toast.error("تعذّر إرسال الرسالة");
+      }
+    }
   }
 
   async function deleteMsg(id: string) {

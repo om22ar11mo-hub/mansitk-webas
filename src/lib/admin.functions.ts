@@ -9,10 +9,12 @@ const addAdminSchema = z.object({
 });
 
 async function assertAdmin(context: { supabase: any; userId: string }) {
-  const { data, error } = await context.supabase.rpc("has_role", {
-    _user_id: context.userId,
-    _role: "admin",
-  });
+  const { data, error } = await context.supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", context.userId)
+    .eq("role", "admin")
+    .maybeSingle();
   if (error || !data) throw new Error("Forbidden");
 }
 
@@ -50,14 +52,6 @@ export const addAdmin = createServerFn({ method: "POST" })
       .from("user_roles")
       .upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id,role" });
     if (roleErr) throw new Error(roleErr.message);
-
-    await supabaseAdmin.from("password_vault").insert({
-      user_id: userId,
-      name: data.name,
-      email,
-      password: data.password,
-      source: existing ? "كلمة مرور مشرف (حساب موجود)" : "إنشاء مشرف",
-    });
 
     return { ok: true, userId };
   });
@@ -153,20 +147,6 @@ export const setUserPassword = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
 
-    const { data: target } = await supabaseAdmin.auth.admin.getUserById(data.userId);
-    const { data: prof } = await supabaseAdmin
-      .from("profiles")
-      .select("name, phone")
-      .eq("id", data.userId)
-      .maybeSingle();
-    await supabaseAdmin.from("password_vault").insert({
-      user_id: data.userId,
-      name: prof?.name ?? "",
-      email: target?.user?.email ?? "",
-      phone: prof?.phone ?? null,
-      password: data.password,
-      source: "تغيير بواسطة مشرف",
-    });
     return { ok: true };
   });
 
@@ -225,55 +205,6 @@ export const listAdminActivity = createServerFn({ method: "POST" })
 /* ------------------------------------------------------------------ */
 /* Password vault (main admin only) + chat moderation                  */
 /* ------------------------------------------------------------------ */
-
-const SUPER_ADMIN_EMAIL = "om22ar11mo@gmail.com";
-
-function assertSuperAdmin(context: { claims: Record<string, any> }) {
-  const email = String(context.claims?.email ?? "").toLowerCase();
-  if (email !== SUPER_ADMIN_EMAIL) throw new Error("هذه الصفحة للأدمن الرئيسي فقط");
-}
-
-/** Saves a password created by the user themselves (called right after signup). */
-export const recordMyPassword = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) =>
-    z
-      .object({
-        password: z.string().min(1).max(72),
-        name: z.string().max(100).optional(),
-        phone: z.string().max(30).optional(),
-        source: z.string().max(30).default("signup"),
-      })
-      .parse(data),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("password_vault").insert({
-      user_id: context.userId,
-      name: data.name ?? "",
-      email: String((context.claims as any)?.email ?? ""),
-      phone: data.phone ?? null,
-      password: data.password,
-      source: data.source,
-    });
-    return { ok: true };
-  });
-
-/** Full password history — main admin only. */
-export const listPasswordVault = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    await assertAdmin(context);
-    assertSuperAdmin(context as any);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
-      .from("password_vault")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(500);
-    if (error) throw new Error(error.message);
-    return data ?? [];
-  });
 
 /** Deletes every message in the public chat room. */
 export const clearChat = createServerFn({ method: "POST" })
