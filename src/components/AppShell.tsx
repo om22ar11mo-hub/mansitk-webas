@@ -5,6 +5,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useUnreadAnnouncements, useAnnouncementToast } from "@/hooks/use-announcements-unread";
 import { usePresenceTracker } from "@/hooks/use-presence";
+import { TrackSetupModal } from "@/components/TrackSetupModal";
+
 import { cn } from "@/lib/utils";
 
 
@@ -28,6 +30,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background pb-24">
+      <TrackSetupModal />
+
       <header className="sticky top-0 z-30 bg-header-gradient px-4 pt-4 pb-4 shadow-card">
         <div className="mx-auto flex max-w-3xl items-center justify-between">
           <div className="flex items-center gap-2">
