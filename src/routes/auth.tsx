@@ -79,7 +79,11 @@ function AuthPage() {
     });
     if (error || !data.user) {
       setBusy(false);
-      toast.error("بيانات الدخول غير صحيحة");
+      // مفيش حساب بالرقم ده؟ منرفضش الطالب — نحوّله لإنشاء حساب جديد
+      setPhone(loginPhone.trim());
+      setPass("");
+      setTab("signup");
+      toast.info("مالكش حساب بالرقم ده — كمّل بياناتك وأنشئ حسابك 👇");
       return;
     }
 
