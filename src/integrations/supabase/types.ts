@@ -389,6 +389,11 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_book_download: {
+        Args: { _book_id: string }
+        Returns: undefined
+      }
+      increment_book_view: { Args: { _book_id: string }; Returns: undefined }
       is_admin: { Args: never; Returns: boolean }
     }
     Enums: {
