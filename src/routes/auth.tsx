@@ -40,6 +40,7 @@ function AuthPage() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState("login");
 
   // student login
   const [loginPhone, setLoginPhone] = useState("");
