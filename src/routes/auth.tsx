@@ -83,7 +83,7 @@ function AuthPage() {
       setPhone(loginPhone.trim());
       setPass("");
       setTab("signup");
-      toast.info("مالكش حساب بالرقم ده — كمّل بياناتك وأنشئ حسابك 👇");
+      toast.info("مالقيناش حساب بالبيانات دي — كمّل تسجيلك وأنشئ حسابك 👇");
       return;
     }
 
