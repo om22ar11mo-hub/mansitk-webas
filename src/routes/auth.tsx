@@ -40,6 +40,7 @@ function AuthPage() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState("login");
 
   // student login
   const [loginPhone, setLoginPhone] = useState("");
@@ -78,7 +79,11 @@ function AuthPage() {
     });
     if (error || !data.user) {
       setBusy(false);
-      toast.error("بيانات الدخول غير صحيحة");
+      // مفيش حساب بالرقم ده؟ منرفضش الطالب — نحوّله لإنشاء حساب جديد
+      setPhone(loginPhone.trim());
+      setPass("");
+      setTab("signup");
+      toast.info("مالقيناش حساب بالبيانات دي — كمّل تسجيلك وأنشئ حسابك 👇");
       return;
     }
 
@@ -192,7 +197,7 @@ function AuthPage() {
       </header>
 
       <div className="mx-auto max-w-md px-4 py-6">
-        <Tabs defaultValue="login">
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="grid w-full grid-cols-2 bg-surface">
             <TabsTrigger value="login">دخول</TabsTrigger>
             <TabsTrigger value="signup">حساب جديد</TabsTrigger>

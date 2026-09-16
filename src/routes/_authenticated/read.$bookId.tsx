@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { logActivity } from "@/lib/activity";
 import { PdfViewer } from "@/components/PdfViewer";
+import { countBookView, countBookDownload } from "@/lib/book-stats";
 
 export const Route = createFileRoute("/_authenticated/read/$bookId")({
   head: () => ({
@@ -55,7 +56,10 @@ function Reader() {
   });
 
   useEffect(() => {
-    if (data?.book && user) void logActivity(user.id, "قرأ كتاب", data.book.title);
+    if (data?.book && user) {
+      void logActivity(user.id, "قرأ كتاب", data.book.title);
+      void countBookView(data.book.id);
+    }
   }, [data?.book, user]);
 
   function download() {
@@ -69,6 +73,7 @@ function Reader() {
     a.rel = "noreferrer";
     a.click();
     void logActivity(user?.id, "حمّل كتاب", data.book.title);
+    void countBookDownload(data.book.id);
   }
 
   return (

@@ -7,6 +7,7 @@ import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { countBookDownload } from "@/lib/book-stats";
 
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
@@ -38,7 +39,7 @@ function Library() {
     q.trim() ? `${b.title} ${b.subject}`.includes(q.trim()) : true,
   );
 
-  async function download(path: string, title: string) {
+  async function download(path: string, title: string, bookId: string) {
     const { data, error } = await supabase.storage
       .from("books")
       .createSignedUrl(path, 60 * 60 * 12, { download: `${title}.pdf` });
@@ -51,6 +52,7 @@ function Library() {
     a.href = data.signedUrl;
     a.rel = "noreferrer";
     a.click();
+    void countBookDownload(bookId);
   }
 
 
@@ -84,7 +86,7 @@ function Library() {
                     <BookOpen className="size-4" /> قراءة
                   </Link>
                 </Button>
-                <Button variant="secondary" onClick={() => download(b.file_url, b.title)}>
+                <Button variant="secondary" onClick={() => download(b.file_url, b.title, b.id)}>
                   <Download className="size-4" /> تحميل
                 </Button>
               </div>

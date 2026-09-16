@@ -16,6 +16,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedTeachersRouteImport } from './routes/_authenticated/teachers'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
+import { Route as AuthenticatedSearchRouteImport } from './routes/_authenticated/search'
 import { Route as AuthenticatedQuranRouteImport } from './routes/_authenticated/quran'
 import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticated/library'
 import { Route as AuthenticatedHadithRouteImport } from './routes/_authenticated/hadith'
@@ -60,6 +61,11 @@ const AuthenticatedTeachersRoute = AuthenticatedTeachersRouteImport.update({
 const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
   id: '/support',
   path: '/support',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSearchRoute = AuthenticatedSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedQuranRoute = AuthenticatedQuranRouteImport.update({
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/hadith': typeof AuthenticatedHadithRoute
   '/library': typeof AuthenticatedLibraryRoute
   '/quran': typeof AuthenticatedQuranRoute
+  '/search': typeof AuthenticatedSearchRoute
   '/support': typeof AuthenticatedSupportRoute
   '/teachers': typeof AuthenticatedTeachersRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/hadith': typeof AuthenticatedHadithRoute
   '/library': typeof AuthenticatedLibraryRoute
   '/quran': typeof AuthenticatedQuranRoute
+  '/search': typeof AuthenticatedSearchRoute
   '/support': typeof AuthenticatedSupportRoute
   '/teachers': typeof AuthenticatedTeachersRoute
   '/': typeof AuthenticatedIndexRoute
@@ -175,6 +183,7 @@ export interface FileRoutesById {
   '/_authenticated/hadith': typeof AuthenticatedHadithRoute
   '/_authenticated/library': typeof AuthenticatedLibraryRoute
   '/_authenticated/quran': typeof AuthenticatedQuranRoute
+  '/_authenticated/search': typeof AuthenticatedSearchRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/_authenticated/teachers': typeof AuthenticatedTeachersRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/hadith'
     | '/library'
     | '/quran'
+    | '/search'
     | '/support'
     | '/teachers'
     | '/.mcp/invoke-tool/$tool'
@@ -215,6 +225,7 @@ export interface FileRouteTypes {
     | '/hadith'
     | '/library'
     | '/quran'
+    | '/search'
     | '/support'
     | '/teachers'
     | '/'
@@ -235,6 +246,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hadith'
     | '/_authenticated/library'
     | '/_authenticated/quran'
+    | '/_authenticated/search'
     | '/_authenticated/support'
     | '/_authenticated/teachers'
     | '/_authenticated/'
@@ -301,6 +313,13 @@ declare module '@tanstack/react-router' {
       path: '/support'
       fullPath: '/support'
       preLoaderRoute: typeof AuthenticatedSupportRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/search': {
+      id: '/_authenticated/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof AuthenticatedSearchRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/quran': {
@@ -391,6 +410,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHadithRoute: typeof AuthenticatedHadithRoute
   AuthenticatedLibraryRoute: typeof AuthenticatedLibraryRoute
   AuthenticatedQuranRoute: typeof AuthenticatedQuranRoute
+  AuthenticatedSearchRoute: typeof AuthenticatedSearchRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
   AuthenticatedTeachersRoute: typeof AuthenticatedTeachersRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
@@ -405,6 +425,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHadithRoute: AuthenticatedHadithRoute,
   AuthenticatedLibraryRoute: AuthenticatedLibraryRoute,
   AuthenticatedQuranRoute: AuthenticatedQuranRoute,
+  AuthenticatedSearchRoute: AuthenticatedSearchRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
   AuthenticatedTeachersRoute: AuthenticatedTeachersRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,

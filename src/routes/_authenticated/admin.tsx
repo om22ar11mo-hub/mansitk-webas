@@ -442,6 +442,9 @@ function Admin() {
                 <div>
                   <p className="font-bold">{b.title}</p>
                   <p className="text-xs text-muted-foreground">{b.subject}</p>
+                  <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                    👁️ {b.view_count ?? 0} مشاهدة • ⬇️ {b.download_count ?? 0} تحميل
+                  </p>
                 </div>
                 <Button
                   size="sm"

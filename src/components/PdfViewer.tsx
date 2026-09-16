@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 /**
- * عارض PDF داخل المنصة باستخدام pdf.js — يشتغل على الموبايل والكمبيوتر
- * ويعرض الصفحات تدريجياً عشان الكتب الكبيرة.
+ * عارض PDF داخل المنصة باستخدام pdf.js.
+ * الصفحات بتتجهّز عند الوصول ليها فقط (Lazy) عشان الكتب الكبيرة تفتح بسرعة.
  */
 export function PdfViewer({ url }: { url: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [progress, setProgress] = useState(0);
   const [pages, setPages] = useState(0);
-  const [rendered, setRendered] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -19,7 +18,8 @@ export function PdfViewer({ url }: { url: string }) {
     container.innerHTML = "";
     setStatus("loading");
     setProgress(0);
-    setRendered(0);
+
+    let observer: IntersectionObserver | null = null;
 
     (async () => {
       try {
@@ -27,7 +27,12 @@ export function PdfViewer({ url }: { url: string }) {
         const workerUrl = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
         pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-        const task = pdfjs.getDocument({ url, disableAutoFetch: true, disableStream: false });
+        const task = pdfjs.getDocument({
+          url,
+          disableAutoFetch: true,
+          disableStream: false,
+          rangeChunkSize: 1 << 18,
+        });
         task.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
           if (total) setProgress(Math.round((loaded / total) * 100));
         };
@@ -37,24 +42,54 @@ export function PdfViewer({ url }: { url: string }) {
         setStatus("ready");
 
         const width = container.clientWidth || 360;
-        for (let i = 1; i <= pdf.numPages; i++) {
-          if (cancelled) return;
-          const page = await pdf.getPage(i);
-          const base = page.getViewport({ scale: 1 });
-          const scale = Math.min((width / base.width) * (window.devicePixelRatio || 1), 3);
+        const first = await pdf.getPage(1);
+        const base = first.getViewport({ scale: 1 });
+        const ratio = base.height / base.width;
+
+        const renderPage = async (slot: HTMLDivElement, num: number) => {
+          if (cancelled || slot.dataset["done"]) return;
+          slot.dataset["done"] = "1";
+          const page = await pdf.getPage(num);
+          const v1 = page.getViewport({ scale: 1 });
+          const scale = Math.min((width / v1.width) * (window.devicePixelRatio || 1), 2.5);
           const viewport = page.getViewport({ scale });
           const canvas = document.createElement("canvas");
           canvas.width = viewport.width;
           canvas.height = viewport.height;
           canvas.style.width = "100%";
           canvas.style.height = "auto";
-          canvas.className = "mb-3 rounded-xl border border-border bg-white";
-          container.appendChild(canvas);
+          canvas.className = "rounded-xl bg-white";
           const ctx = canvas.getContext("2d");
-          if (!ctx) continue;
+          if (!ctx) return;
           await page.render({ canvas, canvasContext: ctx, viewport }).promise;
           page.cleanup();
-          if (!cancelled) setRendered(i);
+          if (cancelled) return;
+          slot.innerHTML = "";
+          slot.style.aspectRatio = "";
+          slot.appendChild(canvas);
+        };
+
+        observer = new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) {
+              if (!e.isIntersecting) continue;
+              const slot = e.target as HTMLDivElement;
+              observer?.unobserve(slot);
+              void renderPage(slot, Number(slot.dataset["page"]));
+            }
+          },
+          { rootMargin: "1200px 0px" },
+        );
+
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const slot = document.createElement("div");
+          slot.dataset["page"] = String(i);
+          slot.className =
+            "mb-3 flex items-center justify-center rounded-xl border border-border bg-muted/40 text-xs text-muted-foreground";
+          slot.style.aspectRatio = `1 / ${ratio.toFixed(3)}`;
+          slot.textContent = `صفحة ${i}`;
+          container.appendChild(slot);
+          observer.observe(slot);
         }
       } catch {
         if (!cancelled) setStatus("error");
@@ -63,6 +98,7 @@ export function PdfViewer({ url }: { url: string }) {
 
     return () => {
       cancelled = true;
+      observer?.disconnect();
     };
   }, [url]);
 
@@ -80,7 +116,7 @@ export function PdfViewer({ url }: { url: string }) {
       )}
       {status === "ready" && (
         <p className="mb-2 text-center text-[11px] text-muted-foreground">
-          صفحة {rendered} من {pages}
+          الكتاب {pages} صفحة — اسحب لأسفل للقراءة
         </p>
       )}
       <div ref={containerRef} />
