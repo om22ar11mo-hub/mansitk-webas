@@ -71,16 +71,33 @@ function Home() {
   return (
     <AppShell>
       <WelcomeModal name={profile?.name} />
-      <div className="relative mb-4">
-
+      <form
+        className="relative mb-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (q.trim()) void navigate({ to: "/search", search: { q: q.trim() } });
+        }}
+      >
         <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="ابحث عن كتاب أو مادة..."
+          placeholder="ابحث في المنصة كلها..."
           className="pr-9"
         />
-      </div>
+        <button type="submit" className="sr-only">
+          بحث
+        </button>
+      </form>
+      {q.trim() && (
+        <Link
+          to="/search"
+          search={{ q: q.trim() }}
+          className="mb-4 block rounded-xl bg-card p-3 text-center text-sm font-bold text-primary shadow-card"
+        >
+          عرض كل نتائج «{q.trim()}» في المنصة
+        </Link>
+      )}
 
       <div className="mb-5 rounded-2xl bg-welcome-gradient p-4 shadow-card">
         <p className="text-lg font-extrabold text-primary-foreground">
