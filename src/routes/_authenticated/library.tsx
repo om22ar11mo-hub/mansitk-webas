@@ -86,7 +86,7 @@ function Library() {
                     <BookOpen className="size-4" /> قراءة
                   </Link>
                 </Button>
-                <Button variant="secondary" onClick={() => download(b.file_url, b.title)}>
+                <Button variant="secondary" onClick={() => download(b.file_url, b.title, b.id)}>
                   <Download className="size-4" /> تحميل
                 </Button>
               </div>
