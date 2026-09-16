@@ -197,7 +197,7 @@ function AuthPage() {
       </header>
 
       <div className="mx-auto max-w-md px-4 py-6">
-        <Tabs defaultValue="login">
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="grid w-full grid-cols-2 bg-surface">
             <TabsTrigger value="login">دخول</TabsTrigger>
             <TabsTrigger value="signup">حساب جديد</TabsTrigger>
