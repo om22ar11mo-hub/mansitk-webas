@@ -26,10 +26,19 @@ export function TrackSetupModal() {
   const [track, setTrack] = useState("");
   const [studyPath, setStudyPath] = useState("");
   const [elective, setElective] = useState("");
+  const [governorate, setGovernorate] = useState("");
+  const [city, setCity] = useState("");
   const [busy, setBusy] = useState(false);
 
   const needs =
-    !loading && !!user && !!profile && (!profile.track || !profile.study_path || !profile.elective);
+    !loading &&
+    !!user &&
+    !!profile &&
+    (!profile.track ||
+      !profile.study_path ||
+      !profile.elective ||
+      !profile.governorate ||
+      !profile.city);
   if (!needs) return null;
 
   const needsGrade = !profile?.grade;
