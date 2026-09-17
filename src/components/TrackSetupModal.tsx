@@ -86,10 +86,9 @@ export function TrackSetupModal() {
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-background/90 p-4 backdrop-blur-sm">
       <div className="max-h-[92vh] w-full max-w-sm space-y-3 overflow-y-auto rounded-3xl bg-card p-5 shadow-card">
-        <h2 className="text-lg font-extrabold">🎓 أكمل بياناتك الدراسية</h2>
+        <h2 className="text-lg font-extrabold">🎓 أكمل بياناتك</h2>
         <p className="text-sm text-muted-foreground">
-          محتاجين نعرف نظامك الدراسي ومسارك والمادة التخصصية عشان نظبط لك المحتوى. البيانات دي
-          إجبارية.
+          محتاجين نعرف محافظتك ومدينتك ونظامك الدراسي عشان نظبط لك المحتوى. البيانات دي إجبارية.
         </p>
 
         {needsGrade && (
