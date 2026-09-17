@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { GRADES } from "@/lib/consts";
 import { TRACKS, pathsOf, electivesOf } from "@/lib/tracks";
+import { GOVERNORATE_NAMES, citiesOf } from "@/lib/egypt";
 import { logActivity } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
 import {
