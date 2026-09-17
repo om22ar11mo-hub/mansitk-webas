@@ -42,19 +42,28 @@ export function TrackSetupModal() {
   if (!needs) return null;
 
   const needsGrade = !profile?.grade;
+  const needsStudy = !profile?.track || !profile?.study_path || !profile?.elective;
+  const needsPlace = !profile?.governorate || !profile?.city;
 
   async function save() {
-    if (!track || !studyPath || !elective || (needsGrade && !grade)) {
-      toast.error("اختر كل البيانات المطلوبة");
+    if (needsStudy && (!track || !studyPath || !elective)) {
+      toast.error("اختر كل البيانات الدراسية المطلوبة");
+      return;
+    }
+    if (needsPlace && (!governorate || !city)) {
+      toast.error("اختر المحافظة والمدينة");
+      return;
+    }
+    if (needsGrade && !grade) {
+      toast.error("اختر السنة الدراسية");
       return;
     }
     setBusy(true);
     const { error } = await supabase
       .from("profiles")
       .update({
-        track,
-        study_path: studyPath,
-        elective,
+        ...(needsStudy ? { track, study_path: studyPath, elective } : {}),
+        ...(needsPlace ? { governorate, city } : {}),
         ...(needsGrade ? { grade } : {}),
       })
       .eq("id", user!.id);
@@ -63,7 +72,13 @@ export function TrackSetupModal() {
       toast.error("تعذّر الحفظ، حاول مرة أخرى");
       return;
     }
-    void logActivity(user!.id, "حدّد المسار الدراسي", `${track} • ${studyPath} • ${elective}`);
+    void logActivity(
+      user!.id,
+      "حدّث بياناته",
+      [needsStudy ? `${track} • ${studyPath} • ${elective}` : null, needsPlace ? `${governorate} — ${city}` : null]
+        .filter(Boolean)
+        .join(" | "),
+    );
     await refreshProfile();
     toast.success("تم حفظ بياناتك ✅");
   }
