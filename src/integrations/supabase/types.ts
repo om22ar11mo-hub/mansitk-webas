@@ -146,6 +146,86 @@ export type Database = {
         }
         Relationships: []
       }
+      course_videos: {
+        Row: {
+          course_id: string
+          created_at: string
+          id: string
+          position: number
+          video_id: string
+        }
+        Insert: {
+          course_id: string
+          created_at?: string
+          id?: string
+          position?: number
+          video_id: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          id?: string
+          position?: number
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_videos_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "course_videos_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      courses: {
+        Row: {
+          cover_url: string | null
+          created_at: string
+          description: string | null
+          id: string
+          position: number
+          teacher_id: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          cover_url?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          position?: number
+          teacher_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          cover_url?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          position?: number
+          teacher_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "courses_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "youtube_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hadiths: {
         Row: {
           created_at: string
@@ -169,6 +249,48 @@ export type Database = {
           text?: string
         }
         Relationships: []
+      }
+      materials: {
+        Row: {
+          course_id: string | null
+          created_at: string
+          file_url: string
+          id: string
+          teacher_id: string | null
+          title: string
+        }
+        Insert: {
+          course_id?: string | null
+          created_at?: string
+          file_url: string
+          id?: string
+          teacher_id?: string | null
+          title: string
+        }
+        Update: {
+          course_id?: string | null
+          created_at?: string
+          file_url?: string
+          id?: string
+          teacher_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "materials_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "materials_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "youtube_links"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       password_reset_requests: {
         Row: {
@@ -204,8 +326,10 @@ export type Database = {
         Row: {
           avatar_url: string | null
           banned: boolean
+          city: string | null
           created_at: string
           elective: string | null
+          governorate: string | null
           grade: string | null
           id: string
           name: string
@@ -216,8 +340,10 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           banned?: boolean
+          city?: string | null
           created_at?: string
           elective?: string | null
+          governorate?: string | null
           grade?: string | null
           id: string
           name?: string
@@ -228,8 +354,10 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           banned?: boolean
+          city?: string | null
           created_at?: string
           elective?: string | null
+          governorate?: string | null
           grade?: string | null
           id?: string
           name?: string
@@ -346,6 +474,41 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      videos: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          teacher_id: string | null
+          title: string
+          url: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind?: string
+          teacher_id?: string | null
+          title: string
+          url: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          teacher_id?: string | null
+          title?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "videos_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "youtube_links"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       youtube_links: {
         Row: {

@@ -11,6 +11,8 @@ export interface Profile {
   track?: string | null;
   study_path?: string | null;
   elective?: string | null;
+  governorate?: string | null;
+  city?: string | null;
   banned: boolean;
 
 }

@@ -122,6 +122,9 @@ export const listStudentAccounts = createServerFn({ method: "POST" })
         track: p.track,
         study_path: p.study_path,
         elective: p.elective,
+        governorate: p.governorate,
+        city: p.city,
+
 
         avatar_url: p.avatar_url,
         banned: p.banned,

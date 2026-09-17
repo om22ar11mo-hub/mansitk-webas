@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { GRADES } from "@/lib/consts";
 import { TRACKS, pathsOf, electivesOf } from "@/lib/tracks";
+import { GOVERNORATE_NAMES, citiesOf } from "@/lib/egypt";
 import { logActivity } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,26 +26,44 @@ export function TrackSetupModal() {
   const [track, setTrack] = useState("");
   const [studyPath, setStudyPath] = useState("");
   const [elective, setElective] = useState("");
+  const [governorate, setGovernorate] = useState("");
+  const [city, setCity] = useState("");
   const [busy, setBusy] = useState(false);
 
   const needs =
-    !loading && !!user && !!profile && (!profile.track || !profile.study_path || !profile.elective);
+    !loading &&
+    !!user &&
+    !!profile &&
+    (!profile.track ||
+      !profile.study_path ||
+      !profile.elective ||
+      !profile.governorate ||
+      !profile.city);
   if (!needs) return null;
 
   const needsGrade = !profile?.grade;
+  const needsStudy = !profile?.track || !profile?.study_path || !profile?.elective;
+  const needsPlace = !profile?.governorate || !profile?.city;
 
   async function save() {
-    if (!track || !studyPath || !elective || (needsGrade && !grade)) {
-      toast.error("اختر كل البيانات المطلوبة");
+    if (needsStudy && (!track || !studyPath || !elective)) {
+      toast.error("اختر كل البيانات الدراسية المطلوبة");
+      return;
+    }
+    if (needsPlace && (!governorate || !city)) {
+      toast.error("اختر المحافظة والمدينة");
+      return;
+    }
+    if (needsGrade && !grade) {
+      toast.error("اختر السنة الدراسية");
       return;
     }
     setBusy(true);
     const { error } = await supabase
       .from("profiles")
       .update({
-        track,
-        study_path: studyPath,
-        elective,
+        ...(needsStudy ? { track, study_path: studyPath, elective } : {}),
+        ...(needsPlace ? { governorate, city } : {}),
         ...(needsGrade ? { grade } : {}),
       })
       .eq("id", user!.id);
@@ -53,7 +72,13 @@ export function TrackSetupModal() {
       toast.error("تعذّر الحفظ، حاول مرة أخرى");
       return;
     }
-    void logActivity(user!.id, "حدّد المسار الدراسي", `${track} • ${studyPath} • ${elective}`);
+    void logActivity(
+      user!.id,
+      "حدّث بياناته",
+      [needsStudy ? `${track} • ${studyPath} • ${elective}` : null, needsPlace ? `${governorate} — ${city}` : null]
+        .filter(Boolean)
+        .join(" | "),
+    );
     await refreshProfile();
     toast.success("تم حفظ بياناتك ✅");
   }
@@ -61,10 +86,9 @@ export function TrackSetupModal() {
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-background/90 p-4 backdrop-blur-sm">
       <div className="max-h-[92vh] w-full max-w-sm space-y-3 overflow-y-auto rounded-3xl bg-card p-5 shadow-card">
-        <h2 className="text-lg font-extrabold">🎓 أكمل بياناتك الدراسية</h2>
+        <h2 className="text-lg font-extrabold">🎓 أكمل بياناتك</h2>
         <p className="text-sm text-muted-foreground">
-          محتاجين نعرف نظامك الدراسي ومسارك والمادة التخصصية عشان نظبط لك المحتوى. البيانات دي
-          إجبارية.
+          محتاجين نعرف محافظتك ومدينتك ونظامك الدراسي عشان نظبط لك المحتوى. البيانات دي إجبارية.
         </p>
 
         {needsGrade && (
@@ -82,60 +106,102 @@ export function TrackSetupModal() {
           </Select>
         )}
 
-        <Select
-          value={track}
-          onValueChange={(v) => {
-            setTrack(v);
-            setStudyPath("");
-            setElective("");
-          }}
-        >
-          <SelectTrigger>
-            <SelectValue placeholder="النظام الدراسي (عام / أزهر / بكالوريا)" />
-          </SelectTrigger>
-          <SelectContent className="z-[80]">
-            {TRACKS.map((t) => (
-              <SelectItem key={t.name} value={t.name}>
-                {t.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {needsPlace && (
+          <>
+            <Select
+              value={governorate}
+              onValueChange={(v) => {
+                setGovernorate(v);
+                setCity("");
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="المحافظة" />
+              </SelectTrigger>
+              <SelectContent className="z-[80]">
+                {GOVERNORATE_NAMES.map((g) => (
+                  <SelectItem key={g} value={g}>
+                    {g}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-        {track && (
-          <Select
-            value={studyPath}
-            onValueChange={(v) => {
-              setStudyPath(v);
-              setElective("");
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="المسار / الشعبة" />
-            </SelectTrigger>
-            <SelectContent className="z-[80]">
-              {pathsOf(track).map((p) => (
-                <SelectItem key={p.name} value={p.name}>
-                  {p.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            {governorate && (
+              <Select value={city} onValueChange={setCity}>
+                <SelectTrigger>
+                  <SelectValue placeholder="المدينة / المركز" />
+                </SelectTrigger>
+                <SelectContent className="z-[80]">
+                  {citiesOf(governorate).map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </>
         )}
 
-        {studyPath && (
-          <Select value={elective} onValueChange={setElective}>
-            <SelectTrigger>
-              <SelectValue placeholder="المادة التخصصية" />
-            </SelectTrigger>
-            <SelectContent className="z-[80]">
-              {electivesOf(track, studyPath).map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        {needsStudy && (
+          <>
+            <Select
+              value={track}
+              onValueChange={(v) => {
+                setTrack(v);
+                setStudyPath("");
+                setElective("");
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="النظام الدراسي (عام / أزهر / بكالوريا)" />
+              </SelectTrigger>
+              <SelectContent className="z-[80]">
+                {TRACKS.map((t) => (
+                  <SelectItem key={t.name} value={t.name}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {track && (
+              <Select
+                value={studyPath}
+                onValueChange={(v) => {
+                  setStudyPath(v);
+                  setElective("");
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="المسار / الشعبة" />
+                </SelectTrigger>
+                <SelectContent className="z-[80]">
+                  {pathsOf(track).map((p) => (
+                    <SelectItem key={p.name} value={p.name}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            {studyPath && (
+              <Select value={elective} onValueChange={setElective}>
+                <SelectTrigger>
+                  <SelectValue placeholder="المادة التخصصية" />
+                </SelectTrigger>
+                <SelectContent className="z-[80]">
+                  {electivesOf(track, studyPath).map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </>
         )}
 
         <Button className="w-full" disabled={busy} onClick={() => void save()}>
