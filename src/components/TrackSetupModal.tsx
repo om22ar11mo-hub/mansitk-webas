@@ -106,60 +106,102 @@ export function TrackSetupModal() {
           </Select>
         )}
 
-        <Select
-          value={track}
-          onValueChange={(v) => {
-            setTrack(v);
-            setStudyPath("");
-            setElective("");
-          }}
-        >
-          <SelectTrigger>
-            <SelectValue placeholder="النظام الدراسي (عام / أزهر / بكالوريا)" />
-          </SelectTrigger>
-          <SelectContent className="z-[80]">
-            {TRACKS.map((t) => (
-              <SelectItem key={t.name} value={t.name}>
-                {t.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {needsPlace && (
+          <>
+            <Select
+              value={governorate}
+              onValueChange={(v) => {
+                setGovernorate(v);
+                setCity("");
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="المحافظة" />
+              </SelectTrigger>
+              <SelectContent className="z-[80]">
+                {GOVERNORATE_NAMES.map((g) => (
+                  <SelectItem key={g} value={g}>
+                    {g}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-        {track && (
-          <Select
-            value={studyPath}
-            onValueChange={(v) => {
-              setStudyPath(v);
-              setElective("");
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="المسار / الشعبة" />
-            </SelectTrigger>
-            <SelectContent className="z-[80]">
-              {pathsOf(track).map((p) => (
-                <SelectItem key={p.name} value={p.name}>
-                  {p.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            {governorate && (
+              <Select value={city} onValueChange={setCity}>
+                <SelectTrigger>
+                  <SelectValue placeholder="المدينة / المركز" />
+                </SelectTrigger>
+                <SelectContent className="z-[80]">
+                  {citiesOf(governorate).map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </>
         )}
 
-        {studyPath && (
-          <Select value={elective} onValueChange={setElective}>
-            <SelectTrigger>
-              <SelectValue placeholder="المادة التخصصية" />
-            </SelectTrigger>
-            <SelectContent className="z-[80]">
-              {electivesOf(track, studyPath).map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        {needsStudy && (
+          <>
+            <Select
+              value={track}
+              onValueChange={(v) => {
+                setTrack(v);
+                setStudyPath("");
+                setElective("");
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="النظام الدراسي (عام / أزهر / بكالوريا)" />
+              </SelectTrigger>
+              <SelectContent className="z-[80]">
+                {TRACKS.map((t) => (
+                  <SelectItem key={t.name} value={t.name}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {track && (
+              <Select
+                value={studyPath}
+                onValueChange={(v) => {
+                  setStudyPath(v);
+                  setElective("");
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="المسار / الشعبة" />
+                </SelectTrigger>
+                <SelectContent className="z-[80]">
+                  {pathsOf(track).map((p) => (
+                    <SelectItem key={p.name} value={p.name}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            {studyPath && (
+              <Select value={elective} onValueChange={setElective}>
+                <SelectTrigger>
+                  <SelectValue placeholder="المادة التخصصية" />
+                </SelectTrigger>
+                <SelectContent className="z-[80]">
+                  {electivesOf(track, studyPath).map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </>
         )}
 
         <Button className="w-full" disabled={busy} onClick={() => void save()}>
