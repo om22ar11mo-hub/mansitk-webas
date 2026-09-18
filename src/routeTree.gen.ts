@@ -18,6 +18,7 @@ import { Route as AuthenticatedTeachersRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as AuthenticatedSearchRouteImport } from './routes/_authenticated/search'
 import { Route as AuthenticatedQuranRouteImport } from './routes/_authenticated/quran'
+import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
 import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticated/library'
 import { Route as AuthenticatedHadithRouteImport } from './routes/_authenticated/hadith'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
@@ -71,6 +72,11 @@ const AuthenticatedSearchRoute = AuthenticatedSearchRouteImport.update({
 const AuthenticatedQuranRoute = AuthenticatedQuranRouteImport.update({
   id: '/quran',
   path: '/quran',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedNotesRoute = AuthenticatedNotesRouteImport.update({
+  id: '/notes',
+  path: '/notes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedLibraryRoute = AuthenticatedLibraryRouteImport.update({
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/chat': typeof AuthenticatedChatRoute
   '/hadith': typeof AuthenticatedHadithRoute
   '/library': typeof AuthenticatedLibraryRoute
+  '/notes': typeof AuthenticatedNotesRoute
   '/quran': typeof AuthenticatedQuranRoute
   '/search': typeof AuthenticatedSearchRoute
   '/support': typeof AuthenticatedSupportRoute
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   '/chat': typeof AuthenticatedChatRoute
   '/hadith': typeof AuthenticatedHadithRoute
   '/library': typeof AuthenticatedLibraryRoute
+  '/notes': typeof AuthenticatedNotesRoute
   '/quran': typeof AuthenticatedQuranRoute
   '/search': typeof AuthenticatedSearchRoute
   '/support': typeof AuthenticatedSupportRoute
@@ -182,6 +190,7 @@ export interface FileRoutesById {
   '/_authenticated/chat': typeof AuthenticatedChatRoute
   '/_authenticated/hadith': typeof AuthenticatedHadithRoute
   '/_authenticated/library': typeof AuthenticatedLibraryRoute
+  '/_authenticated/notes': typeof AuthenticatedNotesRoute
   '/_authenticated/quran': typeof AuthenticatedQuranRoute
   '/_authenticated/search': typeof AuthenticatedSearchRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/hadith'
     | '/library'
+    | '/notes'
     | '/quran'
     | '/search'
     | '/support'
@@ -224,6 +234,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/hadith'
     | '/library'
+    | '/notes'
     | '/quran'
     | '/search'
     | '/support'
@@ -245,6 +256,7 @@ export interface FileRouteTypes {
     | '/_authenticated/chat'
     | '/_authenticated/hadith'
     | '/_authenticated/library'
+    | '/_authenticated/notes'
     | '/_authenticated/quran'
     | '/_authenticated/search'
     | '/_authenticated/support'
@@ -329,6 +341,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedQuranRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/notes': {
+      id: '/_authenticated/notes'
+      path: '/notes'
+      fullPath: '/notes'
+      preLoaderRoute: typeof AuthenticatedNotesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/library': {
       id: '/_authenticated/library'
       path: '/library'
@@ -409,6 +428,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedChatRoute: typeof AuthenticatedChatRoute
   AuthenticatedHadithRoute: typeof AuthenticatedHadithRoute
   AuthenticatedLibraryRoute: typeof AuthenticatedLibraryRoute
+  AuthenticatedNotesRoute: typeof AuthenticatedNotesRoute
   AuthenticatedQuranRoute: typeof AuthenticatedQuranRoute
   AuthenticatedSearchRoute: typeof AuthenticatedSearchRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
@@ -424,6 +444,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedChatRoute: AuthenticatedChatRoute,
   AuthenticatedHadithRoute: AuthenticatedHadithRoute,
   AuthenticatedLibraryRoute: AuthenticatedLibraryRoute,
+  AuthenticatedNotesRoute: AuthenticatedNotesRoute,
   AuthenticatedQuranRoute: AuthenticatedQuranRoute,
   AuthenticatedSearchRoute: AuthenticatedSearchRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,

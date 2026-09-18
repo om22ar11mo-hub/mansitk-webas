@@ -1,6 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { accountExists } from "@/lib/auth.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { GRADES, phoneToEmail, SUPPORT_WHATSAPP } from "@/lib/consts";
@@ -41,6 +43,7 @@ function AuthPage() {
   const { user, loading } = useAuth();
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState("login");
+  const callAccountExists = useServerFn(accountExists);
 
   // student login
   const [loginPhone, setLoginPhone] = useState("");
@@ -72,18 +75,42 @@ function AuthPage() {
       toast.error("رقم الهاتف وكلمة المرور مطلوبان");
       return;
     }
+    if (!/^0\d{10}$/.test(loginPhone.trim())) {
+      toast.error("رقم الهاتف لازم يكون 11 رقم ويبدأ بـ 0");
+      return;
+    }
     setBusy(true);
     const { data, error } = await supabase.auth.signInWithPassword({
       email: phoneToEmail(loginPhone),
       password: loginPass,
     });
     if (error || !data.user) {
+      // نعرف الأول: الحساب موجود وكلمة السر غلط، ولا الرقم ده مالوش حساب أصلاً؟
+      let exists = false;
+      try {
+        const res = await callAccountExists({ data: { phone: loginPhone.trim() } });
+        exists = res.exists;
+      } catch {
+        exists = false;
+      }
       setBusy(false);
+
+      if (exists) {
+        const msg = /Email not confirmed/i.test(error?.message ?? "")
+          ? "الحساب لسه مش مفعَّل — كلّم الإدارة على واتساب"
+          : /rate limit|too many/i.test(error?.message ?? "")
+            ? "محاولات كتيرة — استنى شوية وجرّب تاني"
+            : "كلمة المرور غير صحيحة — جرّب تاني أو اطلب استعادة كلمة السر";
+        toast.error(msg);
+        setShowForgot(!/rate limit|too many/i.test(error?.message ?? ""));
+        return;
+      }
+
       // مفيش حساب بالرقم ده؟ منرفضش الطالب — نحوّله لإنشاء حساب جديد
       setPhone(loginPhone.trim());
       setPass("");
       setTab("signup");
-      toast.info("مالقيناش حساب بالبيانات دي — كمّل تسجيلك وأنشئ حسابك 👇");
+      toast.info("الرقم ده مالوش حساب — كمّل تسجيلك وأنشئ حسابك 👇");
       return;
     }
 
@@ -145,10 +172,17 @@ function AuthPage() {
     });
     if (error) {
       setBusy(false);
+      const m = error.message || "";
       toast.error(
-        error.message.includes("already")
-          ? "رقم الهاتف مسجَّل بالفعل — سجّل الدخول"
-          : "تعذّر إنشاء الحساب",
+        /already|exists|registered/i.test(m)
+          ? "رقم الهاتف ده مسجَّل قبل كده — سجّل الدخول أو اطلب استعادة كلمة السر"
+          : /password/i.test(m) && /weak|short|least/i.test(m)
+            ? "كلمة المرور ضعيفة — 8 حروف على الأقل مع حرف كبير ورقم ورمز"
+            : /rate limit|too many/i.test(m)
+              ? "محاولات كتيرة — استنى شوية وجرّب تاني"
+              : /network|fetch/i.test(m)
+                ? "الاتصال بالإنترنت ضعيف — جرّب تاني"
+                : `تعذّر إنشاء الحساب: ${m || "خطأ غير معروف"}`,
       );
       return;
     }
@@ -157,10 +191,10 @@ function AuthPage() {
     navigate({ to: "/" });
   }
 
-  async function sendResetRequest(e: React.FormEvent) {
-    e.preventDefault();
+  /** يبعت الطلب للإدارة داخل المنصة، ومع الاختيار كمان على واتساب. */
+  async function sendResetRequest(withWhatsapp: boolean) {
     if (!fName.trim() || !/^0\d{10}$/.test(fPhone.trim())) {
-      toast.error("الاسم ورقم الهاتف المسجَّل مطلوبان");
+      toast.error("الاسم ورقم الهاتف المسجَّل (11 رقم يبدأ بـ 0) مطلوبان");
       return;
     }
     setBusy(true);
@@ -171,22 +205,37 @@ function AuthPage() {
     });
     setBusy(false);
     if (error) {
-      toast.error("تعذّر إرسال الطلب، حاول مرة أخرى");
+      const m = error.message || "";
+      toast.error(
+        m.includes("TOO_MANY_REQUESTS")
+          ? "بعتّ طلبات كتير النهاردة — استنى ساعة وجرّب تاني"
+          : m.includes("INVALID_PHONE")
+            ? "رقم الهاتف غير صحيح"
+            : m.includes("INVALID_NAME")
+              ? "اكتب اسمك بالكامل"
+              : m.includes("INVALID_NOTE")
+                ? "الملاحظة طويلة جدًا"
+                : "تعذّر إرسال الطلب، حاول مرة أخرى",
+      );
       return;
     }
 
-    const text = encodeURIComponent(
-      `السلام عليكم أ/ عمر عبدالحكيم 👋\nنسيت كلمة المرور في منصة ابدأ للتعلم.\nالاسم: ${fName.trim()}\nرقم الهاتف المسجَّل: ${fPhone.trim()}${
-        fNote.trim() ? `\nملاحظة: ${fNote.trim()}` : ""
-      }`,
-    );
-    window.open(`https://wa.me/${SUPPORT_WHATSAPP}?text=${text}`, "_blank", "noreferrer");
+    if (withWhatsapp) {
+      const text = encodeURIComponent(
+        `السلام عليكم أ/ عمر عبدالحكيم 👋\nنسيت كلمة المرور في منصة ابدأ للتعلم.\nالاسم: ${fName.trim()}\nرقم الهاتف المسجَّل: ${fPhone.trim()}${
+          fNote.trim() ? `\nملاحظة: ${fNote.trim()}` : ""
+        }`,
+      );
+      window.open(`https://wa.me/${SUPPORT_WHATSAPP}?text=${text}`, "_blank", "noreferrer");
+    }
 
     setFName("");
     setFPhone("");
     setFNote("");
     setShowForgot(false);
-    toast.success("تم إرسال طلبك للإدارة ✅");
+    toast.success(
+      withWhatsapp ? "تم إرسال طلبك للإدارة وعلى واتساب ✅" : "تم إرسال طلبك للإدارة داخل المنصة ✅",
+    );
   }
 
   return (
@@ -226,13 +275,10 @@ function AuthPage() {
             </form>
 
             {showForgot && (
-              <form
-                onSubmit={sendResetRequest}
-                className="mt-3 space-y-3 rounded-2xl bg-card p-4 shadow-card"
-              >
+              <div className="mt-3 space-y-3 rounded-2xl bg-card p-4 shadow-card">
                 <p className="text-sm font-bold">🔓 طلب استعادة كلمة المرور</p>
                 <p className="text-xs text-muted-foreground">
-                  هيوصل طلبك للإدارة، وهتتواصل معاك على واتساب لإعادة تعيين كلمة المرور.
+                  اختار تبعت الطلب للإدارة جوّه المنصة بس، ولا كمان على واتساب — الاتنين يوصلوا.
                 </p>
                 <Input placeholder="اسمك بالكامل" value={fName} onChange={(e) => setFName(e.target.value)} />
                 <Input
@@ -247,10 +293,24 @@ function AuthPage() {
                   value={fNote}
                   onChange={(e) => setFNote(e.target.value)}
                 />
-                <Button type="submit" disabled={busy} className="w-full">
-                  إرسال الطلب للإدارة عبر واتساب
+                <Button
+                  type="button"
+                  disabled={busy}
+                  className="w-full"
+                  onClick={() => void sendResetRequest(false)}
+                >
+                  إرسال الطلب للإدارة داخل المنصة
                 </Button>
-              </form>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy}
+                  className="w-full"
+                  onClick={() => void sendResetRequest(true)}
+                >
+                  إرسال للإدارة + واتساب
+                </Button>
+              </div>
             )}
           </TabsContent>
 
