@@ -20,8 +20,8 @@ export const DEVELOPERS = [
 
 export const SUPER_ADMIN_EMAIL = "om22ar11mo@gmail.com";
 
-/** رقم واتساب الإدارة لاستقبال طلبات استعادة كلمة المرور (عمر عبدالحكيم). */
-export const SUPPORT_WHATSAPP = "201552003888";
+/** رقم واتساب الإدارة لاستقبال طلبات الاستعادة والتواصل السريع (عمر عبدالحكيم). */
+export const SUPPORT_WHATSAPP = "201009610022";
 export const SUPPORT_WHATSAPP_NAME = "عمر عبدالحكيم";
 
 
