@@ -43,6 +43,7 @@ function AuthPage() {
   const { user, loading } = useAuth();
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState("login");
+  const callAccountExists = useServerFn(accountExists);
 
   // student login
   const [loginPhone, setLoginPhone] = useState("");
