@@ -274,13 +274,10 @@ function AuthPage() {
             </form>
 
             {showForgot && (
-              <form
-                onSubmit={sendResetRequest}
-                className="mt-3 space-y-3 rounded-2xl bg-card p-4 shadow-card"
-              >
+              <div className="mt-3 space-y-3 rounded-2xl bg-card p-4 shadow-card">
                 <p className="text-sm font-bold">🔓 طلب استعادة كلمة المرور</p>
                 <p className="text-xs text-muted-foreground">
-                  هيوصل طلبك للإدارة، وهتتواصل معاك على واتساب لإعادة تعيين كلمة المرور.
+                  اختار تبعت الطلب للإدارة جوّه المنصة بس، ولا كمان على واتساب — الاتنين يوصلوا.
                 </p>
                 <Input placeholder="اسمك بالكامل" value={fName} onChange={(e) => setFName(e.target.value)} />
                 <Input
