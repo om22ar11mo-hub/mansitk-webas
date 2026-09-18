@@ -67,6 +67,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               )}
             </Link>
+            <Link
+              to="/notes"
+              aria-label="ملاحظاتي الخاصة"
+              className="flex size-10 items-center justify-center rounded-full bg-primary-foreground/15 text-primary-foreground"
+            >
+              <NotebookPen className="size-5" />
+            </Link>
             <ThemeToggle />
             {user && (
 
