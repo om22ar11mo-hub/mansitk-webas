@@ -292,10 +292,24 @@ function AuthPage() {
                   value={fNote}
                   onChange={(e) => setFNote(e.target.value)}
                 />
-                <Button type="submit" disabled={busy} className="w-full">
-                  إرسال الطلب للإدارة عبر واتساب
+                <Button
+                  type="button"
+                  disabled={busy}
+                  className="w-full"
+                  onClick={() => void sendResetRequest(false)}
+                >
+                  إرسال الطلب للإدارة داخل المنصة
                 </Button>
-              </form>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy}
+                  className="w-full"
+                  onClick={() => void sendResetRequest(true)}
+                >
+                  إرسال للإدارة + واتساب
+                </Button>
+              </div>
             )}
           </TabsContent>
 
