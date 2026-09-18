@@ -72,18 +72,42 @@ function AuthPage() {
       toast.error("رقم الهاتف وكلمة المرور مطلوبان");
       return;
     }
+    if (!/^0\d{10}$/.test(loginPhone.trim())) {
+      toast.error("رقم الهاتف لازم يكون 11 رقم ويبدأ بـ 0");
+      return;
+    }
     setBusy(true);
     const { data, error } = await supabase.auth.signInWithPassword({
       email: phoneToEmail(loginPhone),
       password: loginPass,
     });
     if (error || !data.user) {
+      // نعرف الأول: الحساب موجود وكلمة السر غلط، ولا الرقم ده مالوش حساب أصلاً؟
+      let exists = false;
+      try {
+        const res = await callAccountExists({ data: { phone: loginPhone.trim() } });
+        exists = res.exists;
+      } catch {
+        exists = false;
+      }
       setBusy(false);
+
+      if (exists) {
+        const msg = /Email not confirmed/i.test(error?.message ?? "")
+          ? "الحساب لسه مش مفعَّل — كلّم الإدارة على واتساب"
+          : /rate limit|too many/i.test(error?.message ?? "")
+            ? "محاولات كتيرة — استنى شوية وجرّب تاني"
+            : "كلمة المرور غير صحيحة — جرّب تاني أو اطلب استعادة كلمة السر";
+        toast.error(msg);
+        setShowForgot(!/rate limit|too many/i.test(error?.message ?? ""));
+        return;
+      }
+
       // مفيش حساب بالرقم ده؟ منرفضش الطالب — نحوّله لإنشاء حساب جديد
       setPhone(loginPhone.trim());
       setPass("");
       setTab("signup");
-      toast.info("مالقيناش حساب بالبيانات دي — كمّل تسجيلك وأنشئ حسابك 👇");
+      toast.info("الرقم ده مالوش حساب — كمّل تسجيلك وأنشئ حسابك 👇");
       return;
     }
 
