@@ -181,10 +181,10 @@ function AuthPage() {
     navigate({ to: "/" });
   }
 
-  async function sendResetRequest(e: React.FormEvent) {
-    e.preventDefault();
+  /** يبعت الطلب للإدارة داخل المنصة، ومع الاختيار كمان على واتساب. */
+  async function sendResetRequest(withWhatsapp: boolean) {
     if (!fName.trim() || !/^0\d{10}$/.test(fPhone.trim())) {
-      toast.error("الاسم ورقم الهاتف المسجَّل مطلوبان");
+      toast.error("الاسم ورقم الهاتف المسجَّل (11 رقم يبدأ بـ 0) مطلوبان");
       return;
     }
     setBusy(true);
@@ -195,22 +195,37 @@ function AuthPage() {
     });
     setBusy(false);
     if (error) {
-      toast.error("تعذّر إرسال الطلب، حاول مرة أخرى");
+      const m = error.message || "";
+      toast.error(
+        m.includes("TOO_MANY_REQUESTS")
+          ? "بعتّ طلبات كتير النهاردة — استنى ساعة وجرّب تاني"
+          : m.includes("INVALID_PHONE")
+            ? "رقم الهاتف غير صحيح"
+            : m.includes("INVALID_NAME")
+              ? "اكتب اسمك بالكامل"
+              : m.includes("INVALID_NOTE")
+                ? "الملاحظة طويلة جدًا"
+                : "تعذّر إرسال الطلب، حاول مرة أخرى",
+      );
       return;
     }
 
-    const text = encodeURIComponent(
-      `السلام عليكم أ/ عمر عبدالحكيم 👋\nنسيت كلمة المرور في منصة ابدأ للتعلم.\nالاسم: ${fName.trim()}\nرقم الهاتف المسجَّل: ${fPhone.trim()}${
-        fNote.trim() ? `\nملاحظة: ${fNote.trim()}` : ""
-      }`,
-    );
-    window.open(`https://wa.me/${SUPPORT_WHATSAPP}?text=${text}`, "_blank", "noreferrer");
+    if (withWhatsapp) {
+      const text = encodeURIComponent(
+        `السلام عليكم أ/ عمر عبدالحكيم 👋\nنسيت كلمة المرور في منصة ابدأ للتعلم.\nالاسم: ${fName.trim()}\nرقم الهاتف المسجَّل: ${fPhone.trim()}${
+          fNote.trim() ? `\nملاحظة: ${fNote.trim()}` : ""
+        }`,
+      );
+      window.open(`https://wa.me/${SUPPORT_WHATSAPP}?text=${text}`, "_blank", "noreferrer");
+    }
 
     setFName("");
     setFPhone("");
     setFNote("");
     setShowForgot(false);
-    toast.success("تم إرسال طلبك للإدارة ✅");
+    toast.success(
+      withWhatsapp ? "تم إرسال طلبك للإدارة وعلى واتساب ✅" : "تم إرسال طلبك للإدارة داخل المنصة ✅",
+    );
   }
 
   return (
