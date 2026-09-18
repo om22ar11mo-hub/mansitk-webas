@@ -169,10 +169,17 @@ function AuthPage() {
     });
     if (error) {
       setBusy(false);
+      const m = error.message || "";
       toast.error(
-        error.message.includes("already")
-          ? "رقم الهاتف مسجَّل بالفعل — سجّل الدخول"
-          : "تعذّر إنشاء الحساب",
+        /already|exists|registered/i.test(m)
+          ? "رقم الهاتف ده مسجَّل قبل كده — سجّل الدخول أو اطلب استعادة كلمة السر"
+          : /password/i.test(m) && /weak|short|least/i.test(m)
+            ? "كلمة المرور ضعيفة — 8 حروف على الأقل مع حرف كبير ورقم ورمز"
+            : /rate limit|too many/i.test(m)
+              ? "محاولات كتيرة — استنى شوية وجرّب تاني"
+              : /network|fetch/i.test(m)
+                ? "الاتصال بالإنترنت ضعيف — جرّب تاني"
+                : `تعذّر إنشاء الحساب: ${m || "خطأ غير معروف"}`,
       );
       return;
     }
