@@ -1,5 +1,16 @@
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
-import { Home, BookOpen, MessagesSquare, Headphones, User, Bell, Settings, LogOut } from "lucide-react";
+import {
+  Home,
+  BookOpen,
+  MessagesSquare,
+  Headphones,
+  User,
+  Bell,
+  Settings,
+  LogOut,
+  NotebookPen,
+} from "lucide-react";
+import { SUPPORT_WHATSAPP } from "@/lib/consts";
 import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
