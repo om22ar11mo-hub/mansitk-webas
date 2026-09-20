@@ -187,7 +187,7 @@ function AuthPage() {
       return;
     }
     setBusy(false);
-    toast.success("تم إنشاء حسابك 🎉");
+    toast.success("تمام يا بطل، حسابك اتعمل ✅");
     navigate({ to: "/" });
   }
 

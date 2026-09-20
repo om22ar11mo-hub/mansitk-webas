@@ -107,7 +107,7 @@ function Account() {
           {isAdmin ? "مشرف في منصتك" : "طالب مسجَّل في منصتك"}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">📱 {profile?.phone ?? "—"}</p>
-        <p className="text-xs text-muted-foreground">🎓 {profile?.grade ?? "—"}</p>
+        <p className="text-xs text-muted-foreground">{profile?.grade ?? "—"}</p>
         <p className="text-xs text-muted-foreground">
           📘 {trackLabel(profile?.track, profile?.study_path, profile?.elective)}
         </p>
