@@ -24,16 +24,16 @@ export function WelcomeModal({ name }: { name?: string | null }) {
           className="max-h-[48vh] w-full bg-surface object-contain object-top"
         />
         <div className="space-y-2 p-5 text-center">
-          <p className="text-xl font-extrabold">مرحبًا بك يا {name} 👋</p>
+          <p className="text-xl font-extrabold">يا هلا يا {name} 👋</p>
           <p className="text-sm text-muted-foreground">
-            نورت منصة <span className="font-bold text-foreground">منصتك</span> 🚀 — كل أدوات
-            مذاكرتك في مكان واحد: مكتبة الكتب، قنوات المدرسين، الآيات والأحاديث والدعم الفني.
+            نورت <span className="font-bold text-foreground">منصتك</span> 💙 — كل اللي
+            محتاجه لمذاكرتك في مكان واحد: مكتبة الكتب، قنوات المدرسين، والدعم الفني.
           </p>
           <p className="pt-1 text-sm font-bold text-primary">
             تحياتنا: المطوران عمر مصطفى وعلاء عبد الحميد 💙
           </p>
           <Button className="mt-2 w-full" onClick={() => setOpen(false)}>
-            يلا نبدأ
+            يلا بينا نذاكر 🦾
           </Button>
         </div>
       </div>
