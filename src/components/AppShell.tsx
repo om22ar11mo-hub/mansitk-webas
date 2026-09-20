@@ -14,6 +14,7 @@ import { SUPPORT_WHATSAPP } from "@/lib/consts";
 import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { QuickNotes } from "@/components/QuickNotes";
 import { useUnreadAnnouncements, useAnnouncementToast } from "@/hooks/use-announcements-unread";
 import { usePresenceTracker } from "@/hooks/use-presence";
 import { TrackSetupModal } from "@/components/TrackSetupModal";
@@ -26,6 +27,7 @@ const TABS = [
   { to: "/library", label: "المكتبة", icon: BookOpen },
   { to: "/chat", label: "الدردشة", icon: MessagesSquare },
   { to: "/support", label: "الدعم", icon: Headphones },
+  { to: "/notes", label: "ملاحظاتي", icon: NotebookPen },
   { to: "/account", label: "حسابي", icon: User },
 ] as const;
 
@@ -105,6 +107,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-5">{children}</main>
+
+      {/* ملاحظة سريعة — زر عائم فوق زر واتساب يفتح فوق الصفحة الحالية */}
+      <QuickNotes />
 
       {/* زر واتساب الإدارة — ثابت في جنب الشاشة */}
       <a
