@@ -192,6 +192,46 @@ function Admin() {
     },
   });
 
+  // ---- courses / videos / materials
+  const courses = useQuery({
+    queryKey: ["admin", "courses"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("courses")
+        .select("*, youtube_links(name)")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const videosList = useQuery({
+    queryKey: ["admin", "videos"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("videos")
+        .select("*, youtube_links(name)")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const materialsList = useQuery({
+    queryKey: ["admin", "materials"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("materials")
+        .select("*, youtube_links(name), courses(title)")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
   async function removeRow(
     table: "quran_verses" | "hadiths" | "announcements",
     id: string,
