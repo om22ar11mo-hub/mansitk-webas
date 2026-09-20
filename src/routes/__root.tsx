@@ -80,10 +80,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ابدأ للتعلم | منصة تعليمية" },
+      { title: "منصتك | منصة تعليمية" },
       {
         name: "description",
-        content: "منصة ابدأ للتعلم: مكتبة كتب PDF، قنوات المدرسين، آيات وأحاديث، دردشة ودعم فني للطلاب.",
+        content: "منصتك: مكتبة كتب PDF، قنوات المدرسين، آيات وأحاديث، دردشة ودعم فني للطلاب.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

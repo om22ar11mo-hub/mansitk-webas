@@ -5,7 +5,7 @@ export default defineTool({
   name: "my_profile",
   title: "My profile",
   description:
-    "Get the signed-in student's profile on منصة ابدأ للتعلم: name, grade, education track, study path and elective subject.",
+    "Get the signed-in student's profile on منصتك: name, grade, education track, study path and elective subject.",
   inputSchema: {},
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (_input, ctx) => {

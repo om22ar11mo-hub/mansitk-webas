@@ -14,7 +14,7 @@ export default defineMcp({
   title: "mansitk-webas",
   version: "0.1.0",
   instructions:
-    "Tools for منصة ابدأ للتعلم (Ebda2 learning platform). Read the signed-in student's profile, browse the PDF library, teacher YouTube channels, announcements, Quran verses and hadiths, and open or track technical-support tickets.",
+    "Tools for منصتك (Ebda2 learning platform). Read the signed-in student's profile, browse the PDF library, teacher YouTube channels, announcements, Quran verses and hadiths, and open or track technical-support tickets.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",

@@ -39,10 +39,10 @@ function errorText(e: unknown, fallback: string) {
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
-      { title: "لوحة الإدارة | ابدأ للتعلم" },
+      { title: "لوحة الإدارة | منصتك" },
       { name: "description", content: "لوحة تحكم المشرفين: الكتب، الطلاب، الدعم، الإعلانات والإحصائيات." },
-      { property: "og:title", content: "لوحة الإدارة | ابدأ للتعلم" },
-      { property: "og:description", content: "إدارة كاملة لمنصة ابدأ للتعلم." },
+      { property: "og:title", content: "لوحة الإدارة | منصتك" },
+      { property: "og:description", content: "إدارة كاملة لمنصتك." },
     ],
   }),
   component: Admin,
@@ -580,7 +580,7 @@ function Admin() {
                         <Button size="sm" variant="secondary" asChild>
                           <a
                             href={`https://wa.me/2${(s.phone ?? "").replace(/\D/g, "")}?text=${encodeURIComponent(
-                              `كلمة المرور الجديدة لحسابك في منصة ابدأ للتعلم: ${newPass[s.id] ?? ""}`,
+                              `كلمة المرور الجديدة لحسابك في منصتك: ${newPass[s.id] ?? ""}`,
                             )}`}
                             target="_blank"
                             rel="noreferrer"

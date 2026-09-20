@@ -17,10 +17,10 @@ export const Route = createFileRoute("/_authenticated/search")({
   validateSearch: zodValidator(searchSchema),
   head: () => ({
     meta: [
-      { title: "البحث | ابدأ للتعلم" },
-      { name: "description", content: "ابحث في كتب ومدرسي وإعلانات وآيات وأحاديث منصة ابدأ للتعلم." },
-      { property: "og:title", content: "البحث | ابدأ للتعلم" },
-      { property: "og:description", content: "ابحث عن أي محتوى داخل منصة ابدأ للتعلم." },
+      { title: "البحث | منصتك" },
+      { name: "description", content: "ابحث في كتب ومدرسي وإعلانات وآيات وأحاديث منصتك." },
+      { property: "og:title", content: "البحث | منصتك" },
+      { property: "og:description", content: "ابحث عن أي محتوى داخل منصتك." },
     ],
   }),
   component: SearchPage,

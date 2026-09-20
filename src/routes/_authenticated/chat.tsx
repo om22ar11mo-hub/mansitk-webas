@@ -14,9 +14,9 @@ import { logActivity } from "@/lib/activity";
 export const Route = createFileRoute("/_authenticated/chat")({
   head: () => ({
     meta: [
-      { title: "غرفة الدردشة | ابدأ للتعلم" },
-      { name: "description", content: "غرفة دردشة عامة لطلاب منصة ابدأ للتعلم للنقاش والمساعدة." },
-      { property: "og:title", content: "غرفة الدردشة | ابدأ للتعلم" },
+      { title: "غرفة الدردشة | منصتك" },
+      { name: "description", content: "غرفة دردشة عامة لطلاب منصتك للنقاش والمساعدة." },
+      { property: "og:title", content: "غرفة الدردشة | منصتك" },
       { property: "og:description", content: "تحدث مع زملائك في الغرفة العامة." },
     ],
   }),

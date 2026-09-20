@@ -26,7 +26,7 @@ export function WelcomeModal({ name }: { name?: string | null }) {
         <div className="space-y-2 p-5 text-center">
           <p className="text-xl font-extrabold">مرحبًا بك يا {name} 👋</p>
           <p className="text-sm text-muted-foreground">
-            نورت منصة <span className="font-bold text-foreground">ابدأ للتعلم</span> 🚀 — كل أدوات
+            نورت منصة <span className="font-bold text-foreground">منصتك</span> 🚀 — كل أدوات
             مذاكرتك في مكان واحد: مكتبة الكتب، قنوات المدرسين، الآيات والأحاديث والدعم الفني.
           </p>
           <p className="pt-1 text-sm font-bold text-primary">

@@ -13,9 +13,9 @@ import { DEVELOPERS } from "@/lib/consts";
 export const Route = createFileRoute("/_authenticated/support")({
   head: () => ({
     meta: [
-      { title: "الدعم الفني | ابدأ للتعلم" },
-      { name: "description", content: "أرسل طلب دعم فني وتابع ردود فريق منصة ابدأ للتعلم." },
-      { property: "og:title", content: "الدعم الفني | ابدأ للتعلم" },
+      { title: "الدعم الفني | منصتك" },
+      { name: "description", content: "أرسل طلب دعم فني وتابع ردود فريق منصتك." },
+      { property: "og:title", content: "الدعم الفني | منصتك" },
       { property: "og:description", content: "فريق الدعم جاهز لمساعدتك في أي وقت." },
     ],
   }),

@@ -90,7 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </div>
 
-          <h1 className="text-lg font-extrabold text-primary-foreground">🚀 ابدأ للتعلم</h1>
+          <h1 className="text-lg font-extrabold text-primary-foreground">منصتك</h1>
 
           <Link to="/account" aria-label="حسابي">
             <span className="flex size-11 items-center justify-center overflow-hidden rounded-full border-2 border-primary-foreground/40 bg-primary-foreground/15 text-lg font-bold text-primary-foreground">
@@ -108,7 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* زر واتساب الإدارة — ثابت في جنب الشاشة */}
       <a
-        href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent("السلام عليكم، محتاج مساعدة في منصة ابدأ للتعلم 👋")}`}
+        href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent("السلام عليكم، محتاج مساعدة في منصتك 👋")}`}
         target="_blank"
         rel="noreferrer"
         aria-label="تواصل مع الإدارة على واتساب"

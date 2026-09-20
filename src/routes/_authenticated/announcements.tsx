@@ -7,9 +7,9 @@ import { useMarkAnnouncementsSeen } from "@/hooks/use-announcements-unread";
 export const Route = createFileRoute("/_authenticated/announcements")({
   head: () => ({
     meta: [
-      { title: "الإعلانات | ابدأ للتعلم" },
-      { name: "description", content: "آخر إعلانات وأخبار منصة ابدأ للتعلم للطلاب." },
-      { property: "og:title", content: "الإعلانات | ابدأ للتعلم" },
+      { title: "الإعلانات | منصتك" },
+      { name: "description", content: "آخر إعلانات وأخبار منصتك للطلاب." },
+      { property: "og:title", content: "الإعلانات | منصتك" },
       { property: "og:description", content: "تابع كل جديد على المنصة." },
     ],
   }),

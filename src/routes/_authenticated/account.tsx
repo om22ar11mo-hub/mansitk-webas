@@ -17,10 +17,10 @@ import { trackLabel } from "@/lib/tracks";
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
     meta: [
-      { title: "حسابي | ابدأ للتعلم" },
-      { name: "description", content: "إدارة بياناتك الشخصية وصورتك وبيانات التواصل على منصة ابدأ للتعلم." },
-      { property: "og:title", content: "حسابي | ابدأ للتعلم" },
-      { property: "og:description", content: "بياناتك الشخصية على منصة ابدأ للتعلم." },
+      { title: "حسابي | منصتك" },
+      { name: "description", content: "إدارة بياناتك الشخصية وصورتك وبيانات التواصل على منصتك." },
+      { property: "og:title", content: "حسابي | منصتك" },
+      { property: "og:description", content: "بياناتك الشخصية على منصتك." },
     ],
   }),
   component: Account,
@@ -104,7 +104,7 @@ function Account() {
         </span>
         <p className="mt-3 text-xl font-extrabold">{profile?.name ?? "—"}</p>
         <p className="text-sm text-muted-foreground">
-          {isAdmin ? "مشرف في ابدأ للتعلم" : "طالب مسجَّل في ابدأ للتعلم"}
+          {isAdmin ? "مشرف في منصتك" : "طالب مسجَّل في منصتك"}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">📱 {profile?.phone ?? "—"}</p>
         <p className="text-xs text-muted-foreground">🎓 {profile?.grade ?? "—"}</p>

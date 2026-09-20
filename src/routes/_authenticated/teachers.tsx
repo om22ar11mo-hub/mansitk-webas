@@ -9,9 +9,9 @@ import { logActivity } from "@/lib/activity";
 export const Route = createFileRoute("/_authenticated/teachers")({
   head: () => ({
     meta: [
-      { title: "المدرسون المميزون | ابدأ للتعلم" },
-      { name: "description", content: "قنوات يوتيوب لأفضل المدرسين في كل المواد على منصة ابدأ للتعلم." },
-      { property: "og:title", content: "المدرسون المميزون | ابدأ للتعلم" },
+      { title: "المدرسون المميزون | منصتك" },
+      { name: "description", content: "قنوات يوتيوب لأفضل المدرسين في كل المواد على منصتك." },
+      { property: "og:title", content: "المدرسون المميزون | منصتك" },
       { property: "og:description", content: "قنوات شرح لأفضل المدرسين." },
     ],
   }),

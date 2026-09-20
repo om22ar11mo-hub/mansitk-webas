@@ -12,9 +12,9 @@ import { countBookDownload } from "@/lib/book-stats";
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
     meta: [
-      { title: "مكتبة الملفات | ابدأ للتعلم" },
-      { name: "description", content: "حمّل كتب ومذكرات PDF لكل المواد من مكتبة منصة ابدأ للتعلم." },
-      { property: "og:title", content: "مكتبة الملفات | ابدأ للتعلم" },
+      { title: "مكتبة الملفات | منصتك" },
+      { name: "description", content: "حمّل كتب ومذكرات PDF لكل المواد من مكتبة منصتك." },
+      { property: "og:title", content: "مكتبة الملفات | منصتك" },
       { property: "og:description", content: "مكتبة كتب ومذكرات PDF للطلاب." },
     ],
   }),
