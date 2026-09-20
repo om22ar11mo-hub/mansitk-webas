@@ -6,9 +6,9 @@ import { AppShell, EmptyState } from "@/components/AppShell";
 export const Route = createFileRoute("/_authenticated/hadith")({
   head: () => ({
     meta: [
-      { title: "أحاديث شريفة | ابدأ للتعلم" },
-      { name: "description", content: "أحاديث نبوية شريفة مع الشرح المختصر لطلاب منصة ابدأ للتعلم." },
-      { property: "og:title", content: "أحاديث شريفة | ابدأ للتعلم" },
+      { title: "أحاديث شريفة | منصتك" },
+      { name: "description", content: "أحاديث نبوية شريفة مع الشرح المختصر لطلاب منصتك." },
+      { property: "og:title", content: "أحاديث شريفة | منصتك" },
       { property: "og:description", content: "أحاديث نبوية مختارة مع الشرح." },
     ],
   }),

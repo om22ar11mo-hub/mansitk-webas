@@ -14,10 +14,12 @@ const COVER = "https://mansitk-webas.lovable.app/cover.jpg";
 export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
-      { title: "الرئيسية | ابدأ للتعلم" },
-      { name: "description", content: "الصفحة الرئيسية لمنصة ابدأ للتعلم: الكتب، المدرسون، الآيات والأحاديث." },
-      { property: "og:title", content: "ابدأ للتعلم 🚀 | منصتك التعليمية" },
-      { property: "og:description", content: "كل أدوات التعلم في مكان واحد على منصة ابدأ للتعلم." },
+      { title: "الرئيسية | منصتك" },
+      { name: "description", content: "الصفحة الرئيسية لمنصتك: الكتب، المدرسون، الآيات والأحاديث." },
+      { property: "og:title", content: "منصتك | منصتك التعليمية" },
+      { property: "og:description", content: "كل أدوات المذاكرة في مكان واحد على منصتك." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:image", content: COVER },
       { name: "twitter:image", content: COVER },
     ],
@@ -102,9 +104,9 @@ function Home() {
 
       <div className="mb-5 rounded-2xl bg-welcome-gradient p-4 shadow-card">
         <p className="text-lg font-extrabold text-primary-foreground">
-          أهلاً بعودتك، {profile?.name ?? "طالبنا العزيز"}! 👋
+          يا هلا بيك يا {profile?.name ?? "بطل"}! 👋
         </p>
-        <p className="mt-1 text-sm text-primary-foreground/85">رحلة التعلم تبدأ من هنا</p>
+        <p className="mt-1 text-sm text-primary-foreground/85">ركز بقى وفكك من السرحان، المذاكرة مستنياك 🫵🏻</p>
         <Button asChild variant="secondary" size="sm" className="mt-3">
           <Link to="/library">ابدأ الآن</Link>
         </Button>

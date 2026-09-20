@@ -27,10 +27,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "تسجيل الدخول | ابدأ للتعلم" },
-      { name: "description", content: "سجّل دخولك أو أنشئ حساب طالب جديد على منصة ابدأ للتعلم." },
-      { property: "og:title", content: "تسجيل الدخول | ابدأ للتعلم" },
-      { property: "og:description", content: "الدخول إلى منصة ابدأ للتعلم للطلاب والمشرفين." },
+      { title: "تسجيل الدخول | منصتك" },
+      { name: "description", content: "سجّل دخولك أو أنشئ حساب طالب جديد على منصتك." },
+      { property: "og:title", content: "تسجيل الدخول | منصتك" },
+      { property: "og:description", content: "الدخول إلى منصتك للطلاب والمشرفين." },
       { property: "og:image", content: "https://mansitk-webas.lovable.app/cover.jpg" },
       { name: "twitter:image", content: "https://mansitk-webas.lovable.app/cover.jpg" },
     ],
@@ -187,7 +187,7 @@ function AuthPage() {
       return;
     }
     setBusy(false);
-    toast.success("تم إنشاء حسابك 🎉");
+    toast.success("تمام يا بطل، حسابك اتعمل ✅");
     navigate({ to: "/" });
   }
 
@@ -222,7 +222,7 @@ function AuthPage() {
 
     if (withWhatsapp) {
       const text = encodeURIComponent(
-        `السلام عليكم أ/ عمر عبدالحكيم 👋\nنسيت كلمة المرور في منصة ابدأ للتعلم.\nالاسم: ${fName.trim()}\nرقم الهاتف المسجَّل: ${fPhone.trim()}${
+        `السلام عليكم أ/ عمر عبدالحكيم 👋\nنسيت كلمة المرور في منصتك.\nالاسم: ${fName.trim()}\nرقم الهاتف المسجَّل: ${fPhone.trim()}${
           fNote.trim() ? `\nملاحظة: ${fNote.trim()}` : ""
         }`,
       );
@@ -241,7 +241,7 @@ function AuthPage() {
   return (
     <div className="min-h-screen bg-background">
       <header className="bg-header-gradient px-4 py-6 text-center shadow-card">
-        <h1 className="text-2xl font-extrabold text-primary-foreground">🚀 ابدأ للتعلم</h1>
+        <h1 className="text-2xl font-extrabold text-primary-foreground">منصتك</h1>
         <p className="mt-1 text-sm text-primary-foreground/80">منصتك التعليمية المتكاملة</p>
       </header>
 

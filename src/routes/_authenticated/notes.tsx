@@ -13,9 +13,9 @@ import { Trash2, Lock } from "lucide-react";
 export const Route = createFileRoute("/_authenticated/notes")({
   head: () => ({
     meta: [
-      { title: "ملاحظاتي الخاصة | ابدأ للتعلم" },
-      { name: "description", content: "دفتر ملاحظات خاص بك بالكامل داخل منصة ابدأ للتعلم." },
-      { property: "og:title", content: "ملاحظاتي الخاصة | ابدأ للتعلم" },
+      { title: "ملاحظاتي الخاصة | منصتك" },
+      { name: "description", content: "دفتر ملاحظات خاص بك بالكامل داخل منصتك." },
+      { property: "og:title", content: "ملاحظاتي الخاصة | منصتك" },
       { property: "og:description", content: "اكتب ملاحظاتك بسرية تامة — لا يراها أحد غيرك." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

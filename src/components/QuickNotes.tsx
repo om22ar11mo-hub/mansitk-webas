@@ -27,7 +27,7 @@ export function QuickNotes() {
   const [busy, setBusy] = useState(false);
 
   async function saveNote() {
-    if (!user || !body.trim()) return toast.error("اكتب ملاحظتك الأول");
+    if (!user || !body.trim()) return toast.error("اكتب أي حاجة الأول يا بطل 😅");
     setBusy(true);
     const { error } = await supabase.from("private_notes").insert({
       user_id: user.id,
@@ -39,7 +39,7 @@ export function QuickNotes() {
     setTitle("");
     setBody("");
     void qc.invalidateQueries({ queryKey: ["private-notes"] });
-    toast.success("اتحفظت في ملاحظاتك ✅");
+    toast.success("اتسجلت في جيبك يا سيدي 🦾 عشان متقولش نسيت 🌚");
   }
 
   return (
@@ -65,7 +65,7 @@ export function QuickNotes() {
             )}
           >
             <header className="flex items-center justify-between border-b border-border p-3">
-              <h2 className="font-extrabold">ملاحظة سريعة</h2>
+              <h2 className="font-extrabold">اكتب ورا المستر علطول 📝</h2>
               <div className="flex items-center gap-1">
                 <Button
                   type="button"

@@ -58,7 +58,7 @@ function TeacherDetail() {
         </div>
       </div>
 
-      <SectionTitle icon="🎓" title="الكورسات" />
+      <SectionTitle icon="📚" title="الكورسات" />
       {courses.length === 0 ? <EmptyState text="لا توجد كورسات لهذا المدرس بعد" /> : (
         <div className="mb-7 grid gap-3 sm:grid-cols-2">
           {courses.map((course) => (

@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, EmptyState } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -9,10 +10,12 @@ import { logActivity } from "@/lib/activity";
 export const Route = createFileRoute("/_authenticated/teachers")({
   head: () => ({
     meta: [
-      { title: "المدرسون المميزون | ابدأ للتعلم" },
-      { name: "description", content: "قنوات يوتيوب لأفضل المدرسين في كل المواد على منصة ابدأ للتعلم." },
-      { property: "og:title", content: "المدرسون المميزون | ابدأ للتعلم" },
-      { property: "og:description", content: "قنوات شرح لأفضل المدرسين." },
+      { title: "المدرسون | منصتك" },
+      { name: "description", content: "قنوات وكورسات أفضل المدرسين في كل المواد على منصتك." },
+      { property: "og:title", content: "المدرسون | منصتك" },
+      { property: "og:description", content: "قنوات وكورسات شرح لأفضل المدرسين." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Teachers,
@@ -34,34 +37,52 @@ function Teachers() {
 
   return (
     <AppShell>
-      <h2 className="mb-3 text-lg font-extrabold">👨‍🏫 المدرسون المميزون</h2>
+      <h2 className="mb-1 text-lg font-extrabold">المدرسون المميزون</h2>
+      <p className="mb-3 text-xs text-muted-foreground">
+        اختار مدرسك وادخل على صفحته: القناة والكورسات والملفات كلها في مكان واحد 🫵🏻
+      </p>
       {(data ?? []).length === 0 ? (
-        <EmptyState text="لا توجد قنوات بعد" />
+        <EmptyState text="لسه مفيش مدرسين… استنى شوية وهنظبطلك الدنيا 😅" />
       ) : (
         <div className="space-y-3">
           {(data ?? []).map((t) => (
-            <div key={t.id} className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-card">
-              <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/20 text-2xl">
-                {t.icon_url ? (
-                  <img src={t.icon_url} alt={t.subject} loading="lazy" className="size-full object-cover" />
-                ) : (
-                  t.icon || "🎬"
-                )}
-              </span>
-              <div className="flex-1">
-                <p className="font-bold">{t.name}</p>
-                <p className="text-xs text-muted-foreground">{t.subject}</p>
+            <div key={t.id} className="rounded-2xl bg-card p-4 shadow-card">
+              <Link
+                to="/teachers/$teacherId"
+                params={{ teacherId: t.id }}
+                className="flex items-center gap-3"
+                onClick={() => void logActivity(user?.id, "فتح صفحة مدرس", `${t.name} — ${t.subject}`)}
+              >
+                <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/20 text-xl font-extrabold text-primary">
+                  {t.icon_url ? (
+                    <img src={t.icon_url} alt={t.subject} loading="lazy" className="size-full object-cover" />
+                  ) : (
+                    t.name.replace("مستر", "").trim()[0]
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold">{t.name}</p>
+                  <p className="text-xs text-muted-foreground">{t.subject}</p>
+                </div>
+              </Link>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Button asChild size="sm">
+                  <Link to="/teachers/$teacherId" params={{ teacherId: t.id }}>
+                    الكورسات والملفات
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="destructive">
+                  <a
+                    href={t.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => void logActivity(user?.id, "فتح قناة مدرس", `${t.name} — ${t.subject}`)}
+                  >
+                    <ExternalLink />
+                    القناة
+                  </a>
+                </Button>
               </div>
-              <Button asChild size="sm" variant="destructive">
-                <a
-                  href={t.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => void logActivity(user?.id, "فتح قناة مدرس", `${t.name} — ${t.subject}`)}
-                >
-                  القناة
-                </a>
-              </Button>
             </div>
           ))}
         </div>

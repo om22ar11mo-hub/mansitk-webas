@@ -14,9 +14,9 @@ import { countBookView, countBookDownload } from "@/lib/book-stats";
 export const Route = createFileRoute("/_authenticated/read/$bookId")({
   head: () => ({
     meta: [
-      { title: "قراءة الكتاب | ابدأ للتعلم" },
-      { name: "description", content: "اقرأ الكتاب مباشرة داخل منصة ابدأ للتعلم أو حمّله على جهازك." },
-      { property: "og:title", content: "قراءة الكتاب | ابدأ للتعلم" },
+      { title: "قراءة الكتاب | منصتك" },
+      { name: "description", content: "اقرأ الكتاب مباشرة داخل منصتك أو حمّله على جهازك." },
+      { property: "og:title", content: "قراءة الكتاب | منصتك" },
       { property: "og:description", content: "قراءة وتحميل كتب المنصة بصيغة PDF." },
     ],
   }),

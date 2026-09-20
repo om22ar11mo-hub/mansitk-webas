@@ -6,9 +6,9 @@ import { AppShell, EmptyState } from "@/components/AppShell";
 export const Route = createFileRoute("/_authenticated/quran")({
   head: () => ({
     meta: [
-      { title: "آيات قرآنية | ابدأ للتعلم" },
-      { name: "description", content: "مجموعة آيات قرآنية مع التفسير المختصر لطلاب منصة ابدأ للتعلم." },
-      { property: "og:title", content: "آيات قرآنية | ابدأ للتعلم" },
+      { title: "آيات قرآنية | منصتك" },
+      { name: "description", content: "مجموعة آيات قرآنية مع التفسير المختصر لطلاب منصتك." },
+      { property: "og:title", content: "آيات قرآنية | منصتك" },
       { property: "og:description", content: "آيات قرآنية مختارة مع التفسير." },
     ],
   }),

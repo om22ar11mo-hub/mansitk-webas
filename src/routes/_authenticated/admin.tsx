@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -11,6 +11,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   addAdmin,
   listAdmins,
@@ -27,7 +34,7 @@ import { passwordError } from "@/lib/password";
 import { uploadWithProgress, safeFileName } from "@/lib/upload";
 
 import { humanDuration } from "@/lib/page-names";
-import { UploadCloud, Trash2 } from "lucide-react";
+import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip } from "lucide-react";
 import { trackLabel } from "@/lib/tracks";
 
 
@@ -39,10 +46,10 @@ function errorText(e: unknown, fallback: string) {
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
-      { title: "لوحة الإدارة | ابدأ للتعلم" },
+      { title: "لوحة الإدارة | منصتك" },
       { name: "description", content: "لوحة تحكم المشرفين: الكتب، الطلاب، الدعم، الإعلانات والإحصائيات." },
-      { property: "og:title", content: "لوحة الإدارة | ابدأ للتعلم" },
-      { property: "og:description", content: "إدارة كاملة لمنصة ابدأ للتعلم." },
+      { property: "og:title", content: "لوحة الإدارة | منصتك" },
+      { property: "og:description", content: "إدارة كاملة لمنصتك." },
     ],
   }),
   component: Admin,
@@ -185,6 +192,46 @@ function Admin() {
     },
   });
 
+  // ---- courses / videos / materials
+  const courses = useQuery({
+    queryKey: ["admin", "courses"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("courses")
+        .select("*, youtube_links(name)")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const videosList = useQuery({
+    queryKey: ["admin", "videos"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("videos")
+        .select("*, youtube_links(name)")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const materialsList = useQuery({
+    queryKey: ["admin", "materials"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("materials")
+        .select("*, youtube_links(name), courses(title)")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
   async function removeRow(
     table: "quran_verses" | "hadiths" | "announcements",
     id: string,
@@ -289,6 +336,151 @@ function Admin() {
   const [mEmail, setMEmail] = useState("");
   const [mName, setMName] = useState("");
   const [mPass, setMPass] = useState("");
+
+  // ---- student search
+  const [studentQuery, setStudentQuery] = useState("");
+
+  // ---- book tracking (who viewed / downloaded)
+  const [openBookStats, setOpenBookStats] = useState<string | null>(null);
+  const openBook = (books.data ?? []).find((b) => b.id === openBookStats);
+  const bookActivity = useQuery({
+    queryKey: ["admin", "book-activity", openBook?.title],
+    enabled: !!openBook,
+    queryFn: async () => {
+      const { data: acts, error } = await supabase
+        .from("activity")
+        .select("*")
+        .eq("detail", openBook!.title)
+        .in("event", ["قرأ كتاب", "حمّل كتاب"])
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      const ids = [...new Set((acts ?? []).map((a) => a.user_id).filter(Boolean))] as string[];
+      const { data: profs } = ids.length
+        ? await supabase.from("profiles").select("id, name, phone").in("id", ids)
+        : { data: [] };
+      const info = new Map((profs ?? []).map((p) => [p.id, p]));
+      return (acts ?? []).map((a) => ({
+        ...a,
+        name: (a.user_id && info.get(a.user_id)?.name) || "طالب",
+        phone: (a.user_id && info.get(a.user_id)?.phone) || "",
+      }));
+    },
+  });
+
+  // ---- course form
+  const [cTitle, setCTitle] = useState("");
+  const [cDesc, setCDesc] = useState("");
+  const [cTeacher, setCTeacher] = useState("");
+  const [cCover, setCCover] = useState<File | null>(null);
+
+  async function addCourse() {
+    if (!cTitle.trim() || !cTeacher) return toast.error("اسم الكورس والمدرس مطلوبين");
+    setBusy(true);
+    try {
+      const coverUrl = cCover ? await uploadImage(cCover, "courses") : null;
+      const { error } = await supabase.from("courses").insert({
+        title: cTitle.trim(),
+        description: cDesc.trim() || null,
+        teacher_id: cTeacher,
+        cover_url: coverUrl,
+      });
+      if (error) throw new Error(error.message);
+      await logActivity(user?.id, "أضاف كورس", cTitle.trim());
+      setCTitle(""); setCDesc(""); setCTeacher(""); setCCover(null);
+      toast.success("الكورس اتضاف ✅");
+      qc.invalidateQueries({ queryKey: ["admin", "courses"] });
+    } catch (err) {
+      toast.error(errorText(err, "تعذّر إضافة الكورس"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ---- video form
+  const [vTitle, setVTitle] = useState("");
+  const [vKind, setVKind] = useState<"youtube" | "facebook" | "file">("youtube");
+  const [vUrl, setVUrl] = useState("");
+  const [vTeacher, setVTeacher] = useState("");
+  const [vFile, setVFile] = useState<File | null>(null);
+  const [vCourses, setVCourses] = useState<string[]>([]);
+
+  async function addVideo() {
+    if (!vTitle.trim() || !vTeacher) return toast.error("عنوان الفيديو والمدرس مطلوبين");
+    if (vKind !== "file" && !vUrl.trim()) return toast.error("حط رابط الفيديو");
+    if (vKind === "file" && !vFile) return toast.error("اختار ملف الفيديو");
+    setBusy(true);
+    setProgress(0);
+    try {
+      let url = vUrl.trim();
+      if (vKind === "file" && vFile) {
+        const path = `videos/${safeFileName(vFile.name)}`;
+        await uploadWithProgress("books", path, vFile, setProgress);
+        url = path;
+      }
+      const { data: inserted, error } = await supabase
+        .from("videos")
+        .insert({ title: vTitle.trim(), kind: vKind, url, teacher_id: vTeacher })
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+      if (vCourses.length) {
+        const { error: linkErr } = await supabase.from("course_videos").insert(
+          vCourses.map((cid, i) => ({ course_id: cid, video_id: inserted.id, position: i })),
+        );
+        if (linkErr) throw new Error(linkErr.message);
+      }
+      await logActivity(user?.id, "أضاف فيديو", vTitle.trim());
+      setVTitle(""); setVUrl(""); setVFile(null); setVCourses([]);
+      toast.success("الفيديو اتضاف ✅");
+      qc.invalidateQueries({ queryKey: ["admin", "videos"] });
+    } catch (err) {
+      toast.error(errorText(err, "تعذّر إضافة الفيديو"));
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+
+  // ---- material form
+  const [matTitle, setMatTitle] = useState("");
+  const [matFile, setMatFile] = useState<File | null>(null);
+  const [matTeacher, setMatTeacher] = useState("");
+  const [matCourse, setMatCourse] = useState("");
+
+  async function addMaterial() {
+    if (!matTitle.trim() || !matFile) return toast.error("اسم الملف والملف نفسه مطلوبين");
+    setBusy(true);
+    setProgress(0);
+    try {
+      const path = `materials/${safeFileName(matFile.name)}`;
+      await uploadWithProgress("books", path, matFile, setProgress);
+      const { error } = await supabase.from("materials").insert({
+        title: matTitle.trim(),
+        file_url: path,
+        teacher_id: matTeacher || null,
+        course_id: matCourse || null,
+      });
+      if (error) throw new Error(error.message);
+      await logActivity(user?.id, "رفع ملف", matTitle.trim());
+      setMatTitle(""); setMatFile(null); setMatTeacher(""); setMatCourse("");
+      toast.success("الملف اترفع ✅");
+      qc.invalidateQueries({ queryKey: ["admin", "materials"] });
+    } catch (err) {
+      toast.error(errorText(err, "تعذّر رفع الملف"));
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+
+  async function removeCourseRow(table: "courses" | "videos" | "materials", id: string, label: string) {
+    if (!confirm(`حذف ${label} نهائيًا؟`)) return;
+    const { error } = await supabase.from(table).delete().eq("id", id);
+    if (error) return toast.error(errorText(error, "تعذّر الحذف"));
+    toast.success("تم الحذف");
+    qc.invalidateQueries({ queryKey: ["admin", table] });
+  }
 
   const studentActivity = useQuery({
     queryKey: ["admin", "activity", openStudent],
@@ -580,7 +772,7 @@ function Admin() {
                         <Button size="sm" variant="secondary" asChild>
                           <a
                             href={`https://wa.me/2${(s.phone ?? "").replace(/\D/g, "")}?text=${encodeURIComponent(
-                              `كلمة المرور الجديدة لحسابك في منصة ابدأ للتعلم: ${newPass[s.id] ?? ""}`,
+                              `كلمة المرور الجديدة لحسابك في منصتك: ${newPass[s.id] ?? ""}`,
                             )}`}
                             target="_blank"
                             rel="noreferrer"
