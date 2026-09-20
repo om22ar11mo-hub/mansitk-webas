@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -11,6 +11,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   addAdmin,
   listAdmins,
@@ -27,7 +34,7 @@ import { passwordError } from "@/lib/password";
 import { uploadWithProgress, safeFileName } from "@/lib/upload";
 
 import { humanDuration } from "@/lib/page-names";
-import { UploadCloud, Trash2 } from "lucide-react";
+import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip } from "lucide-react";
 import { trackLabel } from "@/lib/tracks";
 
 
