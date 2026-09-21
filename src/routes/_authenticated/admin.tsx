@@ -1289,6 +1289,204 @@ function Admin() {
           </div>
         </TabsContent>
 
+        {/* COURSES / VIDEOS / MATERIALS */}
+        <TabsContent value="courses" className="space-y-4">
+          {/* new course */}
+          <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
+            <h3 className="font-extrabold">🎓 إضافة كورس</h3>
+            <Input placeholder="اسم الكورس" value={cTitle} onChange={(e) => setCTitle(e.target.value)} />
+            <Textarea
+              placeholder="وصف بسيط للكورس (اختياري)"
+              value={cDesc}
+              onChange={(e) => setCDesc(e.target.value)}
+            />
+            <Select value={cTeacher} onValueChange={setCTeacher}>
+              <SelectTrigger><SelectValue placeholder="المدرس صاحب الكورس" /></SelectTrigger>
+              <SelectContent>
+                {(links.data ?? []).map((l) => (
+                  <SelectItem key={l.id} value={l.id}>{l.name} — {l.subject}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <label className="block text-xs text-muted-foreground">
+              غلاف الكورس (اختياري)
+              <Input
+                type="file"
+                accept="image/*"
+                className="mt-1"
+                onChange={(e) => setCCover(e.target.files?.[0] ?? null)}
+              />
+            </label>
+            <Button className="w-full" disabled={busy} onClick={addCourse}>إضافة الكورس</Button>
+          </div>
+
+          <div className="space-y-2">
+            {(courses.data ?? []).map((c) => (
+              <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-card p-3">
+                <div className="min-w-0">
+                  <p className="truncate font-bold">{c.title}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {(c as { youtube_links?: { name?: string } }).youtube_links?.name ?? "—"}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  <Button asChild size="sm" variant="secondary">
+                    <Link to="/courses/$courseId" params={{ courseId: c.id }}>
+                      <Eye className="size-4" />
+                    </Link>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => removeCourseRow("courses", c.id, c.title)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* new video */}
+          <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
+            <h3 className="font-extrabold">▶️ إضافة فيديو</h3>
+            <Input placeholder="عنوان الفيديو" value={vTitle} onChange={(e) => setVTitle(e.target.value)} />
+            <Select value={vKind} onValueChange={(v) => setVKind(v as "youtube" | "facebook" | "file")}>
+              <SelectTrigger><SelectValue placeholder="نوع الفيديو" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="youtube">يوتيوب</SelectItem>
+                <SelectItem value="facebook">فيسبوك</SelectItem>
+                <SelectItem value="file">ملف من الجهاز</SelectItem>
+              </SelectContent>
+            </Select>
+            {vKind === "file" ? (
+              <label className="block text-xs text-muted-foreground">
+                ملف الفيديو
+                <Input
+                  type="file"
+                  accept="video/*"
+                  className="mt-1"
+                  onChange={(e) => setVFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+            ) : (
+              <Input placeholder="رابط الفيديو" dir="ltr" value={vUrl} onChange={(e) => setVUrl(e.target.value)} />
+            )}
+            <Select value={vTeacher} onValueChange={setVTeacher}>
+              <SelectTrigger><SelectValue placeholder="المدرس" /></SelectTrigger>
+              <SelectContent>
+                {(links.data ?? []).map((l) => (
+                  <SelectItem key={l.id} value={l.id}>{l.name} — {l.subject}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="rounded-xl bg-surface p-3">
+              <p className="mb-2 text-xs font-bold text-muted-foreground">
+                الكورسات اللي الفيديو يتحط فيها (تقدر تختار أكتر من واحد)
+              </p>
+              {(courses.data ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">ضيف كورس الأول 😅</p>
+              ) : (
+                <div className="space-y-1">
+                  {(courses.data ?? []).map((c) => (
+                    <label key={c.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-[hsl(var(--primary))]"
+                        checked={vCourses.includes(c.id)}
+                        onChange={(e) =>
+                          setVCourses((prev) =>
+                            e.target.checked ? [...prev, c.id] : prev.filter((x) => x !== c.id),
+                          )
+                        }
+                      />
+                      {c.title}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+            {progress !== null && (
+              <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
+                <div className="h-full rounded-full bg-success transition-all" style={{ width: `${progress}%` }} />
+              </div>
+            )}
+            <Button className="w-full" disabled={busy} onClick={addVideo}>إضافة الفيديو</Button>
+          </div>
+
+          <div className="space-y-2">
+            {(videosList.data ?? []).map((v) => (
+              <div key={v.id} className="flex items-center justify-between gap-2 rounded-xl bg-card p-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <PlayCircle className="size-5 shrink-0 text-primary" />
+                  <div className="min-w-0">
+                    <p className="truncate font-bold">{v.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {v.kind} • {(v as { youtube_links?: { name?: string } }).youtube_links?.name ?? "—"}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => removeCourseRow("videos", v.id, v.title)}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+
+          {/* new material */}
+          <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
+            <h3 className="font-extrabold">📎 رفع ملف (PDF أو غيره)</h3>
+            <Input placeholder="اسم الملف" value={matTitle} onChange={(e) => setMatTitle(e.target.value)} />
+            <Input type="file" onChange={(e) => setMatFile(e.target.files?.[0] ?? null)} />
+            <Select value={matTeacher} onValueChange={setMatTeacher}>
+              <SelectTrigger><SelectValue placeholder="مرتبط بمدرس (اختياري)" /></SelectTrigger>
+              <SelectContent>
+                {(links.data ?? []).map((l) => (
+                  <SelectItem key={l.id} value={l.id}>{l.name} — {l.subject}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={matCourse} onValueChange={setMatCourse}>
+              <SelectTrigger><SelectValue placeholder="مرتبط بكورس (اختياري)" /></SelectTrigger>
+              <SelectContent>
+                {(courses.data ?? []).map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button className="w-full" disabled={busy} onClick={addMaterial}>رفع الملف</Button>
+          </div>
+
+          <div className="space-y-2">
+            {(materialsList.data ?? []).map((m) => (
+              <div key={m.id} className="flex items-center justify-between gap-2 rounded-xl bg-card p-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Paperclip className="size-5 shrink-0 text-primary" />
+                  <div className="min-w-0">
+                    <p className="truncate font-bold">{m.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {(m as { courses?: { title?: string } }).courses?.title ??
+                        (m as { youtube_links?: { name?: string } }).youtube_links?.name ??
+                        "ملف عام"}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => removeCourseRow("materials", m.id, m.title)}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        </TabsContent>
+
         {/* MODERATORS */}
         <TabsContent value="mods" className="space-y-4">
           <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
