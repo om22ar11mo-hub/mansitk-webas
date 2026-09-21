@@ -544,6 +544,21 @@ function Admin() {
   const studentRows = (students.data ?? []).filter((s) => !s.isAdmin);
   const openResets = (resets.data ?? []).filter((r) => r.status === "open");
 
+  const sq = studentQuery.trim();
+  const filteredStudents = sq
+    ? studentRows.filter((s) =>
+        `${s.name ?? ""} ${s.phone ?? ""} ${s.governorate ?? ""} ${s.city ?? ""} ${s.email ?? ""}`.includes(sq),
+      )
+    : studentRows;
+
+  const govStats = Object.entries(
+    studentRows.reduce<Record<string, number>>((acc, s) => {
+      const key = s.governorate || "غير محدد";
+      acc[key] = (acc[key] ?? 0) + 1;
+      return acc;
+    }, {}),
+  ).sort((a, b) => b[1] - a[1]);
+
 
   return (
     <AppShell>
@@ -583,6 +598,7 @@ function Admin() {
             <TabsTrigger value="support" className="shrink-0 px-3">الدعم</TabsTrigger>
             <TabsTrigger value="content" className="shrink-0 px-3">المحتوى</TabsTrigger>
             <TabsTrigger value="teachers" className="shrink-0 px-3">المدرسون</TabsTrigger>
+            <TabsTrigger value="courses" className="shrink-0 px-3">الكورسات</TabsTrigger>
             <TabsTrigger value="mods" className="shrink-0 px-3">المشرفون</TabsTrigger>
             <TabsTrigger value="chat" className="shrink-0 px-3">الدردشة</TabsTrigger>
             <TabsTrigger value="resets" className="shrink-0 px-3">
@@ -630,27 +646,72 @@ function Admin() {
 
           <div className="space-y-2">
             {(books.data ?? []).map((b) => (
-              <div key={b.id} className="flex items-center justify-between rounded-xl bg-card p-3">
-                <div>
-                  <p className="font-bold">{b.title}</p>
-                  <p className="text-xs text-muted-foreground">{b.subject}</p>
-                  <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
-                    👁️ {b.view_count ?? 0} مشاهدة • ⬇️ {b.download_count ?? 0} تحميل
-                  </p>
+              <div key={b.id} className="rounded-xl bg-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold">{b.title}</p>
+                    <p className="text-xs text-muted-foreground">{b.subject}</p>
+                    <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                      👁️ {b.view_count ?? 0} مشاهدة • ⬇️ {b.download_count ?? 0} تحميل
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col gap-1">
+                    <Button asChild size="sm" variant="secondary">
+                      <Link to="/read/$bookId" params={{ bookId: b.id }}>
+                        <Eye className="size-4" /> معاينة
+                      </Link>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setOpenBookStats((v) => (v === b.id ? null : b.id))}
+                    >
+                      {openBookStats === b.id ? "إخفاء" : "مين فتحه؟"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={async () => {
+                        const { error } = await supabase.from("books").delete().eq("id", b.id);
+                        if (error) return toast.error("تعذّر الحذف");
+                        toast.success("تم الحذف");
+                        qc.invalidateQueries({ queryKey: ["admin", "books"] });
+                        qc.invalidateQueries({ queryKey: ["books"] });
+                      }}
+                    >
+                      حذف
+                    </Button>
+                  </div>
                 </div>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={async () => {
-                    const { error } = await supabase.from("books").delete().eq("id", b.id);
-                    if (error) return toast.error("تعذّر الحذف");
-                    toast.success("تم الحذف");
-                    qc.invalidateQueries({ queryKey: ["admin", "books"] });
-                    qc.invalidateQueries({ queryKey: ["books"] });
-                  }}
-                >
-                  حذف
-                </Button>
+
+                {openBookStats === b.id && (
+                  <div className="mt-3 space-y-1 rounded-xl bg-surface p-3">
+                    {bookActivity.isLoading ? (
+                      <p className="text-xs text-muted-foreground">بنجيب البيانات…</p>
+                    ) : (bookActivity.data ?? []).length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        لسه محدش فتح الكتاب ده 😶‍🌫️
+                      </p>
+                    ) : (
+                      (bookActivity.data ?? []).map((a) => (
+                        <div key={a.id} className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate font-bold">
+                            {a.name} <span className="font-normal text-muted-foreground" dir="ltr">{a.phone}</span>
+                          </span>
+                          <span className="shrink-0 text-muted-foreground">
+                            {a.event === "حمّل كتاب" ? "⬇️ حمّل" : "👁️ قرأ"} •{" "}
+                            {new Date(a.created_at).toLocaleString("ar-EG", {
+                              day: "2-digit",
+                              month: "2-digit",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -658,10 +719,37 @@ function Admin() {
 
         {/* STUDENTS */}
         <TabsContent value="students" className="space-y-2">
-          {studentRows.length === 0 ? (
-            <EmptyState text="لا يوجد طلاب" />
+          <div className="relative">
+            <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={studentQuery}
+              onChange={(e) => setStudentQuery(e.target.value)}
+              placeholder="دوّر بالاسم أو الرقم أو المحافظة…"
+              className="pr-9"
+            />
+          </div>
+
+          {govStats.length > 0 && (
+            <div className="rounded-2xl bg-card p-4 shadow-card">
+              <h3 className="mb-2 font-extrabold">📊 الطلاب حسب المحافظة</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {govStats.map(([g, n]) => (
+                  <div
+                    key={g}
+                    className="flex items-center justify-between rounded-xl bg-surface px-3 py-2 text-xs"
+                  >
+                    <span className="truncate font-bold">{g}</span>
+                    <span className="shrink-0 font-extrabold text-primary">{n}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {filteredStudents.length === 0 ? (
+            <EmptyState text={sq ? "دورتلك في كل حتة وملقيتش حد بالاسم ده 😶‍🌫️" : "لا يوجد طلاب"} />
           ) : (
-            studentRows.map((s) => (
+            filteredStudents.map((s) => (
               <div key={s.id} className="rounded-xl bg-card p-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -685,6 +773,12 @@ function Admin() {
                       <p className="text-xs text-muted-foreground">
                         📘 {trackLabel(s.track, s.study_path, s.elective)}
                       </p>
+                      {(s.governorate || s.city) && (
+                        <p className="text-xs text-muted-foreground">
+                          📍 {s.governorate ?? ""}
+                          {s.city ? ` — ${s.city}` : ""}
+                        </p>
+                      )}
 
                     </div>
                   </div>
@@ -1189,6 +1283,204 @@ function Admin() {
                   }}
                 >
                   حذف
+                </Button>
+              </div>
+            ))}
+          </div>
+        </TabsContent>
+
+        {/* COURSES / VIDEOS / MATERIALS */}
+        <TabsContent value="courses" className="space-y-4">
+          {/* new course */}
+          <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
+            <h3 className="font-extrabold">🎓 إضافة كورس</h3>
+            <Input placeholder="اسم الكورس" value={cTitle} onChange={(e) => setCTitle(e.target.value)} />
+            <Textarea
+              placeholder="وصف بسيط للكورس (اختياري)"
+              value={cDesc}
+              onChange={(e) => setCDesc(e.target.value)}
+            />
+            <Select value={cTeacher} onValueChange={setCTeacher}>
+              <SelectTrigger><SelectValue placeholder="المدرس صاحب الكورس" /></SelectTrigger>
+              <SelectContent>
+                {(links.data ?? []).map((l) => (
+                  <SelectItem key={l.id} value={l.id}>{l.name} — {l.subject}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <label className="block text-xs text-muted-foreground">
+              غلاف الكورس (اختياري)
+              <Input
+                type="file"
+                accept="image/*"
+                className="mt-1"
+                onChange={(e) => setCCover(e.target.files?.[0] ?? null)}
+              />
+            </label>
+            <Button className="w-full" disabled={busy} onClick={addCourse}>إضافة الكورس</Button>
+          </div>
+
+          <div className="space-y-2">
+            {(courses.data ?? []).map((c) => (
+              <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-card p-3">
+                <div className="min-w-0">
+                  <p className="truncate font-bold">{c.title}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {(c as { youtube_links?: { name?: string } }).youtube_links?.name ?? "—"}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  <Button asChild size="sm" variant="secondary">
+                    <Link to="/courses/$courseId" params={{ courseId: c.id }}>
+                      <Eye className="size-4" />
+                    </Link>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => removeCourseRow("courses", c.id, c.title)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* new video */}
+          <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
+            <h3 className="font-extrabold">▶️ إضافة فيديو</h3>
+            <Input placeholder="عنوان الفيديو" value={vTitle} onChange={(e) => setVTitle(e.target.value)} />
+            <Select value={vKind} onValueChange={(v) => setVKind(v as "youtube" | "facebook" | "file")}>
+              <SelectTrigger><SelectValue placeholder="نوع الفيديو" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="youtube">يوتيوب</SelectItem>
+                <SelectItem value="facebook">فيسبوك</SelectItem>
+                <SelectItem value="file">ملف من الجهاز</SelectItem>
+              </SelectContent>
+            </Select>
+            {vKind === "file" ? (
+              <label className="block text-xs text-muted-foreground">
+                ملف الفيديو
+                <Input
+                  type="file"
+                  accept="video/*"
+                  className="mt-1"
+                  onChange={(e) => setVFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+            ) : (
+              <Input placeholder="رابط الفيديو" dir="ltr" value={vUrl} onChange={(e) => setVUrl(e.target.value)} />
+            )}
+            <Select value={vTeacher} onValueChange={setVTeacher}>
+              <SelectTrigger><SelectValue placeholder="المدرس" /></SelectTrigger>
+              <SelectContent>
+                {(links.data ?? []).map((l) => (
+                  <SelectItem key={l.id} value={l.id}>{l.name} — {l.subject}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="rounded-xl bg-surface p-3">
+              <p className="mb-2 text-xs font-bold text-muted-foreground">
+                الكورسات اللي الفيديو يتحط فيها (تقدر تختار أكتر من واحد)
+              </p>
+              {(courses.data ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">ضيف كورس الأول 😅</p>
+              ) : (
+                <div className="space-y-1">
+                  {(courses.data ?? []).map((c) => (
+                    <label key={c.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-[hsl(var(--primary))]"
+                        checked={vCourses.includes(c.id)}
+                        onChange={(e) =>
+                          setVCourses((prev) =>
+                            e.target.checked ? [...prev, c.id] : prev.filter((x) => x !== c.id),
+                          )
+                        }
+                      />
+                      {c.title}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+            {progress !== null && (
+              <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
+                <div className="h-full rounded-full bg-success transition-all" style={{ width: `${progress}%` }} />
+              </div>
+            )}
+            <Button className="w-full" disabled={busy} onClick={addVideo}>إضافة الفيديو</Button>
+          </div>
+
+          <div className="space-y-2">
+            {(videosList.data ?? []).map((v) => (
+              <div key={v.id} className="flex items-center justify-between gap-2 rounded-xl bg-card p-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <PlayCircle className="size-5 shrink-0 text-primary" />
+                  <div className="min-w-0">
+                    <p className="truncate font-bold">{v.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {v.kind} • {(v as { youtube_links?: { name?: string } }).youtube_links?.name ?? "—"}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => removeCourseRow("videos", v.id, v.title)}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+
+          {/* new material */}
+          <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
+            <h3 className="font-extrabold">📎 رفع ملف (PDF أو غيره)</h3>
+            <Input placeholder="اسم الملف" value={matTitle} onChange={(e) => setMatTitle(e.target.value)} />
+            <Input type="file" onChange={(e) => setMatFile(e.target.files?.[0] ?? null)} />
+            <Select value={matTeacher} onValueChange={setMatTeacher}>
+              <SelectTrigger><SelectValue placeholder="مرتبط بمدرس (اختياري)" /></SelectTrigger>
+              <SelectContent>
+                {(links.data ?? []).map((l) => (
+                  <SelectItem key={l.id} value={l.id}>{l.name} — {l.subject}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={matCourse} onValueChange={setMatCourse}>
+              <SelectTrigger><SelectValue placeholder="مرتبط بكورس (اختياري)" /></SelectTrigger>
+              <SelectContent>
+                {(courses.data ?? []).map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button className="w-full" disabled={busy} onClick={addMaterial}>رفع الملف</Button>
+          </div>
+
+          <div className="space-y-2">
+            {(materialsList.data ?? []).map((m) => (
+              <div key={m.id} className="flex items-center justify-between gap-2 rounded-xl bg-card p-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Paperclip className="size-5 shrink-0 text-primary" />
+                  <div className="min-w-0">
+                    <p className="truncate font-bold">{m.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {(m as { courses?: { title?: string } }).courses?.title ??
+                        (m as { youtube_links?: { name?: string } }).youtube_links?.name ??
+                        "ملف عام"}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => removeCourseRow("materials", m.id, m.title)}
+                >
+                  <Trash2 className="size-4" />
                 </Button>
               </div>
             ))}
