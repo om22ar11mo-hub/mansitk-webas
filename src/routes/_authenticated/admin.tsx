@@ -646,27 +646,72 @@ function Admin() {
 
           <div className="space-y-2">
             {(books.data ?? []).map((b) => (
-              <div key={b.id} className="flex items-center justify-between rounded-xl bg-card p-3">
-                <div>
-                  <p className="font-bold">{b.title}</p>
-                  <p className="text-xs text-muted-foreground">{b.subject}</p>
-                  <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
-                    👁️ {b.view_count ?? 0} مشاهدة • ⬇️ {b.download_count ?? 0} تحميل
-                  </p>
+              <div key={b.id} className="rounded-xl bg-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold">{b.title}</p>
+                    <p className="text-xs text-muted-foreground">{b.subject}</p>
+                    <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                      👁️ {b.view_count ?? 0} مشاهدة • ⬇️ {b.download_count ?? 0} تحميل
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col gap-1">
+                    <Button asChild size="sm" variant="secondary">
+                      <Link to="/read/$bookId" params={{ bookId: b.id }}>
+                        <Eye className="size-4" /> معاينة
+                      </Link>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setOpenBookStats((v) => (v === b.id ? null : b.id))}
+                    >
+                      {openBookStats === b.id ? "إخفاء" : "مين فتحه؟"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={async () => {
+                        const { error } = await supabase.from("books").delete().eq("id", b.id);
+                        if (error) return toast.error("تعذّر الحذف");
+                        toast.success("تم الحذف");
+                        qc.invalidateQueries({ queryKey: ["admin", "books"] });
+                        qc.invalidateQueries({ queryKey: ["books"] });
+                      }}
+                    >
+                      حذف
+                    </Button>
+                  </div>
                 </div>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={async () => {
-                    const { error } = await supabase.from("books").delete().eq("id", b.id);
-                    if (error) return toast.error("تعذّر الحذف");
-                    toast.success("تم الحذف");
-                    qc.invalidateQueries({ queryKey: ["admin", "books"] });
-                    qc.invalidateQueries({ queryKey: ["books"] });
-                  }}
-                >
-                  حذف
-                </Button>
+
+                {openBookStats === b.id && (
+                  <div className="mt-3 space-y-1 rounded-xl bg-surface p-3">
+                    {bookActivity.isLoading ? (
+                      <p className="text-xs text-muted-foreground">بنجيب البيانات…</p>
+                    ) : (bookActivity.data ?? []).length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        لسه محدش فتح الكتاب ده 😶‍🌫️
+                      </p>
+                    ) : (
+                      (bookActivity.data ?? []).map((a) => (
+                        <div key={a.id} className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate font-bold">
+                            {a.name} <span className="font-normal text-muted-foreground" dir="ltr">{a.phone}</span>
+                          </span>
+                          <span className="shrink-0 text-muted-foreground">
+                            {a.event === "حمّل كتاب" ? "⬇️ حمّل" : "👁️ قرأ"} •{" "}
+                            {new Date(a.created_at).toLocaleString("ar-EG", {
+                              day: "2-digit",
+                              month: "2-digit",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
