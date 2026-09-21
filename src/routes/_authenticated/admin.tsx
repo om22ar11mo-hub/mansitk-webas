@@ -544,6 +544,21 @@ function Admin() {
   const studentRows = (students.data ?? []).filter((s) => !s.isAdmin);
   const openResets = (resets.data ?? []).filter((r) => r.status === "open");
 
+  const sq = studentQuery.trim();
+  const filteredStudents = sq
+    ? studentRows.filter((s) =>
+        `${s.name ?? ""} ${s.phone ?? ""} ${s.governorate ?? ""} ${s.city ?? ""} ${s.email ?? ""}`.includes(sq),
+      )
+    : studentRows;
+
+  const govStats = Object.entries(
+    studentRows.reduce<Record<string, number>>((acc, s) => {
+      const key = s.governorate || "غير محدد";
+      acc[key] = (acc[key] ?? 0) + 1;
+      return acc;
+    }, {}),
+  ).sort((a, b) => b[1] - a[1]);
+
 
   return (
     <AppShell>
