@@ -719,10 +719,37 @@ function Admin() {
 
         {/* STUDENTS */}
         <TabsContent value="students" className="space-y-2">
-          {studentRows.length === 0 ? (
-            <EmptyState text="لا يوجد طلاب" />
+          <div className="relative">
+            <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={studentQuery}
+              onChange={(e) => setStudentQuery(e.target.value)}
+              placeholder="دوّر بالاسم أو الرقم أو المحافظة…"
+              className="pr-9"
+            />
+          </div>
+
+          {govStats.length > 0 && (
+            <div className="rounded-2xl bg-card p-4 shadow-card">
+              <h3 className="mb-2 font-extrabold">📊 الطلاب حسب المحافظة</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {govStats.map(([g, n]) => (
+                  <div
+                    key={g}
+                    className="flex items-center justify-between rounded-xl bg-surface px-3 py-2 text-xs"
+                  >
+                    <span className="truncate font-bold">{g}</span>
+                    <span className="shrink-0 font-extrabold text-primary">{n}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {filteredStudents.length === 0 ? (
+            <EmptyState text={sq ? "دورتلك في كل حتة وملقيتش حد بالاسم ده 😶‍🌫️" : "لا يوجد طلاب"} />
           ) : (
-            studentRows.map((s) => (
+            filteredStudents.map((s) => (
               <div key={s.id} className="rounded-xl bg-card p-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
