@@ -746,6 +746,12 @@ function Admin() {
                       <p className="text-xs text-muted-foreground">
                         📘 {trackLabel(s.track, s.study_path, s.elective)}
                       </p>
+                      {(s.governorate || s.city) && (
+                        <p className="text-xs text-muted-foreground">
+                          📍 {s.governorate ?? ""}
+                          {s.city ? ` — ${s.city}` : ""}
+                        </p>
+                      )}
 
                     </div>
                   </div>
