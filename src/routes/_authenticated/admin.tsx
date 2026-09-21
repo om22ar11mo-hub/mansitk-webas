@@ -598,6 +598,7 @@ function Admin() {
             <TabsTrigger value="support" className="shrink-0 px-3">الدعم</TabsTrigger>
             <TabsTrigger value="content" className="shrink-0 px-3">المحتوى</TabsTrigger>
             <TabsTrigger value="teachers" className="shrink-0 px-3">المدرسون</TabsTrigger>
+            <TabsTrigger value="courses" className="shrink-0 px-3">الكورسات</TabsTrigger>
             <TabsTrigger value="mods" className="shrink-0 px-3">المشرفون</TabsTrigger>
             <TabsTrigger value="chat" className="shrink-0 px-3">الدردشة</TabsTrigger>
             <TabsTrigger value="resets" className="shrink-0 px-3">
