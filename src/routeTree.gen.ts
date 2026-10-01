@@ -14,7 +14,6 @@ import { Route as McpRouteImport } from './routes/mcp'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
-import { Route as AuthenticatedTeachersRouteImport } from './routes/_authenticated/teachers'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as AuthenticatedSearchRouteImport } from './routes/_authenticated/search'
 import { Route as AuthenticatedQuranRouteImport } from './routes/_authenticated/quran'
@@ -27,6 +26,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
+import { Route as AuthenticatedTeachersIndexRouteImport } from './routes/_authenticated/teachers.index'
 import { Route as AuthenticatedTeachersTeacherIdRouteImport } from './routes/_authenticated/teachers.$teacherId'
 import { Route as AuthenticatedReadBookIdRouteImport } from './routes/_authenticated/read.$bookId'
 import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_authenticated/courses.$courseId'
@@ -54,11 +54,6 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedTeachersRoute = AuthenticatedTeachersRouteImport.update({
-  id: '/teachers',
-  path: '/teachers',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
@@ -124,11 +119,17 @@ const Char91DotmcpChar93ListToolsRoute =
     path: '/.mcp/list-tools',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthenticatedTeachersIndexRoute =
+  AuthenticatedTeachersIndexRouteImport.update({
+    id: '/teachers/',
+    path: '/teachers/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTeachersTeacherIdRoute =
   AuthenticatedTeachersTeacherIdRouteImport.update({
-    id: '/$teacherId',
-    path: '/$teacherId',
-    getParentRoute: () => AuthenticatedTeachersRoute,
+    id: '/teachers/$teacherId',
+    path: '/teachers/$teacherId',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedReadBookIdRoute = AuthenticatedReadBookIdRouteImport.update({
   id: '/read/$bookId',
@@ -165,11 +166,11 @@ export interface FileRoutesByFullPath {
   '/quran': typeof AuthenticatedQuranRoute
   '/search': typeof AuthenticatedSearchRoute
   '/support': typeof AuthenticatedSupportRoute
-  '/teachers': typeof AuthenticatedTeachersRouteWithChildren
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
+  '/teachers/': typeof AuthenticatedTeachersIndexRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
@@ -187,12 +188,12 @@ export interface FileRoutesByTo {
   '/quran': typeof AuthenticatedQuranRoute
   '/search': typeof AuthenticatedSearchRoute
   '/support': typeof AuthenticatedSupportRoute
-  '/teachers': typeof AuthenticatedTeachersRouteWithChildren
   '/': typeof AuthenticatedIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
+  '/teachers': typeof AuthenticatedTeachersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -212,12 +213,12 @@ export interface FileRoutesById {
   '/_authenticated/quran': typeof AuthenticatedQuranRoute
   '/_authenticated/search': typeof AuthenticatedSearchRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
-  '/_authenticated/teachers': typeof AuthenticatedTeachersRouteWithChildren
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/_authenticated/read/$bookId': typeof AuthenticatedReadBookIdRoute
   '/_authenticated/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
+  '/_authenticated/teachers/': typeof AuthenticatedTeachersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -238,11 +239,11 @@ export interface FileRouteTypes {
     | '/quran'
     | '/search'
     | '/support'
-    | '/teachers'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
     | '/teachers/$teacherId'
+    | '/teachers/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -260,12 +261,12 @@ export interface FileRouteTypes {
     | '/quran'
     | '/search'
     | '/support'
-    | '/teachers'
     | '/'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
     | '/teachers/$teacherId'
+    | '/teachers'
   id:
     | '__root__'
     | '/_authenticated'
@@ -284,12 +285,12 @@ export interface FileRouteTypes {
     | '/_authenticated/quran'
     | '/_authenticated/search'
     | '/_authenticated/support'
-    | '/_authenticated/teachers'
     | '/_authenticated/'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/courses/$courseId'
     | '/_authenticated/read/$bookId'
     | '/_authenticated/teachers/$teacherId'
+    | '/_authenticated/teachers/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -337,13 +338,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/teachers': {
-      id: '/_authenticated/teachers'
-      path: '/teachers'
-      fullPath: '/teachers'
-      preLoaderRoute: typeof AuthenticatedTeachersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/support': {
@@ -430,12 +424,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotmcpChar93ListToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/teachers/': {
+      id: '/_authenticated/teachers/'
+      path: '/teachers'
+      fullPath: '/teachers/'
+      preLoaderRoute: typeof AuthenticatedTeachersIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/teachers/$teacherId': {
       id: '/_authenticated/teachers/$teacherId'
-      path: '/$teacherId'
+      path: '/teachers/$teacherId'
       fullPath: '/teachers/$teacherId'
       preLoaderRoute: typeof AuthenticatedTeachersTeacherIdRouteImport
-      parentRoute: typeof AuthenticatedTeachersRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/read/$bookId': {
       id: '/_authenticated/read/$bookId'
@@ -461,19 +462,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AuthenticatedTeachersRouteChildren {
-  AuthenticatedTeachersTeacherIdRoute: typeof AuthenticatedTeachersTeacherIdRoute
-}
-
-const AuthenticatedTeachersRouteChildren: AuthenticatedTeachersRouteChildren = {
-  AuthenticatedTeachersTeacherIdRoute: AuthenticatedTeachersTeacherIdRoute,
-}
-
-const AuthenticatedTeachersRouteWithChildren =
-  AuthenticatedTeachersRoute._addFileChildren(
-    AuthenticatedTeachersRouteChildren,
-  )
-
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
@@ -485,10 +473,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedQuranRoute: typeof AuthenticatedQuranRoute
   AuthenticatedSearchRoute: typeof AuthenticatedSearchRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
-  AuthenticatedTeachersRoute: typeof AuthenticatedTeachersRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedCoursesCourseIdRoute: typeof AuthenticatedCoursesCourseIdRoute
   AuthenticatedReadBookIdRoute: typeof AuthenticatedReadBookIdRoute
+  AuthenticatedTeachersTeacherIdRoute: typeof AuthenticatedTeachersTeacherIdRoute
+  AuthenticatedTeachersIndexRoute: typeof AuthenticatedTeachersIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -502,10 +491,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedQuranRoute: AuthenticatedQuranRoute,
   AuthenticatedSearchRoute: AuthenticatedSearchRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
-  AuthenticatedTeachersRoute: AuthenticatedTeachersRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedCoursesCourseIdRoute: AuthenticatedCoursesCourseIdRoute,
   AuthenticatedReadBookIdRoute: AuthenticatedReadBookIdRoute,
+  AuthenticatedTeachersTeacherIdRoute: AuthenticatedTeachersTeacherIdRoute,
+  AuthenticatedTeachersIndexRoute: AuthenticatedTeachersIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
