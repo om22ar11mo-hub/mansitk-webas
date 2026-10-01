@@ -1,0 +1,1 @@
+ALTER TABLE public.videos ADD COLUMN IF NOT EXISTS downloadable boolean NOT NULL DEFAULT false;

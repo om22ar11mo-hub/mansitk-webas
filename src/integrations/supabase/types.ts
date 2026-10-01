@@ -505,6 +505,7 @@ export type Database = {
       videos: {
         Row: {
           created_at: string
+          downloadable: boolean
           id: string
           kind: string
           teacher_id: string | null
@@ -513,6 +514,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          downloadable?: boolean
           id?: string
           kind?: string
           teacher_id?: string | null
@@ -521,6 +523,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          downloadable?: boolean
           id?: string
           kind?: string
           teacher_id?: string | null
