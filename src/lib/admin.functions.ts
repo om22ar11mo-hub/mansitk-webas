@@ -73,11 +73,13 @@ export const listAdmins = createServerFn({ method: "POST" })
     const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     const { data: profiles } = await supabaseAdmin.from("profiles").select("id, name").in("id", ids);
 
-    return ids.map((id) => ({
-      id,
-      name: profiles?.find((p) => p.id === id)?.name || "مشرف",
-      email: list?.users?.find((u) => u.id === id)?.email ?? "",
-    }));
+    return ids
+      .map((id) => ({
+        id,
+        name: profiles?.find((p) => p.id === id)?.name || "مشرف",
+        email: list?.users?.find((u) => u.id === id)?.email ?? "",
+      }))
+      .sort((a, b) => Number(b.email.toLowerCase() === "om22ar11mo@gmail.com") - Number(a.email.toLowerCase() === "om22ar11mo@gmail.com"));
   });
 
 /** Removes the admin role from a user (cannot remove yourself). */
@@ -88,6 +90,10 @@ export const removeAdmin = createServerFn({ method: "POST" })
     await assertAdmin(context);
     if (data.userId === context.userId) throw new Error("لا يمكنك إزالة نفسك");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    {
+      const { data: t } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+      if ((t?.user?.email ?? "").toLowerCase() === "om22ar11mo@gmail.com") throw new Error("SUPER_ADMIN_PROTECTED");
+    }
     const { error } = await supabaseAdmin
       .from("user_roles")
       .delete()
@@ -161,6 +167,10 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
     await assertAdmin(context);
     if (data.userId === context.userId) throw new Error("لا يمكنك حذف حسابك");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    {
+      const { data: t } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+      if ((t?.user?.email ?? "").toLowerCase() === "om22ar11mo@gmail.com") throw new Error("SUPER_ADMIN_PROTECTED");
+    }
     await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId);
     await supabaseAdmin.from("profiles").delete().eq("id", data.userId);
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
