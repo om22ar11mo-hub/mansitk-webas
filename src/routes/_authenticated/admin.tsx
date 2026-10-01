@@ -898,6 +898,7 @@ function Admin() {
                         if (!confirm(`حذف حساب ${s.name} نهائيًا؟`)) return;
                         setBusy(true);
                         try {
+                          if (s.email?.toLowerCase() === SUPER_ADMIN_EMAIL) { toast.error("ده الأدمن الرئيسي يا كلب 🐕 محدش ليه الشرف يحذفه"); return; }
                           await callDeleteUser({ data: { userId: s.id } });
                           await logActivity(user?.id, "حذف حساب طالب", s.name);
                           toast.success("تم حذف الحساب");
@@ -1538,7 +1539,27 @@ function Admin() {
           </div>
 
           <div className="space-y-2">
-            {(admins.data ?? []).map((a) => (
+            {(admins.data ?? []).map((a) => {
+              const isBoss = a.email.toLowerCase() === SUPER_ADMIN_EMAIL;
+              if (isBoss)
+                return (
+                  <div key={a.id} className="relative overflow-hidden rounded-2xl border-2 border-primary bg-gradient-to-l from-primary/25 via-card to-card p-4 shadow-card">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-2xl text-primary-foreground">👑</span>
+                        <div className="min-w-0">
+                          <p dir="ltr" className="text-right text-xs font-extrabold uppercase tracking-[0.2em] text-primary">Main Admin</p>
+                          <p className="truncate font-extrabold">{a.name}</p>
+                          <p className="truncate text-xs text-muted-foreground" dir="ltr">{a.email}</p>
+                        </div>
+                      </div>
+                      <Button size="sm" variant="destructive" onClick={() => toast.error("ده الأدمن الرئيسي يا كلب 🐕 محدش ليه الشرف يحذفه")}>
+                        حذف
+                      </Button>
+                    </div>
+                  </div>
+                );
+              return (
               <div key={a.id} className="flex items-center justify-between rounded-xl bg-card p-3">
                 <div>
                   <p className="font-bold">{a.name}</p>
@@ -1564,7 +1585,8 @@ function Admin() {
                   </Button>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </TabsContent>
 
