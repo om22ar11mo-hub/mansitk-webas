@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { logActivity } from "@/lib/activity";
 
-export const Route = createFileRoute("/_authenticated/teachers")({
+export const Route = createFileRoute("/_authenticated/teachers/")({
   head: () => ({
     meta: [
       { title: "المدرسون | منصتك" },
