@@ -64,7 +64,7 @@ function TeacherDetail() {
           {courses.map((course) => (
             <Link key={course.id} to="/courses/$courseId" params={{ courseId: course.id }} className="overflow-hidden rounded-2xl bg-card shadow-card">
               {course.cover_url ? <img src={course.cover_url} alt={course.title} className="aspect-video w-full object-cover" /> : <div className="flex aspect-video items-center justify-center bg-surface-2"><BookOpen className="size-10 text-primary" /></div>}
-              <div className="p-3"><p className="font-extrabold">{course.title}</p><p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{course.description || "ابدأ مشاهدة الكورس"}</p></div>
+              <div className="p-3"><div className="flex items-center gap-2"><p className="flex-1 font-extrabold">{course.title}</p><span className="rounded-full bg-success/20 px-2 py-0.5 text-[11px] font-bold text-success">مجاني</span></div>{course.description && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{course.description}</p>}<span className="mt-3 block rounded-lg bg-primary py-2 text-center text-sm font-bold text-primary-foreground">ادخل للكورس 👈</span></div>
             </Link>
           ))}
         </div>

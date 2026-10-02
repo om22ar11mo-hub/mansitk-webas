@@ -404,6 +404,7 @@ function Admin() {
   const [vTeacher, setVTeacher] = useState("");
   const [vFile, setVFile] = useState<File | null>(null);
   const [vCourses, setVCourses] = useState<string[]>([]);
+  const [vDownload, setVDownload] = useState(false);
 
   async function addVideo() {
     if (!vTitle.trim() || !vTeacher) return toast.error("عنوان الفيديو والمدرس مطلوبين");
@@ -420,13 +421,14 @@ function Admin() {
       }
       const { data: inserted, error } = await supabase
         .from("videos")
-        .insert({ title: vTitle.trim(), kind: vKind, url, teacher_id: vTeacher })
+        .insert({ title: vTitle.trim(), kind: vKind, url, teacher_id: vTeacher, downloadable: vDownload })
         .select("id")
         .single();
       if (error) throw new Error(error.message);
       if (vCourses.length) {
+        const pos = Math.floor(Date.now() / 1000);
         const { error: linkErr } = await supabase.from("course_videos").insert(
-          vCourses.map((cid, i) => ({ course_id: cid, video_id: inserted.id, position: i })),
+          vCourses.map((cid) => ({ course_id: cid, video_id: inserted.id, position: pos })),
         );
         if (linkErr) throw new Error(linkErr.message);
       }
@@ -1407,6 +1409,10 @@ function Admin() {
                 </div>
               )}
             </div>
+            <label className="flex items-center gap-2 rounded-xl bg-surface p-3 text-sm font-bold">
+              <input type="checkbox" className="size-4" checked={vDownload} onChange={(e) => setVDownload(e.target.checked)} />
+              اسمح للطلاب بتنزيل الفيديو (لو مش متعلّم يبقى محمي 🔒)
+            </label>
             {progress !== null && (
               <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
                 <div className="h-full rounded-full bg-success transition-all" style={{ width: `${progress}%` }} />
