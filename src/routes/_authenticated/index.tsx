@@ -165,6 +165,11 @@ function Home() {
 
               <p className="text-xs font-bold leading-tight">{t.name}</p>
               <p className="text-[11px] text-muted-foreground">{t.subject}</p>
+              <Button asChild size="sm" className="h-7 w-full text-xs">
+                <Link to="/teachers/$teacherId" params={{ teacherId: t.id }}>
+                  الكورسات والملفات
+                </Link>
+              </Button>
               <Button asChild size="sm" variant="destructive" className="h-7 w-full text-xs">
                 <a href={t.url} target="_blank" rel="noreferrer">
                   القناة
