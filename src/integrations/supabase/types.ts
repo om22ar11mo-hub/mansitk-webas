@@ -226,6 +226,36 @@ export type Database = {
           },
         ]
       }
+      direct_messages: {
+        Row: {
+          created_at: string
+          from_admin: boolean
+          id: string
+          read_at: string | null
+          sender_id: string
+          student_id: string
+          text: string
+        }
+        Insert: {
+          created_at?: string
+          from_admin?: boolean
+          id?: string
+          read_at?: string | null
+          sender_id: string
+          student_id: string
+          text: string
+        }
+        Update: {
+          created_at?: string
+          from_admin?: boolean
+          id?: string
+          read_at?: string | null
+          sender_id?: string
+          student_id?: string
+          text?: string
+        }
+        Relationships: []
+      }
       hadiths: {
         Row: {
           created_at: string
@@ -351,6 +381,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          active_session: string | null
           avatar_url: string | null
           banned: boolean
           city: string | null
@@ -365,6 +396,7 @@ export type Database = {
           track: string | null
         }
         Insert: {
+          active_session?: string | null
           avatar_url?: string | null
           banned?: boolean
           city?: string | null
@@ -379,6 +411,7 @@ export type Database = {
           track?: string | null
         }
         Update: {
+          active_session?: string | null
           avatar_url?: string | null
           banned?: boolean
           city?: string | null
@@ -393,6 +426,123 @@ export type Database = {
           track?: string | null
         }
         Relationships: []
+      }
+      quiz_attempts: {
+        Row: {
+          analysis: string | null
+          answers: Json
+          created_at: string
+          id: string
+          quiz_id: string
+          score: number
+          total: number
+          user_id: string
+          weak_topics: string[]
+        }
+        Insert: {
+          analysis?: string | null
+          answers?: Json
+          created_at?: string
+          id?: string
+          quiz_id: string
+          score?: number
+          total?: number
+          user_id: string
+          weak_topics?: string[]
+        }
+        Update: {
+          analysis?: string | null
+          answers?: Json
+          created_at?: string
+          id?: string
+          quiz_id?: string
+          score?: number
+          total?: number
+          user_id?: string
+          weak_topics?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_attempts_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "quizzes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_questions: {
+        Row: {
+          correct_index: number
+          created_at: string
+          id: string
+          options: string[]
+          position: number
+          question: string
+          quiz_id: string
+          topic: string | null
+        }
+        Insert: {
+          correct_index?: number
+          created_at?: string
+          id?: string
+          options: string[]
+          position?: number
+          question: string
+          quiz_id: string
+          topic?: string | null
+        }
+        Update: {
+          correct_index?: number
+          created_at?: string
+          id?: string
+          options?: string[]
+          position?: number
+          question?: string
+          quiz_id?: string
+          topic?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_questions_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "quizzes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quizzes: {
+        Row: {
+          course_id: string
+          created_at: string
+          duration_minutes: number
+          id: string
+          title: string
+        }
+        Insert: {
+          course_id: string
+          created_at?: string
+          duration_minutes?: number
+          id?: string
+          title: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          duration_minutes?: number
+          id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quizzes_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       quran_verses: {
         Row: {
@@ -501,6 +651,51 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      video_progress: {
+        Row: {
+          completed: boolean
+          course_id: string | null
+          duration_seconds: number
+          updated_at: string
+          user_id: string
+          video_id: string
+          watched_seconds: number
+        }
+        Insert: {
+          completed?: boolean
+          course_id?: string | null
+          duration_seconds?: number
+          updated_at?: string
+          user_id: string
+          video_id: string
+          watched_seconds?: number
+        }
+        Update: {
+          completed?: boolean
+          course_id?: string | null
+          duration_seconds?: number
+          updated_at?: string
+          user_id?: string
+          video_id?: string
+          watched_seconds?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_progress_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "video_progress_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       videos: {
         Row: {
