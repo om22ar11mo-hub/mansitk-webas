@@ -1,0 +1,270 @@
+/** أدوات الإدارة الإضافية: الكويزات، الرسائل الخاصة، تقارير المتابعة */
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Trash2, Send } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/AppShell";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+function useCourses() {
+  return useQuery({
+    queryKey: ["admin-courses-lite"],
+    queryFn: async () => (await supabase.from("courses").select("id, title").order("created_at")).data ?? [],
+  });
+}
+function useStudents() {
+  return useQuery({
+    queryKey: ["admin-students-lite"],
+    queryFn: async () => (await supabase.from("profiles").select("id, name, phone").order("name")).data ?? [],
+  });
+}
+
+export function AdminQuizzes() {
+  const qc = useQueryClient();
+  const courses = useCourses();
+  const [courseId, setCourseId] = useState("");
+  const [title, setTitle] = useState("");
+  const [mins, setMins] = useState("20");
+  const [quizId, setQuizId] = useState("");
+  const [q, setQ] = useState("");
+  const [opts, setOpts] = useState(["", "", "", ""]);
+  const [correct, setCorrect] = useState(0);
+  const [topic, setTopic] = useState("");
+
+  const quizzes = useQuery({
+    queryKey: ["admin-quizzes", courseId],
+    enabled: !!courseId,
+    queryFn: async () => (await supabase.from("quizzes").select("*").eq("course_id", courseId).order("created_at")).data ?? [],
+  });
+  const questions = useQuery({
+    queryKey: ["admin-quiz-q", quizId],
+    enabled: !!quizId,
+    queryFn: async () => (await supabase.from("quiz_questions").select("*").eq("quiz_id", quizId).order("position")).data ?? [],
+  });
+  const attempts = useQuery({
+    queryKey: ["admin-quiz-attempts", quizId],
+    enabled: !!quizId,
+    queryFn: async () => {
+      const { data } = await supabase.from("quiz_attempts").select("*").eq("quiz_id", quizId).order("created_at", { ascending: false });
+      const ids = [...new Set((data ?? []).map((a) => a.user_id))];
+      const { data: profs } = ids.length ? await supabase.from("profiles").select("id, name").in("id", ids) : { data: [] };
+      return (data ?? []).map((a) => ({ ...a, name: profs?.find((p) => p.id === a.user_id)?.name ?? "طالب" }));
+    },
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
+        <h3 className="font-extrabold">📝 امتحان جديد</h3>
+        <Select value={courseId} onValueChange={(v) => { setCourseId(v); setQuizId(""); }}>
+          <SelectTrigger><SelectValue placeholder="اختار الكورس" /></SelectTrigger>
+          <SelectContent>{(courses.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}</SelectContent>
+        </Select>
+        <Input placeholder="اسم الامتحان" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Input type="number" min={1} placeholder="المدة بالدقايق" value={mins} onChange={(e) => setMins(e.target.value)} />
+        <Button
+          disabled={!courseId || !title.trim()}
+          onClick={async () => {
+            const { error } = await supabase.from("quizzes").insert({ course_id: courseId, title: title.trim(), duration_minutes: Math.max(1, Number(mins) || 20) });
+            if (error) return toast.error(error.message);
+            setTitle("");
+            toast.success("اتعمل الامتحان ✅");
+            void qc.invalidateQueries({ queryKey: ["admin-quizzes", courseId] });
+          }}
+        >إضافة امتحان</Button>
+      </div>
+
+      {courseId && (
+        <div className="space-y-2">
+          {(quizzes.data ?? []).map((z) => (
+            <div key={z.id} className={`flex items-center gap-2 rounded-xl p-3 ${z.id === quizId ? "bg-secondary" : "bg-card"}`}>
+              <button className="flex-1 text-right font-bold" onClick={() => setQuizId(z.id)}>{z.title} · {z.duration_minutes} د</button>
+              <Button size="icon" variant="ghost" onClick={async () => {
+                if (!confirm("تمسح الامتحان؟")) return;
+                await supabase.from("quizzes").delete().eq("id", z.id);
+                if (quizId === z.id) setQuizId("");
+                void qc.invalidateQueries({ queryKey: ["admin-quizzes", courseId] });
+              }}><Trash2 /></Button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {quizId && (
+        <>
+          <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
+            <h3 className="font-extrabold">➕ سؤال جديد</h3>
+            <Textarea placeholder="نص السؤال" value={q} onChange={(e) => setQ(e.target.value)} />
+            {opts.map((o, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <input type="radio" checked={correct === i} onChange={() => setCorrect(i)} aria-label="الإجابة الصح" />
+                <Input placeholder={`اختيار ${i + 1}`} value={o} onChange={(e) => setOpts((a) => a.map((x, j) => (j === i ? e.target.value : x)))} />
+              </div>
+            ))}
+            <p className="text-xs text-muted-foreground">علّم الدايرة جنب الإجابة الصح</p>
+            <Input placeholder="الموضوع/الدرس (عشان تحليل نقاط الضعف)" value={topic} onChange={(e) => setTopic(e.target.value)} />
+            <Button onClick={async () => {
+              const options = opts.map((o) => o.trim()).filter(Boolean);
+              if (!q.trim() || options.length < 2) return toast.error("اكتب السؤال واختيارين على الأقل");
+              if (!opts[correct]?.trim()) return toast.error("الإجابة الصح فاضية");
+              const correctIndex = options.indexOf(opts[correct].trim());
+              const { error } = await supabase.from("quiz_questions").insert({
+                quiz_id: quizId, question: q.trim(), options, correct_index: correctIndex, topic: topic.trim() || null, position: questions.data?.length ?? 0,
+              });
+              if (error) return toast.error(error.message);
+              setQ(""); setOpts(["", "", "", ""]); setCorrect(0);
+              void questions.refetch();
+            }}>حفظ السؤال</Button>
+          </div>
+          <div className="space-y-2">
+            {(questions.data ?? []).map((x, i) => (
+              <div key={x.id} className="flex items-start gap-2 rounded-xl bg-card p-3 text-sm">
+                <div className="flex-1">
+                  <p className="font-bold">{i + 1}. {x.question}</p>
+                  <p className="text-xs text-primary">✔ {x.options[x.correct_index]}{x.topic ? ` · ${x.topic}` : ""}</p>
+                </div>
+                <Button size="icon" variant="ghost" onClick={async () => { await supabase.from("quiz_questions").delete().eq("id", x.id); void questions.refetch(); }}><Trash2 /></Button>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-2">
+            <h3 className="font-extrabold">📊 نتايج الطلاب ونقاط الضعف</h3>
+            {(attempts.data ?? []).length === 0 ? <EmptyState text="لسه محدش امتحن" /> : (attempts.data ?? []).map((a) => (
+              <div key={a.id} className="rounded-xl bg-card p-3 text-sm">
+                <p className="font-bold">{a.name} — {a.score}/{a.total}</p>
+                {a.weak_topics.length > 0 && <p className="text-xs text-destructive">ضعيف في: {a.weak_topics.join("، ")}</p>}
+                {a.analysis && <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{a.analysis}</p>}
+                <p className="text-[11px] text-muted-foreground">{new Date(a.created_at).toLocaleString("ar-EG")}</p>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function AdminDirectMessages() {
+  const { user } = useAuth();
+  const students = useStudents();
+  const [sid, setSid] = useState("");
+  const [search, setSearch] = useState("");
+  const [text, setText] = useState("");
+  const qc = useQueryClient();
+
+  const thread = useQuery({
+    queryKey: ["admin-dm", sid],
+    enabled: !!sid,
+    refetchInterval: 10000,
+    queryFn: async () => (await supabase.from("direct_messages").select("*").eq("student_id", sid).order("created_at")).data ?? [],
+  });
+
+  useEffect(() => {
+    if (!sid) return;
+    const ch = supabase.channel(`admin-dm-${sid}`).on("postgres_changes", { event: "*", schema: "public", table: "direct_messages", filter: `student_id=eq.${sid}` }, () => void qc.invalidateQueries({ queryKey: ["admin-dm", sid] })).subscribe();
+    void supabase.from("direct_messages").update({ read_at: new Date().toISOString() }).eq("student_id", sid).eq("from_admin", false).is("read_at", null);
+    return () => { void supabase.removeChannel(ch); };
+  }, [sid, qc]);
+
+  const list = (students.data ?? []).filter((s) => !search.trim() || s.name.includes(search.trim()) || (s.phone ?? "").includes(search.trim()));
+
+  return (
+    <div className="space-y-3">
+      <Input placeholder="دوّر على طالب بالاسم أو الرقم" value={search} onChange={(e) => setSearch(e.target.value)} />
+      {!sid ? (
+        <div className="max-h-96 space-y-1 overflow-y-auto">
+          {list.slice(0, 100).map((s) => (
+            <button key={s.id} className="w-full rounded-xl bg-card p-3 text-right text-sm font-bold" onClick={() => setSid(s.id)}>
+              {s.name} <span className="text-xs text-muted-foreground" dir="ltr">{s.phone}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-2 rounded-2xl bg-card p-3 shadow-card">
+          <div className="flex items-center justify-between">
+            <p className="font-extrabold">💬 {students.data?.find((s) => s.id === sid)?.name}</p>
+            <Button size="sm" variant="ghost" onClick={() => setSid("")}>رجوع</Button>
+          </div>
+          <div className="max-h-80 space-y-2 overflow-y-auto">
+            {(thread.data ?? []).length === 0 && <p className="text-center text-xs text-muted-foreground">ابدأ الكلام 👋</p>}
+            {(thread.data ?? []).map((m) => (
+              <div key={m.id} className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.from_admin ? "mr-auto bg-primary text-primary-foreground" : "ml-auto bg-muted"}`}>{m.text}</div>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Input value={text} placeholder="اكتب رسالتك…" onChange={(e) => setText(e.target.value)} />
+            <Button size="icon" disabled={!text.trim()} onClick={async () => {
+              const { error } = await supabase.from("direct_messages").insert({ student_id: sid, sender_id: user!.id, from_admin: true, text: text.trim() });
+              if (error) return toast.error(error.message);
+              setText("");
+              void thread.refetch();
+            }}><Send /></Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const fmt = (s: number) => {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h} س ${m} د` : `${m} د`;
+};
+
+export function AdminProgress() {
+  const courses = useCourses();
+  const [courseId, setCourseId] = useState("");
+  const data = useQuery({
+    queryKey: ["admin-progress", courseId],
+    enabled: !!courseId,
+    queryFn: async () => {
+      const [{ data: prog }, { data: acts }] = await Promise.all([
+        supabase.from("video_progress").select("*, videos(title)").eq("course_id", courseId),
+        supabase.from("activity").select("user_id, event, detail, created_at").in("event", ["material_open", "material_download", "book_view", "book_download"]).order("created_at", { ascending: false }).limit(500),
+      ]);
+      const ids = [...new Set([...(prog ?? []).map((p) => p.user_id), ...(acts ?? []).map((a) => a.user_id).filter(Boolean) as string[]])];
+      const { data: profs } = ids.length ? await supabase.from("profiles").select("id, name, phone").in("id", ids) : { data: [] };
+      const byUser = new Map<string, { name: string; phone: string | null; total: number; rows: typeof prog; files: string[] }>();
+      for (const p of prog ?? []) {
+        const pr = profs?.find((x) => x.id === p.user_id);
+        const e = byUser.get(p.user_id) ?? { name: pr?.name ?? "طالب", phone: pr?.phone ?? null, total: 0, rows: [], files: [] };
+        e.total += p.watched_seconds;
+        e.rows!.push(p);
+        byUser.set(p.user_id, e);
+      }
+      for (const a of acts ?? []) {
+        const e = a.user_id ? byUser.get(a.user_id) : undefined;
+        if (e) e.files.push(`${a.event.includes("download") ? "حمّل" : "فتح"}: ${a.detail ?? ""}`);
+      }
+      return [...byUser.values()].sort((a, b) => b.total - a.total);
+    },
+  });
+
+  return (
+    <div className="space-y-3">
+      <Select value={courseId} onValueChange={setCourseId}>
+        <SelectTrigger><SelectValue placeholder="اختار الكورس" /></SelectTrigger>
+        <SelectContent>{(courses.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}</SelectContent>
+      </Select>
+      {courseId && (data.data ?? []).length === 0 && <EmptyState text="لسه محدش شاف الكورس ده" />}
+      {(data.data ?? []).map((u, i) => (
+        <div key={i} className="space-y-1 rounded-xl bg-card p-3 text-sm">
+          <p className="font-extrabold">{u.name} <span className="text-xs text-muted-foreground" dir="ltr">{u.phone}</span></p>
+          <p className="text-xs text-primary">إجمالي المشاهدة: {fmt(u.total)}</p>
+          {u.rows!.map((r) => (
+            <p key={r.video_id} className="text-xs">
+              ▶️ {(r.videos as { title: string } | null)?.title ?? "فيديو"} — {fmt(r.watched_seconds)}
+              {r.duration_seconds ? ` من ${fmt(r.duration_seconds)}` : ""} {r.completed ? "✅ خلّصه" : "⏳ لسه"}
+            </p>
+          ))}
+          {u.files.slice(0, 5).map((f, j) => <p key={j} className="text-xs text-muted-foreground">📎 {f}</p>)}
+        </div>
+      ))}
+    </div>
+  );
+}

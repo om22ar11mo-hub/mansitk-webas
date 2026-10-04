@@ -4,9 +4,12 @@ import { BookOpen, Download, FileText, X } from "lucide-react";
 import { signedUrl } from "@/lib/media";
 import { Button } from "@/components/ui/button";
 import { PdfViewer } from "@/components/PdfViewer";
+import { useAuth } from "@/hooks/use-auth";
+import { logActivity } from "@/lib/activity";
 
 export function MaterialLink({ path, title }: { path: string; title: string }) {
   const [reading, setReading] = useState(false);
+  const { user } = useAuth();
   const isPdf = /\.pdf($|\?)/i.test(path);
   const link = useQuery({
     queryKey: ["material-url", path],
@@ -24,12 +27,12 @@ export function MaterialLink({ path, title }: { path: string; title: string }) {
         <FileText className="size-5 shrink-0 text-primary" />
         <span className="min-w-0 flex-1 truncate text-sm font-bold">{title}</span>
         {isPdf && (
-          <Button size="sm" onClick={() => setReading(true)}>
+          <Button size="sm" onClick={() => { setReading(true); void logActivity(user?.id, "material_open", title); }}>
             <BookOpen />اقرأ
           </Button>
         )}
         <Button asChild size="icon" variant="secondary" disabled={!link.data} aria-label={`تحميل ${title}`}>
-          <a href={link.data ?? undefined} target="_blank" rel="noreferrer">
+          <a href={link.data ?? undefined} target="_blank" rel="noreferrer" onClick={() => void logActivity(user?.id, "material_download", title)}>
             <Download />
           </a>
         </Button>
