@@ -36,6 +36,7 @@ import { uploadWithProgress, safeFileName } from "@/lib/upload";
 import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip } from "lucide-react";
 import { trackLabel } from "@/lib/tracks";
+import { AdminQuizzes, AdminDirectMessages, AdminProgress } from "@/components/AdminExtras";
 
 
 function errorText(e: unknown, fallback: string) {
@@ -601,6 +602,9 @@ function Admin() {
             <TabsTrigger value="content" className="shrink-0 px-3">المحتوى</TabsTrigger>
             <TabsTrigger value="teachers" className="shrink-0 px-3">المدرسون</TabsTrigger>
             <TabsTrigger value="courses" className="shrink-0 px-3">الكورسات</TabsTrigger>
+            <TabsTrigger value="quizzes" className="shrink-0 px-3">الامتحانات</TabsTrigger>
+            <TabsTrigger value="progress" className="shrink-0 px-3">المتابعة</TabsTrigger>
+            <TabsTrigger value="dms" className="shrink-0 px-3">رسايل الطلاب</TabsTrigger>
             <TabsTrigger value="mods" className="shrink-0 px-3">المشرفون</TabsTrigger>
             <TabsTrigger value="chat" className="shrink-0 px-3">الدردشة</TabsTrigger>
             <TabsTrigger value="resets" className="shrink-0 px-3">
@@ -1533,8 +1537,8 @@ function Admin() {
                   setMPass("");
                   toast.success("تمت إضافة المشرف ✅");
                   admins.refetch();
-                } catch {
-                  toast.error("تعذّرت إضافة المشرف");
+                } catch (e) {
+                  toast.error(errorText(e, "تعذّرت إضافة المشرف"), { duration: 8000 });
                 } finally {
                   setBusy(false);
                 }
@@ -1735,6 +1739,10 @@ function Admin() {
           )}
 
         </TabsContent>
+
+        <TabsContent value="quizzes"><AdminQuizzes /></TabsContent>
+        <TabsContent value="progress"><AdminProgress /></TabsContent>
+        <TabsContent value="dms"><AdminDirectMessages /></TabsContent>
 
         {/* SUPER ADMIN LOG */}
         <TabsContent value="log" className="space-y-2">

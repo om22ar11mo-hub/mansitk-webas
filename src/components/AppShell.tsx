@@ -15,9 +15,13 @@ import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { QuickNotes } from "@/components/QuickNotes";
-import { useUnreadAnnouncements, useAnnouncementToast } from "@/hooks/use-announcements-unread";
+import { useUnreadAnnouncements } from "@/hooks/use-announcements-unread";
 import { usePresenceTracker } from "@/hooks/use-presence";
 import { TrackSetupModal } from "@/components/TrackSetupModal";
+import { InAppBanner } from "@/components/InAppBanner";
+import { useSingleDevice } from "@/hooks/use-single-device";
+import { useUnreadDMs } from "@/hooks/use-direct-messages";
+import { MessageCircle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -36,7 +40,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { profile, isAdmin, user, signOut } = useAuth();
   const { count: unreadCount } = useUnreadAnnouncements();
-  useAnnouncementToast();
+  useSingleDevice();
+  const { count: dmCount } = useUnreadDMs();
   usePresenceTracker();
 
 
@@ -44,6 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-background pb-24">
       <TrackSetupModal />
+      <InAppBanner />
 
       <header className="sticky top-0 z-30 bg-header-gradient px-4 pt-4 pb-4 shadow-card">
         <div className="mx-auto flex max-w-3xl items-center justify-between">
@@ -67,6 +73,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span className="absolute -top-0.5 -right-0.5 flex min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-extrabold leading-5 text-destructive-foreground shadow-card">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
+              )}
+            </Link>
+            <Link
+              to="/messages"
+              aria-label="رسايل الإدارة"
+              className="relative flex size-10 items-center justify-center rounded-full bg-primary-foreground/15 text-primary-foreground"
+            >
+              <MessageCircle className="size-5" />
+              {dmCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 flex min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-extrabold leading-5 text-destructive-foreground">{dmCount}</span>
               )}
             </Link>
             <Link

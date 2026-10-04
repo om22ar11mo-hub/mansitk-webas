@@ -10,6 +10,7 @@ import { VideoPlayer } from "@/components/VideoPlayer";
 import { MaterialLink } from "@/components/MaterialLink";
 import { Button } from "@/components/ui/button";
 import { signedUrl } from "@/lib/media";
+import { CourseQuizzes } from "@/components/CourseQuiz";
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId")({
   head: () => ({
@@ -30,7 +31,7 @@ const lectureLabel = (i: number) => `المحاضرة ${ORDINALS[i] ?? i + 1}`;
 
 function CourseDetail() {
   const { courseId } = Route.useParams();
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const [activeId, setActiveId] = useState<string | null>(null);
   const greeted = useRef(false);
   const courseQuery = useQuery({
@@ -79,7 +80,7 @@ function CourseDetail() {
       </div>
       {activeVideo ? (
         <>
-          <VideoPlayer kind={activeVideo.kind} url={activeVideo.url} title={activeVideo.title} watermark={profile?.phone} downloadable={activeVideo.downloadable} />
+          <VideoPlayer kind={activeVideo.kind} url={activeVideo.url} title={activeVideo.title} watermark={profile?.phone} downloadable={activeVideo.downloadable} onProgress={(w, d, done) => { if (user) void supabase.from("video_progress").upsert({ user_id: user.id, video_id: activeVideo.id, course_id: courseId, watched_seconds: w, duration_seconds: d, completed: done, updated_at: new Date().toISOString() }, { onConflict: "user_id,video_id" }); }} />
           <p className="mt-3 text-xs font-bold text-primary">{lectureLabel(activeIndex)}</p>
           <div className="flex items-center gap-2">
             <h3 className="flex-1 font-extrabold">{activeVideo.title}</h3>
@@ -116,6 +117,7 @@ function CourseDetail() {
           <div className="space-y-2">{materials.map((material) => <MaterialLink key={material.id} path={material.file_url} title={material.title} />)}</div>
         </div>
       )}
+      <CourseQuizzes courseId={courseId} />
     </AppShell>
   );
 }

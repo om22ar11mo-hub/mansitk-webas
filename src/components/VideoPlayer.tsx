@@ -22,7 +22,9 @@ export function VideoPlayer({
   title,
   watermark,
   downloadable = false,
+  onProgress,
 }: {
+  onProgress?: (watched: number, duration: number, completed: boolean) => void;
   kind: string;
   url: string;
   title?: string;
@@ -34,6 +36,7 @@ export function VideoPlayer({
   const [pos, setPos] = useState({ x: 10, y: 15 });
   const [hidden, setHidden] = useState(false);
   const [full, setFull] = useState(false);
+  const lastSent = useRef(0);
 
   // العلامة المائية بتتنقل في كل حتة
   useEffect(() => {
@@ -111,6 +114,14 @@ export function VideoPlayer({
         controlsList={downloadable ? "nofullscreen" : "nodownload nofullscreen noremoteplayback"}
         disablePictureInPicture
         onContextMenu={(e) => e.preventDefault()}
+        onTimeUpdate={(e) => {
+          const v = e.currentTarget;
+          const now = Date.now();
+          if (!onProgress || now - lastSent.current < 15000) return;
+          lastSent.current = now;
+          onProgress(Math.floor(v.currentTime), Math.floor(v.duration || 0), v.duration > 0 && v.currentTime / v.duration > 0.9);
+        }}
+        onEnded={(e) => onProgress?.(Math.floor(e.currentTarget.duration || 0), Math.floor(e.currentTarget.duration || 0), true)}
         className="size-full bg-black object-contain"
       >
         متصفحك لا يدعم تشغيل الفيديو.
@@ -127,7 +138,7 @@ export function VideoPlayer({
       {media}
       {watermark && (
         <span
-          className="pointer-events-none absolute z-10 rounded px-2 py-0.5 text-sm font-bold text-foreground/35 transition-all duration-1000"
+          className="pointer-events-none absolute z-10 rounded px-2 py-0.5 text-sm font-extrabold text-sky-300/70 [text-shadow:0_0_4px_rgba(220,38,38,0.6)] transition-all duration-1000"
           style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
           dir="ltr"
         >
