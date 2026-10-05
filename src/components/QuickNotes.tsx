@@ -50,7 +50,7 @@ export function QuickNotes() {
         aria-label="ملاحظة سريعة"
         title="ملاحظة سريعة"
         onClick={() => setOpen(true)}
-        className="fixed bottom-40 left-4 z-40 size-13 rounded-full shadow-card"
+        className="fixed bottom-40 left-4 z-40 hidden size-13 rounded-full shadow-card sm:inline-flex"
       >
         <NotebookPen className="size-6" />
       </Button>
