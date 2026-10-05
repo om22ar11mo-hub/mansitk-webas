@@ -22,7 +22,7 @@ export function useUnreadDMs() {
   useEffect(() => {
     if (!uid) return;
     const ch = supabase
-      .channel(`dm-${uid}`)
+      .channel(`dm-${uid}-${Math.random().toString(36).slice(2)}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "direct_messages", filter: `student_id=eq.${uid}` },
