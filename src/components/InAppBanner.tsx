@@ -22,7 +22,9 @@ export function InAppBanner() {
   const { unread: dms } = useUnreadDMs(false);
   const [shown, setShown] = useState<string[] | null>(null);
 
-  useEffect(() => setShown(readShown()), []);
+  useEffect(() => {
+    setShown(readShown());
+  }, []);
 
   const items = useMemo(
     () => [

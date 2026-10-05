@@ -58,7 +58,9 @@ function MessagesPage() {
       .then(() => qc.invalidateQueries({ queryKey: ["dm-unread", uid] }));
   }, [uid, unread, qc]);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [thread.data?.length]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [thread.data?.length]);
 
   async function send() {
     const t = text.trim();
