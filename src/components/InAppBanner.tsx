@@ -19,7 +19,7 @@ function readShown(): string[] {
 export function InAppBanner() {
   const router = useRouter();
   const { unread: anns } = useUnreadAnnouncements();
-  const { unread: dms } = useUnreadDMs();
+  const { unread: dms } = useUnreadDMs(false);
   const [shown, setShown] = useState<string[] | null>(null);
 
   useEffect(() => setShown(readShown()), []);

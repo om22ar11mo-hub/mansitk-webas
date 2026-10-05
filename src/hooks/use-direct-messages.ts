@@ -14,13 +14,13 @@ export interface DirectMessage {
 }
 
 /** Unread admin → student messages for the signed-in student (realtime). */
-export function useUnreadDMs() {
+export function useUnreadDMs(subscribe = true) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const uid = user?.id;
 
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || !subscribe) return;
     const ch = supabase
       .channel(`dm-${uid}-${Math.random().toString(36).slice(2)}`)
       .on(
@@ -35,17 +35,18 @@ export function useUnreadDMs() {
     return () => {
       void supabase.removeChannel(ch);
     };
-  }, [uid, qc]);
+  }, [uid, qc, subscribe]);
 
   const q = useQuery({
     queryKey: ["dm-unread", uid],
     enabled: !!uid,
     refetchInterval: 30000,
     queryFn: async () => {
+      if (!uid) return [];
       const { data, error } = await supabase
         .from("direct_messages")
         .select("*")
-        .eq("student_id", uid!)
+        .eq("student_id", uid)
         .eq("from_admin", true)
         .is("read_at", null)
         .order("created_at", { ascending: false });

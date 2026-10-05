@@ -20,8 +20,7 @@ import { usePresenceTracker } from "@/hooks/use-presence";
 import { TrackSetupModal } from "@/components/TrackSetupModal";
 import { InAppBanner } from "@/components/InAppBanner";
 import { useSingleDevice } from "@/hooks/use-single-device";
-import { useUnreadDMs } from "@/hooks/use-direct-messages";
-import { MessageCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 import { cn } from "@/lib/utils";
 
@@ -41,19 +40,28 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { profile, isAdmin, user, signOut } = useAuth();
   const { count: unreadCount } = useUnreadAnnouncements();
   useSingleDevice();
-  const { count: dmCount } = useUnreadDMs();
   usePresenceTracker();
 
 
 
   return (
-    <div className="min-h-screen bg-background pb-24">
+    <div className="min-h-screen min-w-0 overflow-x-clip bg-background pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
       <TrackSetupModal />
       <InAppBanner />
 
-      <header className="sticky top-0 z-30 bg-header-gradient px-4 pt-4 pb-4 shadow-card">
-        <div className="mx-auto flex max-w-3xl items-center justify-between">
-          <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-30 bg-header-gradient px-4 py-3 shadow-card">
+        <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
+          <Link to="/account" aria-label="حسابي" className="col-start-2 row-start-1 shrink-0">
+            <span className="flex size-10 items-center justify-center overflow-hidden rounded-full border-2 border-primary-foreground/40 bg-primary-foreground/15 text-lg font-bold text-primary-foreground">
+              {profile?.avatar_url ? (
+                <img src={profile.avatar_url} alt="صورتي" className="size-full object-cover" />
+              ) : (
+                (profile?.name?.[0] ?? "؟")
+              )}
+            </span>
+          </Link>
+          <h1 className="col-start-1 row-start-1 min-w-0 truncate text-lg font-extrabold text-primary-foreground">منصتك</h1>
+          <div className="col-span-2 flex min-w-0 items-center gap-2 border-t border-primary-foreground/15 pt-2">
             {isAdmin && (
               <Link
                 to="/admin"
@@ -75,54 +83,28 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               )}
             </Link>
-            <Link
-              to="/messages"
-              aria-label="رسايل الإدارة"
-              className="relative flex size-10 items-center justify-center rounded-full bg-primary-foreground/15 text-primary-foreground"
-            >
-              <MessageCircle className="size-5" />
-              {dmCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-extrabold leading-5 text-destructive-foreground">{dmCount}</span>
-              )}
-            </Link>
-            <Link
-              to="/notes"
-              aria-label="ملاحظاتي الخاصة"
-              className="flex size-10 items-center justify-center rounded-full bg-primary-foreground/15 text-primary-foreground"
-            >
-              <NotebookPen className="size-5" />
-            </Link>
             <ThemeToggle />
             {user && (
 
-              <button
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
                 aria-label="خروج"
                 onClick={async () => {
                   await signOut();
                   router.navigate({ to: "/auth" });
                 }}
-                className="flex size-10 items-center justify-center rounded-full bg-primary-foreground/15 text-primary-foreground"
+                className="size-10 rounded-full bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25 hover:text-primary-foreground"
               >
                 <LogOut className="size-5" />
-              </button>
+              </Button>
             )}
           </div>
-
-          <h1 className="text-lg font-extrabold text-primary-foreground">منصتك</h1>
-
-          <Link to="/account" aria-label="حسابي">
-            <span className="flex size-11 items-center justify-center overflow-hidden rounded-full border-2 border-primary-foreground/40 bg-primary-foreground/15 text-lg font-bold text-primary-foreground">
-              {profile?.avatar_url ? (
-                <img src={profile.avatar_url} alt="صورتي" className="size-full object-cover" />
-              ) : (
-                (profile?.name?.[0] ?? "؟")
-              )}
-            </span>
-          </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-5">{children}</main>
+      <main className="mx-auto w-full min-w-0 max-w-3xl px-3 py-5 sm:px-5">{children}</main>
 
       {/* ملاحظة سريعة — زر عائم فوق زر واتساب يفتح فوق الصفحة الحالية */}
       <QuickNotes />
@@ -140,8 +122,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </svg>
       </a>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-sidebar/95 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl">
+      <nav aria-label="التنقل الرئيسي" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-sidebar/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <div className="mx-auto grid max-w-3xl grid-cols-6">
           {TABS.map((t) => {
             const active = location.pathname === t.to;
             const Icon = t.icon;
@@ -150,12 +132,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={t.to}
                 to={t.to}
                 className={cn(
-                  "flex flex-1 flex-col items-center gap-1 py-2.5 text-xs font-semibold transition-colors",
+                  "flex min-w-0 flex-col items-center gap-1 px-0.5 py-2 text-center text-[10px] font-semibold leading-tight transition-colors sm:text-xs",
                   active ? "text-primary" : "text-muted-foreground",
                 )}
               >
-                <Icon className="size-5" />
-                {t.label}
+                <Icon className="size-5 shrink-0" />
+                <span className="min-w-0">{t.label}</span>
                 <span
                   className={cn("h-0.5 w-8 rounded-full", active ? "bg-primary" : "bg-transparent")}
                 />
