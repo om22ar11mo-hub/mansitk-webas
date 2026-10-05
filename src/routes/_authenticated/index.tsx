@@ -7,7 +7,7 @@ import { WelcomeModal } from "@/components/WelcomeModal";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
-import { Search, FileText, MessageCircle } from "lucide-react";
+import { Search, FileText } from "lucide-react";
 import { useUnreadDMs } from "@/hooks/use-direct-messages";
 
 const COVER = "https://mansitk-webas.lovable.app/cover.jpg";
