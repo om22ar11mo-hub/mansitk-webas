@@ -47,7 +47,7 @@ function Chat() {
       .then(({ data }) => setMessages((data as Msg[]) ?? []));
 
     const channel = supabase
-      .channel("public-chat")
+      .channel(`public-chat-${Math.random().toString(36).slice(2)}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "chat_messages" },

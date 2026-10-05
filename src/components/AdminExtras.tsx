@@ -166,7 +166,7 @@ export function AdminDirectMessages() {
 
   useEffect(() => {
     if (!sid) return;
-    const ch = supabase.channel(`admin-dm-${sid}`).on("postgres_changes", { event: "*", schema: "public", table: "direct_messages", filter: `student_id=eq.${sid}` }, () => void qc.invalidateQueries({ queryKey: ["admin-dm", sid] })).subscribe();
+    const ch = supabase.channel(`admin-dm-${sid}-${Math.random().toString(36).slice(2)}`).on("postgres_changes", { event: "*", schema: "public", table: "direct_messages", filter: `student_id=eq.${sid}` }, () => void qc.invalidateQueries({ queryKey: ["admin-dm", sid] })).subscribe();
     void supabase.from("direct_messages").update({ read_at: new Date().toISOString() }).eq("student_id", sid).eq("from_admin", false).is("read_at", null);
     return () => { void supabase.removeChannel(ch); };
   }, [sid, qc]);
