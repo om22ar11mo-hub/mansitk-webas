@@ -117,7 +117,7 @@ export function VideoPlayer({
         onTimeUpdate={(e) => {
           const v = e.currentTarget;
           const now = Date.now();
-          if (!onProgress || now - lastSent.current < 15000) return;
+          if (!onProgress || now - lastSent.current < 5000) return;
           lastSent.current = now;
           onProgress(Math.floor(v.currentTime), Math.floor(v.duration || 0), v.duration > 0 && v.currentTime / v.duration > 0.9);
         }}
