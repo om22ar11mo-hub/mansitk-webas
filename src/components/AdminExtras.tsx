@@ -171,18 +171,46 @@ export function AdminDirectMessages() {
     return () => { void supabase.removeChannel(ch); };
   }, [sid, qc]);
 
-  const list = (students.data ?? []).filter((s) => !search.trim() || s.name.includes(search.trim()) || (s.phone ?? "").includes(search.trim()));
+  const inbox = useQuery({
+    queryKey: ["admin-dm-inbox"],
+    refetchInterval: 10000,
+    queryFn: async () => (await supabase.from("direct_messages").select("student_id, read_at, created_at").eq("from_admin", false).order("created_at", { ascending: false }).limit(1000)).data ?? [],
+  });
+
+  useEffect(() => {
+    const ch = supabase.channel(`admin-dm-inbox-${Math.random().toString(36).slice(2)}`).on("postgres_changes", { event: "*", schema: "public", table: "direct_messages" }, () => void qc.invalidateQueries({ queryKey: ["admin-dm-inbox"] })).subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [qc]);
+
+  const stats = new Map<string, { unread: number; last: string }>();
+  for (const m of inbox.data ?? []) {
+    const s = stats.get(m.student_id) ?? { unread: 0, last: m.created_at };
+    if (!m.read_at) s.unread++;
+    stats.set(m.student_id, s);
+  }
+
+  const list = (students.data ?? [])
+    .filter((s) => !search.trim() || s.name.includes(search.trim()) || (s.phone ?? "").includes(search.trim()))
+    .sort((a, b) => {
+      const sa = stats.get(a.id), sb = stats.get(b.id);
+      if ((sb?.unread ?? 0) !== (sa?.unread ?? 0)) return (sb?.unread ? 1 : 0) - (sa?.unread ? 1 : 0) || (sb?.last ?? "").localeCompare(sa?.last ?? "");
+      return (sb?.last ?? "").localeCompare(sa?.last ?? "");
+    });
 
   return (
     <div className="space-y-3">
       <Input placeholder="دوّر على طالب بالاسم أو الرقم" value={search} onChange={(e) => setSearch(e.target.value)} />
       {!sid ? (
         <div className="max-h-96 space-y-1 overflow-y-auto">
-          {list.slice(0, 100).map((s) => (
-            <button key={s.id} className="w-full rounded-xl bg-card p-3 text-right text-sm font-bold" onClick={() => setSid(s.id)}>
-              {s.name} <span className="text-xs text-muted-foreground" dir="ltr">{s.phone}</span>
-            </button>
-          ))}
+          {list.slice(0, 100).map((s) => {
+            const n = stats.get(s.id)?.unread ?? 0;
+            return (
+              <button key={s.id} className={`flex w-full items-center justify-between gap-2 rounded-xl p-3 text-right text-sm font-bold ${n ? "bg-primary/15 ring-1 ring-primary" : "bg-card"}`} onClick={() => { setSid(s.id); void qc.invalidateQueries({ queryKey: ["admin-dm-inbox"] }); }}>
+                <span className="min-w-0 truncate">{s.name} <span className="text-xs text-muted-foreground" dir="ltr">{s.phone}</span></span>
+                {n > 0 && <span className="flex min-w-6 shrink-0 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-extrabold leading-6 text-destructive-foreground">{n}</span>}
+              </button>
+            );
+          })}
         </div>
       ) : (
         <div className="space-y-2 rounded-2xl bg-card p-3 shadow-card">
