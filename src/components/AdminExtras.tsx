@@ -240,8 +240,9 @@ export function AdminDirectMessages() {
 }
 
 const fmt = (s: number) => {
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-  return h ? `${h} س ${m} د` : `${m} د`;
+  const t = Math.max(0, Math.round(s));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  return h ? `${h} س ${m} د ${sec} ث` : `${m} د ${sec} ث`;
 };
 
 export function AdminProgress() {
@@ -280,6 +281,7 @@ export function AdminProgress() {
         <SelectContent>{(courses.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}</SelectContent>
       </Select>
       {courseId && (data.data ?? []).length === 0 && <EmptyState text="لسه محدش شاف الكورس ده" />}
+      {(data.data ?? []).length > 0 && <p className="rounded-xl bg-primary/15 p-3 text-sm font-extrabold">👀 شاف الكورس {(data.data ?? []).length} طالب</p>}
       {(data.data ?? []).map((u, i) => (
         <div key={i} className="space-y-1 rounded-xl bg-card p-3 text-sm">
           <p className="font-extrabold">{u.name} <span className="text-xs text-muted-foreground" dir="ltr">{u.phone}</span></p>
@@ -287,7 +289,7 @@ export function AdminProgress() {
           {u.rows!.map((r) => (
             <p key={r.video_id} className="text-xs">
               ▶️ {(r.videos as { title: string } | null)?.title ?? "فيديو"} — {fmt(r.watched_seconds)}
-              {r.duration_seconds ? ` من ${fmt(r.duration_seconds)}` : ""} {r.completed ? "✅ خلّصه" : "⏳ لسه"}
+              {r.duration_seconds ? ` من ${fmt(r.duration_seconds)} (${Math.min(100, Math.round((r.watched_seconds / r.duration_seconds) * 100))}%)` : ""} {r.completed ? "✅ خلّصه" : "⏳ لسه"}
             </p>
           ))}
           {u.files.slice(0, 5).map((f, j) => <p key={j} className="text-xs text-muted-foreground">📎 {f}</p>)}
