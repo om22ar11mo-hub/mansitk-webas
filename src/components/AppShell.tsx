@@ -108,6 +108,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* ملاحظة سريعة — زر عائم فوق زر واتساب يفتح فوق الصفحة الحالية */}
       <QuickNotes />
+      {/* زر المساعد الذكي العائم */}
+      <Link
+        to="/ai"
+        aria-label="المساعد الذكي لمنصتك"
+        className="fixed bottom-38 left-4 z-40 flex size-13 items-center justify-center rounded-full bg-gradient-to-tr from-primary to-accent p-3 text-primary-foreground shadow-lg transition-transform hover:scale-110 active:scale-95"
+      >
+        <Sparkles className="size-7 animate-pulse" />
+      </Link>
 
       {/* زر واتساب الإدارة — ثابت في جنب الشاشة */}
       <a
