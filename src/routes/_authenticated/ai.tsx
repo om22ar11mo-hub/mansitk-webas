@@ -185,7 +185,7 @@ function AiChatPage() {
                       : "bg-muted text-muted-foreground"
                   }`}
                 >
-                  {isAi ? <Bot className="size-4" /> : profile?.full_name?.[0] || <User className="size-4" />}
+                  {isAi ? <Bot className="size-4" /> : profile?.name?.[0] || <User className="size-4" />}
                 </div>
 
                 <div
