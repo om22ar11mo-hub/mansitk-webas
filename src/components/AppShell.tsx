@@ -9,6 +9,7 @@ import {
   Settings,
   LogOut,
   NotebookPen,
+  Sparkles,
 } from "lucide-react";
 import { SUPPORT_WHATSAPP } from "@/lib/consts";
 import type { ReactNode } from "react";
