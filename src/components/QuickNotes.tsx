@@ -17,14 +17,26 @@ const SIZE_CLASSES: Record<PanelSize, string> = {
   large: "h-[82vh] max-h-[760px]",
 };
 
-export function QuickNotes() {
+interface QuickNotesProps {
+  open?: boolean;
+  onClose?: () => void;
+}
+
+export function QuickNotes({ open: controlledOpen, onClose }: QuickNotesProps) {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [size, setSize] = useState<PanelSize>("medium");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const isControlled = typeof controlledOpen === "boolean";
+  const open = isControlled ? controlledOpen : internalOpen;
+  const setOpen = (val: boolean) => {
+    if (isControlled && onClose && !val) onClose();
+    else setInternalOpen(val);
+  };
 
   async function saveNote() {
     if (!user || !body.trim()) return toast.error("اكتب أي حاجة الأول يا بطل 😅");
@@ -44,17 +56,6 @@ export function QuickNotes() {
 
   return (
     <>
-      <Button
-        type="button"
-        size="icon"
-        aria-label="ملاحظة سريعة"
-        title="ملاحظة سريعة"
-        onClick={() => setOpen(true)}
-        className="fixed bottom-40 left-4 z-40 hidden size-13 rounded-full shadow-card sm:inline-flex"
-      >
-        <NotebookPen className="size-6" />
-      </Button>
-
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/60 p-3 backdrop-blur-sm sm:items-center">
           <section
@@ -111,9 +112,14 @@ export function QuickNotes() {
                 onChange={(event) => setBody(event.target.value)}
                 className="min-h-0 flex-1 resize-none"
               />
-              <Button type="button" disabled={busy} onClick={() => void saveNote()}>
-                {busy ? "جاري الحفظ…" : "حفظ في ملاحظاتي"}
-              </Button>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                  إلغاء
+                </Button>
+                <Button type="button" onClick={saveNote} disabled={busy}>
+                  {busy ? "جارٍ الحفظ..." : "حفظ الملاحظة"}
+                </Button>
+              </div>
             </div>
           </section>
         </div>
