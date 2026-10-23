@@ -36,7 +36,7 @@ import { uploadWithProgress, safeFileName } from "@/lib/upload";
 import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip } from "lucide-react";
 import { trackLabel } from "@/lib/tracks";
-import { AdminQuizzes, AdminDirectMessages, AdminProgress } from "@/components/AdminExtras";
+import { AdminQuizzes, AdminDirectMessages, AdminProgress, AdminAiUsage } from "@/components/AdminExtras";
 
 
 function errorText(e: unknown, fallback: string) {
