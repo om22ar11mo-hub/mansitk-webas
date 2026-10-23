@@ -298,3 +298,138 @@ export function AdminProgress() {
     </div>
   );
 }
+export function AdminAiUsage() {
+  const qc = useQueryClient();
+  const data = useQuery({
+    queryKey: ["admin-ai-usage"],
+    queryFn: async () => {
+      const { data: logs } = await supabase
+        .from("activity")
+        .select("id, user_id, event, detail, created_at")
+        .in("event", ["ai_chat", "ai_image"])
+        .order("created_at", { ascending: false })
+        .limit(300);
+
+      const userIds = [...new Set((logs ?? []).map((l) => l.user_id).filter(Boolean) as string[])];
+      const { data: profs } = userIds.length
+        ? await supabase.from("profiles").select("id, name, phone").in("id", userIds)
+        : { data: [] };
+
+      const userMap = new Map((profs ?? []).map((p) => [p.id, p]));
+
+      // إحصائيات الاستخدام
+      let mathCount = 0;
+      let summaryCount = 0;
+      let codeCount = 0;
+      let imageCount = 0;
+      let generalCount = 0;
+
+      const userUsage = new Map<string, { name: string; phone: string | null; count: number; lastUsed: string }>();
+
+      for (const log of logs ?? []) {
+        const u = log.user_id ? userMap.get(log.user_id) : null;
+        if (log.user_id) {
+          const existing = userUsage.get(log.user_id) || {
+            name: u?.name || "طالب",
+            phone: u?.phone || "غير مسجل",
+            count: 0,
+            lastUsed: log.created_at,
+          };
+          existing.count += 1;
+          userUsage.set(log.user_id, existing);
+        }
+
+        const d = log.detail || "";
+        if (log.event === "ai_image") imageCount++;
+        else if (d.includes("حل مسائل")) mathCount++;
+        else if (d.includes("شرح وتلخيص")) summaryCount++;
+        else if (d.includes("أكواد")) codeCount++;
+        else generalCount++;
+      }
+
+      return {
+        totalQueries: logs?.length || 0,
+        uniqueStudents: userUsage.size,
+        studentsList: [...userUsage.values()].sort((a, b) => b.count - a.count),
+        breakdown: { mathCount, summaryCount, codeCount, imageCount, generalCount },
+        recentLogs: (logs ?? []).slice(0, 40).map((l) => ({
+          ...l,
+          studentName: l.user_id ? userMap.get(l.user_id)?.name || "طالب" : "مجهول",
+          studentPhone: l.user_id ? userMap.get(l.user_id)?.phone || "" : "",
+        })),
+      };
+    },
+  });
+
+  const res = data.data;
+
+  return (
+    <div className="space-y-4">
+      {/* بطاقات الإحصاءات السريعة */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="rounded-xl bg-card p-3 text-center shadow-sm">
+          <p className="text-xs text-muted-foreground">الطلاب المستخدمين</p>
+          <p className="text-xl font-black text-primary">{res?.uniqueStudents || 0}</p>
+        </div>
+        <div className="rounded-xl bg-card p-3 text-center shadow-sm">
+          <p className="text-xs text-muted-foreground">إجمالي الأسئلة</p>
+          <p className="text-xl font-black text-foreground">{res?.totalQueries || 0}</p>
+        </div>
+        <div className="rounded-xl bg-card p-3 text-center shadow-sm">
+          <p className="text-xs text-muted-foreground">حل مسائل وتمارين</p>
+          <p className="text-xl font-black text-warning">{res?.breakdown.mathCount || 0}</p>
+        </div>
+        <div className="rounded-xl bg-card p-3 text-center shadow-sm">
+          <p className="text-xs text-muted-foreground">توليد ورسم صور</p>
+          <p className="text-xl font-black text-accent">{res?.breakdown.imageCount || 0}</p>
+        </div>
+      </div>
+
+      {/* تصنيف نوع الاستخدام الأكثر طلباً */}
+      <div className="rounded-xl bg-card p-3 shadow-sm">
+        <h4 className="mb-2 text-xs font-bold text-muted-foreground">📊 أكثر مجالات استخدام الـ AI:</h4>
+        <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+          <div className="rounded-lg bg-surface p-2">📐 حل مسائل: <b>{res?.breakdown.mathCount}</b></div>
+          <div className="rounded-lg bg-surface p-2">📝 تلخيص وشرح: <b>{res?.breakdown.summaryCount}</b></div>
+          <div className="rounded-lg bg-surface p-2">💻 أكواد وبرمجة: <b>{res?.breakdown.codeCount}</b></div>
+          <div className="rounded-lg bg-surface p-2">🎨 صور وتصميم: <b>{res?.breakdown.imageCount}</b></div>
+          <div className="rounded-lg bg-surface p-2">💬 أسئلة عامة وكلام: <b>{res?.breakdown.generalCount}</b></div>
+        </div>
+      </div>
+
+      {/* قائمة الطلاب الذين استخدموا الـ AI */}
+      <div className="space-y-2">
+        <h4 className="text-xs font-bold text-muted-foreground">👥 الطلاب المستخدمين للـ AI:</h4>
+        {(res?.studentsList ?? []).length === 0 ? (
+          <p className="rounded-xl bg-card p-4 text-center text-xs text-muted-foreground">لسه مفيش طلاب استخدموا الـ AI</p>
+        ) : (
+          (res?.studentsList ?? []).map((s, idx) => (
+            <div key={idx} className="flex items-center justify-between rounded-xl bg-card p-2.5 text-xs shadow-sm">
+              <div>
+                <p className="font-bold text-foreground">{s.name}</p>
+                <p className="text-[11px] text-muted-foreground" dir="ltr">{s.phone}</p>
+              </div>
+              <span className="rounded-full bg-primary/15 px-2.5 py-1 font-bold text-primary">
+                {s.count} سؤال
+              </span>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* أحدث الأسئلة التي طُرحت */}
+      <div className="space-y-2">
+        <h4 className="text-xs font-bold text-muted-foreground">🕐 آخر ما سُئل في الـ AI:</h4>
+        {(res?.recentLogs ?? []).map((l) => (
+          <div key={l.id} className="rounded-xl bg-card p-2.5 text-xs shadow-sm">
+            <div className="mb-1 flex items-center justify-between">
+              <span className="font-bold text-primary">{l.studentName} ({l.studentPhone})</span>
+              <span className="text-[10px] text-muted-foreground">{new Date(l.created_at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</span>
+            </div>
+            <p className="text-foreground">{l.detail || (l.event === "ai_image" ? "طلب توليد صورة" : "سؤال دراسي")}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
