@@ -27,7 +27,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const apiKey = process.env["LOVABLE_API_KEY"] || process.env["OPENAI_API_KEY"];
 
-    // 1) جلب محتويات المنصة الحقيقية للـ AI ليكون عارفاً بكل ما فيها
+    // 1) جلب كل محتويات المنصة الحقيقية
     const [coursesRes, booksRes, teachersRes, materialsRes, profileRes] = await Promise.all([
       supabase.from("courses").select("title, description, track").limit(50),
       supabase.from("books").select("title, grade, track, author").limit(100),
@@ -45,14 +45,14 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const availableFiles = (materialsRes.data ?? []).map((m) => `- ملف: "${m.title}" (مادة: ${m.subject || ""})`).join("\n");
 
     const platformContext = `
-محتويات منصتك التعليمية الحالية المتوفرة رسمياً:
+محتويات منصتك التعليمية المتوفرة حالياً:
 المدرسون المسجلون:
 ${availableTeachers || "لا يوجد مدرسون حالياً"}
 
 الكورسات المتوفرة:
 ${availableCourses || "لا توجد كورسات حالياً"}
 
-الكتب ومذكرات الـ PDF المتوفرة:
+الكتب والمذكرات المتوفرة:
 ${availableBooks || "لا توجد كتب حالياً"}
 
 الملفات الإضافية:
@@ -101,61 +101,63 @@ ${availableFiles || "لا توجد ملفات حالياً"}
       };
     }
 
-    // 3) وضع المحادثة وقراءة الصور وفهم سياق المنصة
+    // 3) وضع المحادثة والتحليل وفهم الكتب بالتشابه
     try {
       const isVision = Boolean(data.imageBase64);
       const model = isVision ? "google/gemini-3.8-flash" : "openai/chat-latest";
 
-      // فحص نوع السؤال لتسجيله في إحصائيات الأدمن
+      // فحص نوع السؤال
       const lowerMsg = data.message.toLowerCase();
       let queryType = "كلام عام واستفسارات";
       if (lowerMsg.includes("حل") || lowerMsg.includes("مسألة") || lowerMsg.includes("معادلة") || isVision) {
         queryType = "حل مسائل وتمارين";
       } else if (lowerMsg.includes("لخص") || lowerMsg.includes("شرح") || lowerMsg.includes("درس")) {
         queryType = "شرح وتلخيص دروس";
-      } else if (lowerMsg.includes("كود") || lowerMsg.includes("برمجة") || lowerMsg.includes("python") || lowerMsg.includes("code")) {
+      } else if (lowerMsg.includes("كود") || lowerMsg.includes("برمجة") || lowerMsg.includes("code")) {
         queryType = "أكواد وبرمجة";
       } else if (lowerMsg.includes("كتاب") || lowerMsg.includes("كورس") || lowerMsg.includes("مذكرة")) {
         queryType = "استفسار عن محتوى المنصة";
       }
 
-      // تسجيل الاستخدام في سجل النشاط
       await supabase.from("activity").insert({
         user_id: userId,
         event: "ai_chat",
         detail: `[${queryType}]: ${data.message.slice(0, 120)}`,
       });
 
-      // التحقق مما إذا كان الطالب يسأل عن كتاب غير متوفر لإبلاغ الأدمن
+      // التحقق الذكي من الكتب (فحص تشابه الكلمات وليس التطابق الحرفي فقط)
       const isAskingBook = lowerMsg.includes("كتاب") || lowerMsg.includes("مذكرة") || lowerMsg.includes("ملخص");
       if (isAskingBook) {
-        // فحص هل الكتاب موجود في قائمة الكتب
-        const bookMatches = (booksRes.data ?? []).some((b) =>
-          data.message.includes(b.title) || b.title.includes(data.message.trim())
-        );
-        if (!bookMatches) {
-          // إرسال تنبيه في رسايل الطلاب للإدارة
+        const queryWords = lowerMsg.split(/\s+/).filter((w) => w.length > 2 && !["كتاب", "مذكرة", "عايز", "عاوز", "فين"].includes(w));
+        const allBooks = booksRes.data ?? [];
+        const hasSimilarBook = allBooks.some((b) => {
+          const titleLower = b.title.toLowerCase();
+          return queryWords.some((word) => titleLower.includes(word));
+        });
+
+        // إذا لم يكن هناك أي كتاب مشابه على الإطلاق، يتم إرسال طلب مباشر للإدارة
+        if (!hasSimilarBook) {
           await supabase.from("direct_messages").insert({
             student_id: userId,
             sender_id: userId,
             from_admin: false,
-            text: `📢 [طلب كتاب غير متوفر]: الطالب "${studentName}" (${studentPhone}) سأل الذكاء الاصطناعي عن: "${data.message}"، والكتاب غير متوفر حالياً على المنصة.`,
+            text: `📢 [طلب كتاب غير متوفر]: الطالب "${studentName}" (${studentPhone}) طلب من الـ AI كتاب أو مادة: "${data.message}"، وهي غير متوفرة حالياً بالمنصة.`,
           });
         }
       }
 
-      const SYSTEM_PROMPT = `أنت "المساعد الذكي لمنصتك" — رفيق دراسي حقيقي وخبير لكل طلاب منصة "منصتك".
-اسم الطالب الذي تتحدث معه: "${studentName}".
+      const SYSTEM_PROMPT = `أنت "المساعد الذكي لمنصتك" — رفيق دراسي حقيقي وخبير لطلاب منصة "منصتك".
+اسم الطالب: "${studentName}".
 أسلوبك:
-- مزيج طبيعي محبب بين ذوق وكرم اللهجة السعودية وجدعنة وخفة دم اللهجة المصرية ("أبشر يا حبيبي من عيوني"، "سمّ طال عمرك هبسطهالك في ثواني"، "يا هلا بيك يا بطل").
-- لو الطالب سألك بالفصحى أو بالإنجليزي أو كود برمجي، تجاوبه فوراً بنفس لغته واحترافيته.
-- تعرف كل ما يوجد على المنصة من كورسات ومدرسين وكتب وملفات وتوجه الطالب إليها بدقة:
+- مزيج محبب بين لهجة سعودية مهذبة ("أبشر يا حبيبي من عيوني"، "سمّ طال عمرك") وخفة دم مصرية ("يا بطل"، "هظبطهالك في ثواني").
+- إذا سأل الطالب بالفصحى أو بالإنجليزية، ترد بنفس لغته.
+- تعرف كل ما يوجد على المنصة من كتب وكورسات:
 ${platformContext}
 
-ملاحظة هامة: إذا سألك الطالب عن كتاب أو كورس أو مدرس غير موجود في القائمة أعلاه، أخبره بكل ذوق:
-"للأسف يا حبيبي الكتاب/الكورس ده مش متوفر حالياً على المنصة، بس أبشر! بعتت طلب تلقائي للإدارة يوفروه في أقرب وقت."`;
+قاعدة هامة جداً عند السؤال عن الكتب والمذكرات:
+1. إذا سأل الطالب عن كتاب أو ملخص (حتى لو لم يذكر الاسم بالمللي)، حلل ما إذا كان هناك كتاب أو مادة شبيهة أو في نفس المادة، واقترحها عليه بلطف: "مش بنفس الاسم بالظبط، بس متوفر عندنا حاجة قريبة وشبيهة وهي: [اسم الكتاب] في قسم الكتب".
+2. إذا لم تجد أي شيء مشابه على الإطلاق، أخبره بكل ثقة وذوق: "للأسف يا حبيبي الكتاب ده مش متوفر حالياً على المنصة، بس أبشر! رفعتلك طلب مباشر وفوري للإدارة يوفروه لك في أقرب وقت."`;
 
-      // تجهيز سجل المحادثات (Multi-turn Context)
       const formattedHistory = (data.history || []).slice(-8).map((h) => ({
         role: h.role,
         content: h.content,
@@ -188,14 +190,14 @@ ${platformContext}
 
       if (res.ok) {
         const json = await res.json();
-        const reply = json?.choices?.[0]?.message?.content?.trim();
-        if (reply) return { reply };
+        const replyText = json.choices?.[0]?.message?.content || "أبشر يا بطل، معاك وسامعك!";
+        return { reply: replyText };
       }
     } catch (e) {
-      console.error("AI Assistant error:", e);
+      console.error("AI Chat Error:", e);
     }
 
     return {
-      reply: "أبشر يا غالي، حصل تعليق بسيط في الشبكة. اسألني تاني ومن عيوني هرد عليك فوراً!",
+      reply: "أبشر يا حبيبي! حصل ضغط بسيط على السيرفر، ابعتلي رسالتك تاني وهجاوبك فوراً ومن عيوني!",
     };
   });
