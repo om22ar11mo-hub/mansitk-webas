@@ -1744,6 +1744,7 @@ function Admin() {
         <TabsContent value="quizzes"><AdminQuizzes /></TabsContent>
         <TabsContent value="progress"><AdminProgress /></TabsContent>
         <TabsContent value="dms"><AdminDirectMessages /></TabsContent>
+        <TabsContent value="ai_usage"><AdminAiUsage /></TabsContent>
 
         {/* SUPER ADMIN LOG */}
         <TabsContent value="log" className="space-y-2">
