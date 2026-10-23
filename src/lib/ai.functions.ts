@@ -29,20 +29,20 @@ export const askAiAssistant = createServerFn({ method: "POST" })
 
     // 1) جلب كل محتويات المنصة الحقيقية
     const [coursesRes, booksRes, teachersRes, materialsRes, profileRes] = await Promise.all([
-      supabase.from("courses").select("title, description, track").limit(50),
-      supabase.from("books").select("title, grade, track, author").limit(100),
+            supabase.from("courses").select("title, description").limit(50),
+      supabase.from("books").select("title, subject").limit(100),
       supabase.from("youtube_links").select("name, subject").limit(50),
-      supabase.from("materials").select("title, subject").limit(50),
+      supabase.from("materials").select("title").limit(50),
       supabase.from("profiles").select("name, phone").eq("id", userId).maybeSingle(),
     ]);
 
     const studentName = profileRes.data?.name || "طالب";
     const studentPhone = profileRes.data?.phone || "غير مسجل";
 
-    const availableCourses = (coursesRes.data ?? []).map((c) => `- كورس: "${c.title}" (${c.track || "عام"})`).join("\n");
-    const availableBooks = (booksRes.data ?? []).map((b) => `- كتاب: "${b.title}" (${b.grade || ""})`).join("\n");
+        const availableCourses = (coursesRes.data ?? []).map((c) => `- كورس: "${c.title}"`).join("\n");
+    const availableBooks = (booksRes.data ?? []).map((b) => `- كتاب: "${b.title}" (${b.subject || ""})`).join("\n");
     const availableTeachers = (teachersRes.data ?? []).map((t) => `- مدرس: ${t.name} (مادة: ${t.subject})`).join("\n");
-    const availableFiles = (materialsRes.data ?? []).map((m) => `- ملف: "${m.title}" (مادة: ${m.subject || ""})`).join("\n");
+    const availableFiles = (materialsRes.data ?? []).map((m) => `- ملف: "${m.title}"`).join("\n");
 
     const platformContext = `
 محتويات منصتك التعليمية المتوفرة حالياً:
