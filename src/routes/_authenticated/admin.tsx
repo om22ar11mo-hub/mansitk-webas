@@ -606,6 +606,7 @@ function Admin() {
             <TabsTrigger value="progress" className="shrink-0 px-3">المتابعة</TabsTrigger>
             <TabsTrigger value="dms" className="shrink-0 px-3">رسايل الطلاب</TabsTrigger>
             <TabsTrigger value="mods" className="shrink-0 px-3">المشرفون</TabsTrigger>
+            <TabsTrigger value="ai_usage" className="shrink-0 px-3">استخدام الـ AI 🤖</TabsTrigger>
             <TabsTrigger value="chat" className="shrink-0 px-3">الدردشة</TabsTrigger>
             <TabsTrigger value="resets" className="shrink-0 px-3">
               كلمات السر{openResets.length ? ` (${openResets.length})` : ""}
