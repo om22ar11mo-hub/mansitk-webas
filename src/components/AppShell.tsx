@@ -10,9 +10,10 @@ import {
   LogOut,
   NotebookPen,
   Sparkles,
+  X,
 } from "lucide-react";
 import { SUPPORT_WHATSAPP } from "@/lib/consts";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { QuickNotes } from "@/components/QuickNotes";
