@@ -64,30 +64,85 @@ ${availableFiles || "لا توجد ملفات حالياً"}
 `;
 
     // 2) وضع توليد وتصميم الصور (مجاني فوراً بدون قيود)
-    if (data.mode === "image") {
-      try {
-        await supabase.from("activity").insert({
-          user_id: userId,
-          event: "ai_image",
-          detail: data.message.slice(0, 150),
-        });
-
-        // توليد مباشر مجاني عالي الدقة عبر محرك Flux
-        const encodedPrompt = encodeURIComponent(data.message.trim());
-        const freeImageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=1024&height=1024&model=flux&nologo=true&seed=${Math.floor(Math.random() * 1000000)}`;
-
-        return {
-          reply: "أبشر يا فنان! صممت لك الصورة اللي طلبتها بالظبط، شوف كدة وقولي رأيك 🎨:",
-          imageUrl: freeImageUrl,
-        };
-      } catch (e) {
-        console.error("Image generation error:", e);
-        return {
-          reply: "أبشر يا حبيبي، حصل ضغط بسيط أثناء معالجة الصورة، جرب تاني ومن عيوني!",
-        };
-      }
+    // 2) توليد الصور باستخدام Gemini Nano Banana
+if (data.mode === "image") {
+  try {
+    if (!geminiKey) {
+      return {
+        reply: "معلش يا معلم، خدمة توليد الصور مش متظبطة حاليًا. محتاجين نراجع إعدادات الخادم.",
+      };
     }
 
+    await supabase.from("activity").insert({
+      user_id: userId,
+      event: "ai_image",
+      detail: data.message.slice(0, 150),
+    });
+
+    const imageRes = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": geminiKey,
+        },
+        body: JSON.stringify({
+          model: "gemini-nano-banana-2.1",
+          input: [
+            {
+              type: "text",
+              text: data.message.trim(),
+            },
+          ],
+          response_format: {
+            type: "image",
+            mime_type: "image/jpeg",
+            aspect_ratio: "1:1",
+            image_size: "1K",
+          },
+        }),
+      }
+    );
+
+    const imageJson = await imageRes.json();
+
+    if (!imageRes.ok) {
+      console.error("Gemini image API error:", imageJson);
+
+      return {
+        reply: "معلش يا فنان، مقدرتش أطلّع الصورة المرة دي. جرّب تاني بعد شوية.",
+      };
+    }
+
+    const imageData = imageJson?.output_image?.data;
+
+    if (
+      typeof imageData !== "string" ||
+      imageData.length === 0
+    ) {
+      console.error("Gemini returned no image:", imageJson);
+
+      return {
+        reply: "يا معلم، خدمة الصور مرجّعتش صورة المرة دي. جرّب تاني.",
+      };
+    }
+
+    const mimeType =
+      imageJson?.output_image?.mime_type || "image/jpeg";
+
+    return {
+      reply: "اتفضل يا فنان، دي الصورة اللي طلبتها. شوفها وقولي رأيك!",
+      imageUrl: `data:${mimeType};base64,${imageData}`,
+    };
+  } catch (error) {
+    console.error("Gemini image generation error:", error);
+
+    return {
+      reply: "معلش يا معلم، حصلت مشكلة وإحنا بنجهّز الصورة. جرّب تاني كمان شوية.",
+    };
+  }
+}
     // 3) تصنيف السؤال وفحص توفر الكتب
     const lowerMsg = data.message.toLowerCase();
     const isVision = Boolean(data.imageBase64);
