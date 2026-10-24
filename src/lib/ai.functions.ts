@@ -148,7 +148,7 @@ ${platformContext}
     // 4) الإرسال عبر Google Gemini المجاني (يدعم النصوص وقراءة الصور وحل المسائل)
     if (geminiKey) {
       try {
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`;
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey}`;
 
         const contents: any[] = [];
 
