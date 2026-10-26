@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   Sparkles,
   Send,
-  ImagePlus,
+  Paperclip,
   X,
   Bot,
   User,
@@ -15,9 +15,9 @@ import {
   Plus,
   History,
   Trash2,
-  Palette,
   Mic,
   MicOff,
+  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
@@ -30,9 +30,9 @@ export const Route = createFileRoute("/_authenticated/ai")({
   head: () => ({
     meta: [
       { title: "المساعد الذكي | منصتك" },
-      { name: "description", content: "مساعدك الذكي لشرح الدروس وحل المسائل وتوليد الصور ومعرفة كورسات وكتب المنصة." },
+      { name: "description", content: "مساعدك الذكي لشرح الدروس وحل المسائل وتلخيص الملفات والـ PDF." },
       { property: "og:title", content: "المساعد الذكي | منصتك" },
-      { property: "og:description", content: "اسأل أي شيء في دراستك أو كتب المنصة وصمم صورك والـ AI هيساعدك فوراً." },
+      { property: "og:description", content: "اسأل أي شيء في دراستك أو كتب ومذكرات المنصة وسيجيبك المساعد فوراً." },
     ],
   }),
   component: AiChatPage,
@@ -42,7 +42,7 @@ interface ChatMessage {
   id: string;
   sender: "user" | "ai";
   text: string;
-  imageUrl?: string;
+  images?: string[];
   time: string;
 }
 
@@ -53,7 +53,7 @@ interface ChatSession {
   messages: ChatMessage[];
 }
 
-const STORAGE_KEY = "mansitk_ai_chat_sessions_v1";
+const STORAGE_KEY = "mansitk_ai_chat_sessions_v2";
 
 function AiChatPage() {
   const { profile } = useAuth();
@@ -61,8 +61,7 @@ function AiChatPage() {
   const [activeSessionId, setActiveSessionId] = useState<string>("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [isListening, setIsListening] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -72,7 +71,6 @@ function AiChatPage() {
 
   const callAi = useServerFn(askAiAssistant);
 
-  // تحميل المحادثات المحفوظة من المتصفح عند الفتح
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -92,7 +90,6 @@ function AiChatPage() {
     startNewChat();
   }, []);
 
-  // حفظ المحادثات تلقائياً مع حماية المساحة try/catch
   useEffect(() => {
     if (!activeSessionId || messages.length === 0) return;
     setSessions((prev) => {
@@ -107,7 +104,7 @@ function AiChatPage() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
       } catch (err) {
-        console.warn("تعذر حفظ المحادثة في الذاكرة لتجاوز المساحة المسموحة", err);
+        console.warn("تعذر حفظ المحادثة في الذاكرة لتجاوز المساحة", err);
       }
       return updated;
     });
@@ -122,9 +119,10 @@ function AiChatPage() {
     const welcomeMsg: ChatMessage = {
       id: "welcome-" + newId,
       sender: "ai",
-      text: `أهلاً بيك يا ${profile?.name || "بطل"}! أبشر يا حبيبي.. أنا معاك في أي وقت: مسألة صعبة، كود محتاج تفهمه، تلخيص درس، تصميم ورسم صور 🎨، أو كتاب وكورس بتدور عليه. اسألني ومن عيوني هظبطهالك! ✨`,
+      text: `أهلاً بيك يا ${profile?.name || "بطل"}! أنا رفيقك الدراسي في منصتك: تقدر تسألني في أي مسألة، ترفع حتى 20 صورة أو ملف PDF أو فيديو للشرح، وهلخصه وأشرحهولك خطوة بخطوة ✨`,
       time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
     };
+
     const newSession: ChatSession = {
       id: newId,
       title: "محادثة جديدة",
@@ -132,23 +130,9 @@ function AiChatPage() {
       messages: [welcomeMsg],
     };
 
-    setSessions((prev) => {
-      const all = [newSession, ...prev];
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
-      } catch (e) {
-        console.warn(e);
-      }
-      return all;
-    });
+    setSessions((prev) => [newSession, ...prev]);
     setActiveSessionId(newId);
     setMessages([welcomeMsg]);
-    setShowHistory(false);
-  };
-
-  const switchSession = (session: ChatSession) => {
-    setActiveSessionId(session.id);
-    setMessages(session.messages);
     setShowHistory(false);
   };
 
@@ -158,69 +142,65 @@ function AiChatPage() {
     setSessions(filtered);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
-    } catch (e) {
-      console.warn(e);
-    }
+    } catch {}
     if (activeSessionId === id) {
       if (filtered.length > 0) {
-        switchSession(filtered[0]);
+        setActiveSessionId(filtered[0].id);
+        setMessages(filtered[0].messages);
       } else {
         startNewChat();
       }
     }
   };
 
-  // معالجة اختيار صورة أو استخراج لقطة واضحة من فيديو
-  const handleMediaSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // معالجة رفع صور متعددة، فيديو، أو مستندات
+  const handleMediaSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
 
-    // في حالة رفع فيديو
-    if (file.type.startsWith("video/")) {
-      if (file.size > 25 * 1024 * 1024) {
-        toast.error("حجم الفيديو كبير، يرجى اختيار فيديو أقل من 25 ميجا");
-        return;
+    if (selectedImages.length + files.length > 20) {
+      toast.error("الحد الأقصى للمرفقات هو 20 ملفاً في المرة الواحدة");
+      return;
+    }
+
+    for (const file of files) {
+      if (file.type.startsWith("video/")) {
+        toast.info("جاري استخراج لقطة واضحة من الفيديو لتحليلها... 📹");
+        const video = document.createElement("video");
+        video.src = URL.createObjectURL(file);
+        video.muted = true;
+        video.playsInline = true;
+        video.currentTime = 1;
+        video.onseeked = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = video.videoWidth || 640;
+          canvas.height = video.videoHeight || 360;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const frameData = canvas.toDataURL("image/jpeg", 0.85);
+            setSelectedImages((prev) => [...prev, frameData]);
+            toast.success("تم التقاط شاشة الفيديو بنجاح ✨");
+          }
+          URL.revokeObjectURL(video.src);
+        };
+      } else if (file.type.startsWith("image/")) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") {
+            setSelectedImages((prev) => [...prev, reader.result as string]);
+          }
+        };
+        reader.readAsDataURL(file);
+      } else {
+        toast.info(`تم استلام ملف: ${file.name}. للـ PDF يمكنك نسخ النص مباشرة وسيلخصه الـ AI فوراً.`);
       }
-      toast.info("جاري تجهيز لقطة واضحة من الفيديو للتحليل... 📹");
-      const video = document.createElement("video");
-      video.src = URL.createObjectURL(file);
-      video.muted = true;
-      video.playsInline = true;
-      video.currentTime = 1;
-      video.onloadeddata = () => {
-        video.play().catch(() => {});
-      };
-      video.onseeked = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = video.videoWidth || 640;
-        canvas.height = video.videoHeight || 360;
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          const frameData = canvas.toDataURL("image/jpeg", 0.85);
-          setSelectedImage(frameData);
-          toast.success("تم التقاط لقطة المسألة/الكود من الفيديو بنجاح! جاهز للإرسال ✨");
-        }
-        URL.revokeObjectURL(video.src);
-      };
-      video.onerror = () => {
-        toast.error("تعذر قراءة ملف الفيديو");
-        URL.revokeObjectURL(video.src);
-      };
-      return;
     }
 
-    // صورة عادية
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("حجم الصورة كبير، اختار صورة أقل من 5 ميجا");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => setSelectedImage(reader.result as string);
-    reader.readAsDataURL(file);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  // تشغيل / إيقاف المايك للإملاء الصوتي
+  // المايك الصوتي
   const toggleListening = () => {
     if (isListening) {
       recognitionRef.current?.stop();
@@ -244,7 +224,7 @@ function AiChatPage() {
 
       recognition.onstart = () => {
         setIsListening(true);
-        toast.info("🎙️ المايك شغال.. اتفضل اتكلم وسأكتب كلامك فوراً!");
+        toast.info("🎙️ المايك شغال.. تحدث وسأكتب كلامك فوراً!");
       };
 
       recognition.onresult = (event: any) => {
@@ -256,17 +236,14 @@ function AiChatPage() {
 
       recognition.onerror = () => {
         setIsListening(false);
-        toast.error("تعذر التقاط الصوت، تأكد من إذن المايك في المتصفح");
+        toast.error("تعذر التقاط الصوت، تأكد من إذن المايك");
       };
 
-      recognition.onend = () => {
-        setIsListening(false);
-      };
+      recognition.onend = () => setIsListening(false);
 
       recognitionRef.current = recognition;
       recognition.start();
-    } catch (err) {
-      console.error(err);
+    } catch {
       setIsListening(false);
       toast.error("حدث خطأ أثناء تشغيل المايك");
     }
@@ -274,26 +251,26 @@ function AiChatPage() {
 
   const handleSend = async (customPrompt?: string) => {
     const textToSend = customPrompt || input;
-    if (!textToSend.trim() && !selectedImage) return;
+    if (!textToSend.trim() && selectedImages.length === 0) return;
 
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
       sender: "user",
       text: textToSend,
-      imageUrl: selectedImage || undefined,
+      images: selectedImages.length > 0 ? [...selectedImages] : undefined,
       time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
     };
 
     const nextMessages = [...messages, userMsg];
     setMessages(nextMessages);
     setInput("");
-    const imgPayload = selectedImage;
-    setSelectedImage(null);
+    const imagesPayload = [...selectedImages];
+    setSelectedImages([]);
     setLoading(true);
 
     try {
       const historyPayload = nextMessages
-        .filter((m) => m.id !== "welcome")
+        .filter((m) => !m.id.startsWith("welcome"))
         .slice(-6)
         .map((m) => ({
           role: (m.sender === "user" ? "user" : "assistant") as "user" | "assistant",
@@ -302,9 +279,8 @@ function AiChatPage() {
 
       const res = await callAi({
         data: {
-          message: textToSend,
-          imageBase64: imgPayload || undefined,
-          mode: isGeneratingImage ? "image" : "chat",
+          message: textToSend || "يرجى فحص وشرح المرفقات المرفقة",
+          imagesBase64: imagesPayload,
           history: historyPayload,
         },
       });
@@ -313,13 +289,12 @@ function AiChatPage() {
         id: (Date.now() + 1).toString(),
         sender: "ai",
         text: res.reply,
-        imageUrl: res.imageUrl,
         time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
       };
       setMessages([...nextMessages, aiMsg]);
-      setIsGeneratingImage(false);
-    } catch {
-      toast.error("حدث خطأ في الاتصال، حاول مرة أخرى");
+    } catch (err) {
+      console.error(err);
+      toast.error("تعذر الاتصال بالمساعد الذكي حالياً");
     } finally {
       setLoading(false);
     }
@@ -327,288 +302,209 @@ function AiChatPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex h-[calc(100vh-8.5rem)] max-w-2xl flex-col bg-background p-2 sm:p-4">
-        {/* شريط التحكم العلوي */}
-        <div className="mb-2 flex items-center justify-between rounded-2xl border border-primary/20 bg-card/90 p-3 shadow-sm backdrop-blur">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-tr from-primary to-accent text-primary-foreground shadow-sm">
-              <Sparkles className="size-4.5 animate-pulse" />
-            </div>
-            <div>
-              <h1 className="text-sm font-bold text-foreground">ذكاء منصتك ✨</h1>
-              <p className="text-[11px] text-muted-foreground">متذكر سياق كلامك وعارف كل كورسات وكتب المنصة</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setShowHistory(!showHistory)}
-              className="h-8 gap-1 rounded-full px-2.5 text-xs"
-              title="سجل المحادثات القديمة"
-            >
-              <History className="size-3.5" />
-              السجل ({sessions.length})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={startNewChat}
-              className="h-8 gap-1 rounded-full px-2.5 text-xs"
-            >
-              <Plus className="size-3.5" />
-              شات جديد
+      <div className="flex h-[calc(100vh-4rem)] max-w-7xl mx-auto overflow-hidden">
+        {/* شريط السجل الجانبي */}
+        <aside
+          className={`fixed inset-y-0 right-0 z-40 w-72 bg-card border-l border-border p-4 transition-transform duration-200 md:static md:translate-x-0 ${
+            showHistory ? "translate-x-0" : "translate-x-full md:translate-x-0"
+          }`}
+        >
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-bold flex items-center gap-2 text-foreground">
+              <History className="size-5 text-primary" />
+              سجل المحادثات
+            </h2>
+            <Button size="icon" variant="ghost" onClick={startNewChat} title="محادثة جديدة">
+              <Plus className="size-5" />
             </Button>
           </div>
-        </div>
 
-        {/* درج السجل للمحادثات السابقة */}
-        {showHistory && (
-          <div className="mb-2 max-h-48 overflow-y-auto rounded-xl border border-border bg-card p-2 text-xs shadow-md">
-            <p className="mb-2 font-bold text-muted-foreground">📜 سجل محادثاتك السابقة:</p>
-            <div className="space-y-1">
-              {sessions.map((s) => (
-                <div
-                  key={s.id}
-                  onClick={() => switchSession(s)}
-                  className={`flex cursor-pointer items-center justify-between rounded-lg p-2 transition-colors ${
-                    s.id === activeSessionId ? "bg-primary/15 font-bold text-primary" : "hover:bg-muted"
-                  }`}
+          <div className="space-y-2 overflow-y-auto max-h-[calc(100vh-10rem)]">
+            {sessions.map((s) => (
+              <div
+                key={s.id}
+                onClick={() => {
+                  setActiveSessionId(s.id);
+                  setMessages(s.messages);
+                  setShowHistory(false);
+                }}
+                className={`group flex items-center justify-between p-2.5 rounded-lg cursor-pointer text-sm transition-colors ${
+                  s.id === activeSessionId
+                    ? "bg-primary/10 text-primary font-medium"
+                    : "hover:bg-muted text-muted-foreground"
+                }`}
+              >
+                <span className="truncate flex-1">{s.title || "محادثة"}</span>
+                <button
+                  onClick={(e) => deleteSession(s.id, e)}
+                  className="opacity-0 group-hover:opacity-100 p-1 hover:text-destructive transition-opacity"
                 >
-                  <span className="truncate">{s.title || "محادثة"}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-muted-foreground">{s.date}</span>
-                    <button
-                      onClick={(e) => deleteSession(s.id, e)}
-                      className="text-muted-foreground hover:text-destructive"
-                      title="حذف المحادثة"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </aside>
+
+        {/* منطقة الدردشة */}
+        <main className="flex-1 flex flex-col h-full bg-background relative">
+          <header className="h-14 border-b border-border flex items-center justify-between px-4">
+            <div className="flex items-center gap-2">
+              <div className="size-8 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                <Bot className="size-5" />
+              </div>
+              <div>
+                <h1 className="font-bold text-sm">المساعد الذكي لمنصتك</h1>
+                <p className="text-[11px] text-muted-foreground">شرح المسائل، تلخيص المواد، والرد الفوري</p>
+              </div>
             </div>
-          </div>
-        )}
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="md:hidden"
+                onClick={() => setShowHistory(!showHistory)}
+              >
+                <History className="size-4 ml-1" />
+                السجل
+              </Button>
+              <Button variant="outline" size="sm" onClick={startNewChat}>
+                <Plus className="size-4 ml-1" />
+                جديدة
+              </Button>
+            </div>
+          </header>
 
-        {/* الأسئلة السريعة للاقتراح */}
-        {messages.length <= 2 && (
-          <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1 text-xs">
-            <button
-              onClick={() => {
-                setIsGeneratingImage(true);
-                setInput("صمم لي لوحة فنية لغلاف كتاب دراسي بألوان هادئة وجذابة");
-              }}
-              className="flex shrink-0 items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20"
-            >
-              <Palette className="size-3" />
-              صمم صورة 🎨
-            </button>
-            <button
-              onClick={() => handleSend("إيه الكتب والكورسات المتوفرة على المنصة؟")}
-              className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-foreground hover:bg-muted"
-            >
-              <BookOpen className="size-3 text-primary" />
-              محتويات المنصة
-            </button>
-            <button
-              onClick={() => handleSend("اشرح لي أهم نقاط الدرس ده")}
-              className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-foreground hover:bg-muted"
-            >
-              <Lightbulb className="size-3 text-warning" />
-              لخص درس
-            </button>
-            <button
-              onClick={() => handleSend("اكتب لي كود بايثون بسيط يشرح الفكرة")}
-              className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-foreground hover:bg-muted"
-            >
-              <Code className="size-3 text-accent" />
-              كود برمجي
-            </button>
-          </div>
-        )}
-
-        {/* قائمة الرسائل */}
-        <div className="flex-1 space-y-3 overflow-y-auto px-1 py-2">
-          {messages.map((m) => {
-            const isAi = m.sender === "ai";
-            return (
+          {/* الرسائل */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {messages.map((m) => (
               <div
                 key={m.id}
-                className={`flex gap-2 ${isAi ? "flex-row" : "flex-row-reverse"} items-end`}
+                className={`flex gap-3 max-w-3xl ${
+                  m.sender === "user" ? "mr-auto flex-row-reverse" : "ml-auto"
+                }`}
               >
                 <div
-                  className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                    isAi ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
+                  className={`size-8 rounded-full shrink-0 flex items-center justify-center text-xs font-bold ${
+                    m.sender === "user"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-foreground"
                   }`}
                 >
-                  {isAi ? <Bot className="size-4" /> : <User className="size-4" />}
+                  {m.sender === "user" ? <User className="size-4" /> : <Bot className="size-4" />}
                 </div>
 
-                <div
-                  className={`relative max-w-[85%] rounded-2xl p-3 text-sm shadow-sm ${
-                    isAi
-                      ? "rounded-bl-none border border-border bg-card text-foreground"
-                      : "rounded-br-none bg-primary text-primary-foreground"
-                  }`}
-                >
-                  {m.imageUrl && (
-                    <div className="mb-2 overflow-hidden rounded-xl border border-border/50">
-                      <img src={m.imageUrl} alt="مرفق" className="max-h-60 w-full object-cover" />
+                <div className="space-y-2 max-w-[85%]">
+                  {m.images && m.images.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {m.images.map((img, i) => (
+                        <img
+                          key={i}
+                          src={img}
+                          alt="مرفق"
+                          className="size-20 rounded-lg object-cover ring-1 ring-border"
+                        />
+                      ))}
                     </div>
                   )}
-                  <p className="whitespace-pre-wrap leading-relaxed">{m.text}</p>
+
                   <div
-                    className={`mt-1 flex items-center justify-between text-[10px] ${
-                      isAi ? "text-muted-foreground" : "text-primary-foreground/70"
+                    className={`p-3.5 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${
+                      m.sender === "user"
+                        ? "bg-primary text-primary-foreground rounded-tr-none"
+                        : "bg-card border border-border text-foreground rounded-tl-none shadow-sm"
                     }`}
                   >
-                    <span>{m.time}</span>
-                    {isAi && (
-                      <button
-                        onClick={() => {
-                          navigator.clipboard.writeText(m.text);
-                          toast.success("تم نسخ الإجابة");
-                        }}
-                        className="hover:text-primary"
-                        title="نسخ"
-                      >
-                        <Copy className="size-3" />
-                      </button>
-                    )}
+                    {m.text}
                   </div>
+                  <span className="text-[10px] text-muted-foreground block px-1">{m.time}</span>
                 </div>
               </div>
-            );
-          })}
+            ))}
 
-          {loading && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Bot className="size-4 animate-bounce text-primary" />
-              <span>{isGeneratingImage ? "جاري رسم وتصميم الصورة... أبشر في ثواني 🎨" : "جاري التفكير وتحضير الإجابة... أبشر يا بطل ✨"}</span>
-            </div>
-          )}
-          <div ref={endRef} />
-        </div>
-
-        {/* صندوق الإدخال وإرسال الرسائل */}
-        <div className="mt-2 rounded-2xl border border-border bg-card p-2 shadow-sm">
-          {/* بانر تنبيهي إذا كان وضع تصميم الصور مفعلاً */}
-          {isGeneratingImage && (
-            <div className="mb-2 flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200">
-              <div className="flex items-center gap-1.5">
-                <Palette className="size-4 text-amber-600 dark:text-amber-400" />
-                <span><strong>وضع تصميم الصور مفعّل 🎨:</strong> اكتب وصف الصورة وسيتم رسمها لك فوراً.</span>
+            {loading && (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground animate-pulse p-2">
+                <Sparkles className="size-4 text-primary animate-spin" />
+                <span>جاري التفكير وتحضير الإجابة... أبشر يا بطل ✨</span>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsGeneratingImage(false)}
-                className="font-bold text-amber-700 hover:underline dark:text-amber-300"
-              >
-                إلغاء
-              </button>
-            </div>
-          )}
-
-          {selectedImage && (
-            <div className="relative mb-2 inline-block">
-              <img src={selectedImage} alt="معاينة" className="size-16 rounded-lg object-cover ring-1 ring-border" />
-              <button
-                onClick={() => setSelectedImage(null)}
-                className="absolute -left-1 -top-1 rounded-full bg-destructive p-0.5 text-white"
-                title="إلغاء المرفق"
-              >
-                <X className="size-3" />
-              </button>
-            </div>
-          )}
-
-          <div className="flex items-end gap-1.5">
-            {/* مدخل رفع الصور أو الفيديو */}
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept="image/*,video/*"
-              className="hidden"
-              onChange={handleMediaSelect}
-            />
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-9 shrink-0 text-muted-foreground hover:text-foreground"
-              onClick={() => fileInputRef.current?.click()}
-              title="ارفع صورة مسألة أو فيديو للشرح"
-            >
-              <ImagePlus className="size-5" />
-            </Button>
-
-            {/* زر مولد وتصميم الصور */}
-            <Button
-              type="button"
-              size="icon"
-              variant={isGeneratingImage ? "default" : "ghost"}
-              className={`size-9 shrink-0 transition-all ${
-                isGeneratingImage
-                  ? "bg-amber-500 text-white shadow-md hover:bg-amber-600 ring-2 ring-amber-400/50 animate-pulse"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-              onClick={() => setIsGeneratingImage(!isGeneratingImage)}
-              title={isGeneratingImage ? "إلغاء وضع تصميم الصور" : "تفعيل وضع تصميم ورسم الصور 🎨"}
-            >
-              <Palette className="size-5" />
-            </Button>
-
-            {/* زر المايك للإملاء الصوتي */}
-            <Button
-              type="button"
-              size="icon"
-              variant={isListening ? "default" : "ghost"}
-              className={`size-9 shrink-0 transition-all ${
-                isListening
-                  ? "bg-destructive text-destructive-foreground animate-pulse shadow-md"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-              onClick={toggleListening}
-              title={isListening ? "إيقاف المايك" : "تحدث بالصوت (إملاء صوتي) 🎙️"}
-            >
-              {isListening ? <MicOff className="size-5" /> : <Mic className="size-5" />}
-            </Button>
-
-            {/* خانة الكتابة تدعم سطر جديد بالموبايل ولا ترسل إلا بالزر */}
-            <Textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                  e.preventDefault();
-                  handleSend();
-                }
-              }}
-              placeholder={
-                isGeneratingImage
-                  ? "اكتب وصف الصورة بالتفصيل ليتم رسمها..."
-                  : "اسألني عن مسألة، كود، تلخيص درس، أو كتاب..."
-              }
-              className="min-h-[40px] max-h-28 resize-none border-0 bg-transparent p-2 text-sm focus-visible:ring-0 leading-relaxed"
-              rows={1}
-            />
-
-            {/* زر الإرسال الأساسي */}
-            <Button
-              type="button"
-              size="icon"
-              disabled={loading || (!input.trim() && !selectedImage)}
-              onClick={() => handleSend()}
-              className="size-9 shrink-0 rounded-xl"
-              title="إرسال"
-            >
-              <Send className="size-4" />
-            </Button>
+            )}
+            <div ref={endRef} />
           </div>
-        </div>
+
+          {/* إدخال الرسائل */}
+          <footer className="p-4 border-t border-border bg-card/50 backdrop-blur">
+            {/* عرض مصغرات الملفات المختارة */}
+            {selectedImages.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-2 p-2 bg-muted/40 rounded-lg">
+                {selectedImages.map((img, idx) => (
+                  <div key={idx} className="relative inline-block">
+                    <img src={img} alt="مرفق" className="size-14 rounded-md object-cover ring-1 ring-border" />
+                    <button
+                      type="button"
+                      onClick={() => setSelectedImages((prev) => prev.filter((_, i) => i !== idx))}
+                      className="absolute -top-1 -right-1 bg-destructive text-white rounded-full p-0.5"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-end gap-2 bg-background border border-border rounded-xl p-2 focus-within:ring-2 focus-within:ring-primary/20">
+              <input
+                type="file"
+                ref={fileInputRef}
+                multiple
+                accept="image/*,video/*,.pdf"
+                className="hidden"
+                onChange={handleMediaSelect}
+              />
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={() => fileInputRef.current?.click()}
+                title="إرفاق صور متعددة، فيديو، أو ملفات"
+              >
+                <Paperclip className="size-5 text-muted-foreground" />
+              </Button>
+
+              <Button
+                type="button"
+                size="icon"
+                variant={isListening ? "default" : "ghost"}
+                onClick={toggleListening}
+                title="تسجيل صوتي"
+              >
+                {isListening ? <MicOff className="size-5 text-destructive" /> : <Mic className="size-5 text-muted-foreground" />}
+              </Button>
+
+              <Textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                  }
+                }}
+                placeholder="اسألني عن مسألة، كود، تلخيص درس، أو كتاب... (أو ارفع صور وملفات)"
+                className="min-h-[40px] max-h-32 resize-none border-0 bg-transparent p-2 text-sm focus-visible:ring-0 leading-relaxed"
+                rows={1}
+              />
+
+              <Button
+                type="button"
+                size="icon"
+                disabled={loading || (!input.trim() && selectedImages.length === 0)}
+                onClick={() => handleSend()}
+              >
+                <Send className="size-4" />
+              </Button>
+            </div>
+          </footer>
+        </main>
       </div>
     </AppShell>
   );
