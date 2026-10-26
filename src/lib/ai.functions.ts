@@ -7,8 +7,18 @@ export const askAiAssistant = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        message: z.string().trim().min(1).max(50_000),
+        message: z.string().trim().min(1).max(100_000),
         imagesBase64: z.array(z.string()).optional().default([]),
+        fileAttachments: z
+          .array(
+            z.object({
+              name: z.string(),
+              type: z.string(),
+              content: z.string().optional(),
+            })
+          )
+          .optional()
+          .default([]),
         history: z
           .array(
             z.object({
@@ -35,8 +45,9 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const message = data.message.trim();
     const lowerMsg = message.toLowerCase();
     const images = data.imagesBase64 || [];
+    const files = data.fileAttachments || [];
 
-    // جلب سياق المنصة
+    // سياق المنصة
     const [coursesRes, booksRes, teachersRes, materialsRes, profileRes] =
       await Promise.all([
         supabase.from("courses").select("title, description").limit(50),
@@ -45,7 +56,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
         supabase.from("materials").select("title").limit(50),
         supabase
           .from("profiles")
-          .select("name, phone")
+          .select("name, phone, role")
           .eq("id", userId)
           .maybeSingle(),
       ]);
@@ -60,68 +71,60 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       .map((b) => `- كتاب: "${b.title}" (${b.subject || ""})`)
       .join("\n");
     const availableTeachers = (teachersRes.data ?? [])
-      .map((t) => `- مدرس: ${t.name} (مادة: ${t.subject})`)
-      .join("\n");
-    const availableFiles = (materialsRes.data ?? [])
-      .map((m) => `- ملف: "${m.title}"`)
+      .map((t) => `- مدرس: ${t.name} (${t.subject})`)
       .join("\n");
 
     const platformContext = `
-محتويات المنصة الحالية:
+محتويات المنصة:
 المدرسون: ${availableTeachers || "لا يوجد"}
 الكورسات: ${availableCourses || "لا توجد"}
 الكتب: ${availableBooks || "لا توجد"}
-الملفات: ${availableFiles || "لا توجد"}
 `;
 
-    // تسجيل النشاط
-    let queryType = "استفسارات عامة";
-    if (lowerMsg.includes("حل") || lowerMsg.includes("مسألة") || images.length > 0) {
-      queryType = "حل مسائل وتحليل وسائط";
-    } else if (lowerMsg.includes("لخص") || lowerMsg.includes("شرح") || lowerMsg.includes("pdf")) {
-      queryType = "شرح وتلخيص";
-    }
-
+    // توثيق النشاط
     try {
       await supabase.from("activity").insert({
         user_id: userId,
         event: "ai_chat",
-        detail: `[${queryType}]: ${message.slice(0, 120)}`,
+        detail: `استفسار: ${message.slice(0, 100)}`,
       });
-
-      if (lowerMsg.includes("كتاب") || lowerMsg.includes("مذكرة")) {
-        const queryWords = lowerMsg
-          .split(/\s+/)
-          .filter((w) => w.length > 2 && !["كتاب", "مذكرة", "عايز"].includes(w));
-        const allBooks = booksRes.data ?? [];
-        const hasSimilar = allBooks.some((b) =>
-          queryWords.some((word) => (b.title || "").toLowerCase().includes(word))
-        );
-
-        if (!hasSimilar) {
-          await supabase.from("direct_messages").insert({
-            student_id: userId,
-            sender_id: userId,
-            from_admin: false,
-            text: `📢 [طلب كتاب غير متوفر]: الطالب "${studentName}" (${studentPhone}) طلب: "${message}".`,
-          });
-        }
-      }
-    } catch (err) {
-      console.warn("Activity log skipped:", err);
+    } catch (e) {
+      console.warn("Log skipped:", e);
     }
 
-    const SYSTEM_PROMPT = `أنت "المساعد الذكي لمنصتك" — رفيق دراسي ذكي لطلاب منصة "منصتك".
+    // إعداد الـ System Prompt
+    const SYSTEM_PROMPT = `أنت "ابو العريف" — الرفيق الدراسي الذكي لمنصة "منصتك".
 اسم الطالب: "${studentName}".
-أسلوبك: مصري ودود ("يا بطل"، "من عيوني"، "أبشر"). ترد بلغة السؤال دائماً.
-قاعدة أساسية حول الصور:
-- أنت لا تقوم بتوليد أو رسم صور كملفات صور أبداً.
-- إذا طلب المستخدم رسم أو تصميم صورة، اشرح له بلطف أنك محلل دراسي ومساعد أكاديمي لا تولد صوراً، وأعطه Prompt (وصف إنجليزي دقيق واحترافي) يمكنه نسخه واستخدامه في أدوات توليد الصور مثل Midjourney أو DALL-E أو FLUX.
-- لديك قدرة كاملة على فحص وتحليل الصور المتعددة والمستندات والـ PDF وتلخيصها واستخراج النصوص منها وشرح المسائل بدقة.
+أسلوبك: مصري أكاديمي، مشجع وواضح ومنظم جداً.
+
+قواعد تنسيق الردود الإلزامية:
+1. عند كتابة الأكواد (HTML, CSS, JS, Python أو غيرها):
+   - ضع الكود أولاً كاملاً في Markdown Code Block (\`\`\`html ... \`\`\`) ليتمكن المستخدم من نسخه بضغطة زر.
+   - لا تخلط الشرح داخل الكود أبداً.
+   - اكتب الشرح والتوضيح في قسم منفصل بعد الكود تحت عنوان: "📌 الشرح والتوضيح:".
+   - اثناء حل المسائل والقوانين يكون برده المساله محلوله في مربع قابل للنسخ وبعد كده الشرح يكون تحتيها
+2. في حل المسائل العلمية (رياضيات، فيزياء، كيمياء):
+   - اكتب القانون والمعطيات أولاً.
+   - خطوات الحل خطوة بخطوة بالترتيب.
+   - النتيجة النهائية واضحة في مربع أو سطر مستقل.
+3. بخصوص الصور:
+   - أنت لا ترسم ولا تولد صوراً كملفات صور.
+   - إذا طُلب منك تصميم صورة، اقترح على الطالب Prompt إنجليزي دقيق واحترافي لنسخه واستخدامه في أدوات التوليد.
+4. بخصوص المستندات والمرفقات:
+   - حلل ملفات الـ PDF والصور والفيديوهات المرفقة واشرحها ولخصها بتفصيل وافٍ.
 
 ${platformContext}`;
 
-    // 1) محاولة Gemini (يدعم نصوص + صور متعددة حتى بعدد كبير)
+    // إعداد نص الملفات إن وجدت
+    let finalPrompt = message;
+    if (files.length > 0) {
+      const filesContext = files
+        .map((f) => `\n[مرفق ملف: ${f.name} (${f.type})]\n${f.content || ""}`)
+        .join("\n---\n");
+      finalPrompt = `${filesContext}\n\nسؤال المستخدم: ${message}`;
+    }
+
+    // 1) تجربة Gemini
     if (geminiKey) {
       try {
         const contents: any[] = [];
@@ -132,9 +135,7 @@ ${platformContext}`;
           });
         }
 
-        const currentParts: any[] = [{ text: message }];
-
-        // إضافة الصور المرفوعة (حتى 20 صورة)
+        const currentParts: any[] = [{ text: finalPrompt }];
         for (const imgBase64 of images) {
           const match = imgBase64.match(
             /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/
@@ -180,7 +181,7 @@ ${platformContext}`;
       }
     }
 
-    // 2) محاولة Groq (احتياطي سريع جداً للنصوص)
+    // 2) تجربة Groq
     if (groqKey) {
       try {
         const groqMessages = [
@@ -189,7 +190,7 @@ ${platformContext}`;
             role: h.role,
             content: h.content,
           })),
-          { role: "user", content: message },
+          { role: "user", content: finalPrompt },
         ];
 
         const groqModels = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"];
@@ -224,7 +225,7 @@ ${platformContext}`;
       }
     }
 
-    // 3) الخيار الاحتياطي
+    // 3) الاحتياطي
     if (fallbackKey) {
       try {
         const fallbackRes = await fetch(
@@ -243,7 +244,7 @@ ${platformContext}`;
                   role: h.role,
                   content: h.content,
                 })),
-                { role: "user", content: message },
+                { role: "user", content: finalPrompt },
               ],
             }),
           }
@@ -260,7 +261,6 @@ ${platformContext}`;
     }
 
     return {
-      reply:
-        "أبشر يا غالي! جاري مراجعة إعدادات المفاتيح، تأكد من صحة GEMINI_API_KEY أو GROQ_API_KEY في السيرفر.",
+      reply: "أهلاً بك يا غالي! جاري مراجعة المشكله ، حاول بعد قليل.",
     };
   });
