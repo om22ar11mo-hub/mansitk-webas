@@ -7,9 +7,8 @@ export const askAiAssistant = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        message: z.string().trim().min(1).max(20_000),
-        imageBase64: z.string().optional(),
-        mode: z.enum(["chat", "image"]).default("chat"),
+        message: z.string().trim().min(1).max(50_000),
+        imagesBase64: z.array(z.string()).optional().default([]),
         history: z
           .array(
             z.object({
@@ -35,79 +34,9 @@ export const askAiAssistant = createServerFn({ method: "POST" })
 
     const message = data.message.trim();
     const lowerMsg = message.toLowerCase();
-    const isVision = Boolean(data.imageBase64);
+    const images = data.imagesBase64 || [];
 
-    const isImageRequest =
-      data.mode === "image" ||
-      /(ارسم|صمم|توليد|رسم|اعمل|هات|طلع)\s+(صورة|صور|رسمة)|(generate|draw|create)\s+(an?\s+)?image/i.test(
-        lowerMsg
-      );
-
-    // 1) توليد الصور الاحترافي عبر FLUX مع تحسين البرومبت بالذكاء الاصطناعي
-    if (isImageRequest) {
-      try {
-        await supabase.from("activity").insert({
-          user_id: userId,
-          event: "ai_image",
-          detail: message.slice(0, 150),
-        });
-
-        let englishPrompt = message;
-
-        // ترجمة وتحسين الطلب عبر Groq لضمان مطابقة الصورة بنسبة 100%
-        if (groqKey) {
-          try {
-            const promptRes = await fetch(
-              "https://api.groq.com/openai/v1/chat/completions",
-              {
-                method: "POST",
-                headers: {
-                  Authorization: `Bearer ${groqKey}`,
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                  model: "openai/gpt-oss-120b",
-                  messages: [
-                    {
-                      role: "system",
-                      content:
-                        "You are an expert prompt engineer for FLUX AI image generation. Convert the user prompt into a vivid, descriptive, high-detail English image prompt (photorealistic, 8k, detailed lighting, sharp focus). Output ONLY the English prompt in one sentence, with no conversational filler or quotes.",
-                    },
-                    { role: "user", content: message },
-                  ],
-                }),
-              }
-            );
-
-            if (promptRes.ok) {
-              const pJson = await promptRes.json();
-              const genP = pJson?.choices?.[0]?.message?.content?.trim();
-              if (genP && genP.length > 5) {
-                englishPrompt = genP;
-              }
-            }
-          } catch (e) {
-            console.warn("Groq prompt enhancer skipped:", e);
-          }
-        }
-
-        const cleanPrompt = encodeURIComponent(englishPrompt);
-        const seed = Math.floor(Math.random() * 999999);
-        const imageUrl = `https://image.pollinations.ai/prompt/${cleanPrompt}?model=flux&width=1024&height=1024&nologo=true&seed=${seed}`;
-
-        return {
-          reply: `أبشر يا بطل! صممت لك الصورة المطلوبة بدقة عالية 🎨:\n\n*(الوصف الدقيق: ${englishPrompt})*`,
-          imageUrl,
-        };
-      } catch (e) {
-        console.error("Image generation error:", e);
-        return {
-          reply: "حصل خطأ أثناء معالجة الصورة، جرب مرة ثانية.",
-        };
-      }
-    }
-
-    // 2) جلب سياق المنصة للشات
+    // جلب سياق المنصة
     const [coursesRes, booksRes, teachersRes, materialsRes, profileRes] =
       await Promise.all([
         supabase.from("courses").select("title, description").limit(50),
@@ -138,21 +67,19 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       .join("\n");
 
     const platformContext = `
-محتويات المنصة:
+محتويات المنصة الحالية:
 المدرسون: ${availableTeachers || "لا يوجد"}
 الكورسات: ${availableCourses || "لا توجد"}
 الكتب: ${availableBooks || "لا توجد"}
 الملفات: ${availableFiles || "لا توجد"}
 `;
 
-    // 3) تصنيف وتوثيق النشاط
+    // تسجيل النشاط
     let queryType = "استفسارات عامة";
-    if (lowerMsg.includes("حل") || lowerMsg.includes("مسألة") || isVision) {
-      queryType = "حل مسائل وتمارين";
-    } else if (lowerMsg.includes("لخص") || lowerMsg.includes("شرح")) {
+    if (lowerMsg.includes("حل") || lowerMsg.includes("مسألة") || images.length > 0) {
+      queryType = "حل مسائل وتحليل وسائط";
+    } else if (lowerMsg.includes("لخص") || lowerMsg.includes("شرح") || lowerMsg.includes("pdf")) {
       queryType = "شرح وتلخيص";
-    } else if (lowerMsg.includes("كود") || lowerMsg.includes("برمجة")) {
-      queryType = "برمجة";
     }
 
     try {
@@ -184,13 +111,17 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       console.warn("Activity log skipped:", err);
     }
 
-    const SYSTEM_PROMPT = `أنت "المساعد الذكي لمنصتك" — رفيق دراسي لطلاب منصة "منصتك".
+    const SYSTEM_PROMPT = `أنت "المساعد الذكي لمنصتك" — رفيق دراسي ذكي لطلاب منصة "منصتك".
 اسم الطالب: "${studentName}".
-أسلوبك: مصري ودود ("يا بطل"، "من عيوني"). إذا سأل بالفصحى أو الإنجليزية، ترد بلغته.
-محتويات المنصة:
+أسلوبك: مصري ودود ("يا بطل"، "من عيوني"، "أبشر"). ترد بلغة السؤال دائماً.
+قاعدة أساسية حول الصور:
+- أنت لا تقوم بتوليد أو رسم صور كملفات صور أبداً.
+- إذا طلب المستخدم رسم أو تصميم صورة، اشرح له بلطف أنك محلل دراسي ومساعد أكاديمي لا تولد صوراً، وأعطه Prompt (وصف إنجليزي دقيق واحترافي) يمكنه نسخه واستخدامه في أدوات توليد الصور مثل Midjourney أو DALL-E أو FLUX.
+- لديك قدرة كاملة على فحص وتحليل الصور المتعددة والمستندات والـ PDF وتلخيصها واستخراج النصوص منها وشرح المسائل بدقة.
+
 ${platformContext}`;
 
-    // 4) شات Gemini
+    // 1) محاولة Gemini (يدعم نصوص + صور متعددة حتى بعدد كبير)
     if (geminiKey) {
       try {
         const contents: any[] = [];
@@ -203,8 +134,9 @@ ${platformContext}`;
 
         const currentParts: any[] = [{ text: message }];
 
-        if (isVision && data.imageBase64) {
-          const match = data.imageBase64.match(
+        // إضافة الصور المرفوعة (حتى 20 صورة)
+        for (const imgBase64 of images) {
+          const match = imgBase64.match(
             /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/
           );
           if (match) {
@@ -219,8 +151,8 @@ ${platformContext}`;
 
         contents.push({ role: "user", parts: currentParts });
 
-        const geminiChatModels = ["gemini-3-flash-preview", "gemini-3.8-flash"];
-        for (const model of geminiChatModels) {
+        const geminiModels = ["gemini-3-flash-preview", "gemini-1.5-flash"];
+        for (const model of geminiModels) {
           try {
             const res = await fetch(
               `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
@@ -248,7 +180,7 @@ ${platformContext}`;
       }
     }
 
-    // 5) شات Groq الاحتياطي
+    // 2) محاولة Groq (احتياطي سريع جداً للنصوص)
     if (groqKey) {
       try {
         const groqMessages = [
@@ -260,7 +192,7 @@ ${platformContext}`;
           { role: "user", content: message },
         ];
 
-        const groqModels = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+        const groqModels = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"];
         for (const model of groqModels) {
           try {
             const groqRes = await fetch(
@@ -270,7 +202,6 @@ ${platformContext}`;
                 headers: {
                   Authorization: `Bearer ${groqKey}`,
                   "Content-Type": "application/json",
-                  "User-Agent": "Mozilla/5.0",
                 },
                 body: JSON.stringify({
                   model,
@@ -293,7 +224,7 @@ ${platformContext}`;
       }
     }
 
-    // 6) خيار Lovable الاحتياطي
+    // 3) الخيار الاحتياطي
     if (fallbackKey) {
       try {
         const fallbackRes = await fetch(
@@ -330,6 +261,6 @@ ${platformContext}`;
 
     return {
       reply:
-        "أبشر يا غالي! جاري ربط المساعد الذكي، هراجع المشكله وحاول بعد شويه.",
+        "أبشر يا غالي! جاري مراجعة إعدادات المفاتيح، تأكد من صحة GEMINI_API_KEY أو GROQ_API_KEY في السيرفر.",
     };
   });
