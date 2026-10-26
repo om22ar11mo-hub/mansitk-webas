@@ -26,7 +26,6 @@ export const askAiAssistant = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    // قراءة المفاتيح بأي صيغة في بيئة العمل
     const geminiKey =
       process.env["GEMINI_API_KEY"] || process.env["VITE_GEMINI_API_KEY"];
     const groqKey =
@@ -38,15 +37,21 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const lowerMsg = message.toLowerCase();
     const isVision = Boolean(data.imageBase64);
 
-    // التعرف التلقائي على طلبات توليد ورسم الصور
     const isImageRequest =
       data.mode === "image" ||
-      /(ارسم|صمم|توليد|رسم|اعمل|طلع)\s+(صورة|صور|رسمة)|(generate|draw|create)\s+(an?\s+)?image/i.test(
+      /(ارسم|صمم|توليد|رسم|اعمل|هات|طلع)\s+(صورة|صور|رسمة)|(generate|draw|create)\s+(an?\s+)?image/i.test(
         lowerMsg
       );
 
-    // 1) وضع توليد وتصميم الصور (محرك Flux عالي الجودة ومجاني تماماً)
+    // 1) توليد الصور عبر Google Gemini الرسمي
     if (isImageRequest) {
+      if (!geminiKey) {
+        return {
+          reply:
+            "توليد الصور عبر Gemini يحتاج إضافة GEMINI_API_KEY في إعدادات البيئة (Secrets).",
+        };
+      }
+
       try {
         await supabase.from("activity").insert({
           user_id: userId,
@@ -54,29 +59,71 @@ export const askAiAssistant = createServerFn({ method: "POST" })
           detail: message.slice(0, 150),
         });
 
-        // تنظيف النص لتركيز الوصف لمحرك الصور
-        const cleanPrompt = message
-          .replace(/^(ارسم|صمم|عايز صورة|اعمل صورة|draw|generate image)\s*:?/i, "")
-          .trim() || message;
+        const imagePrompt = `High quality, detailed, realistic illustration matching this exact user description: "${message}". Avoid generic artifacts. Return an image.`;
 
-        const encodedPrompt = encodeURIComponent(cleanPrompt);
-        const freeImageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=1024&height=1024&model=flux&nologo=true&seed=${Math.floor(
-          Math.random() * 1000000
-        )}`;
+        const imageModels = [
+          "gemini-3.1-flash-image",
+          "gemini-3-pro-image",
+          "gemini-2.5-flash-image",
+        ];
+
+        for (const model of imageModels) {
+          try {
+            const geminiImgRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  contents: [
+                    {
+                      role: "user",
+                      parts: [{ text: imagePrompt }],
+                    },
+                  ],
+                  generationConfig: {
+                    responseModalities: ["TEXT", "IMAGE"],
+                  },
+                }),
+              }
+            );
+
+            if (!geminiImgRes.ok) continue;
+
+            const resJson = await geminiImgRes.json();
+            const parts = resJson?.candidates?.[0]?.content?.parts ?? [];
+
+            // استخراج بيانات الصورة المرجعة
+            const imgPart = parts.find(
+              (p: any) => p.inlineData || p.inline_data
+            );
+            const inlineData = imgPart?.inlineData ?? imgPart?.inline_data;
+
+            if (inlineData?.data) {
+              const mime = inlineData.mimeType || inlineData.mime_type || "image/png";
+              return {
+                reply: "أبشر يا فنان! صممت لك الصورة بدقة عبر Gemini حسب طلبك بالضبط 🎨:",
+                imageUrl: `data:${mime};base64,${inlineData.data}`,
+              };
+            }
+          } catch (modelErr) {
+            console.error(`Gemini image model ${model} error:`, modelErr);
+          }
+        }
 
         return {
-          reply: "أبشر يا فنان! صممت لك الصورة اللي طلبتها بالظبط، شوف كدة وقولي رأيك 🎨:",
-          imageUrl: freeImageUrl,
+          reply:
+            "حاولت توليد الصورة عبر Gemini لكن لم أحصل على ملف الصورة المطلوب، تأكد من تفعيل صلاحية توليد الصور على مفتاحك.",
         };
       } catch (e) {
-        console.error("Image generation error:", e);
+        console.error("Gemini image generation fatal error:", e);
         return {
-          reply: "أبشر يا حبيبي، حصل ضغط بسيط أثناء معالجة الصورة، جرب تاني ومن عيوني!",
+          reply: "حصل خطأ أثناء معالجة الصورة عبر Gemini، جرب مرة ثانية.",
         };
       }
     }
 
-    // 2) جلب محتويات المنصة لتغذية الـ AI
+    // 2) جلب سياق المنصة للشات
     const [coursesRes, booksRes, teachersRes, materialsRes, profileRes] =
       await Promise.all([
         supabase.from("courses").select("title, description").limit(50),
@@ -107,47 +154,21 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       .join("\n");
 
     const platformContext = `
-محتويات منصتك التعليمية المتوفرة حالياً:
-المدرسون المسجلون:
-${availableTeachers || "لا يوجد مدرسون حالياً"}
-
-الكورسات المتوفرة:
-${availableCourses || "لا توجد كورسات حالياً"}
-
-الكتب والمذكرات المتوفرة:
-${availableBooks || "لا توجد كتب حالياً"}
-
-الملفات الإضافية:
-${availableFiles || "لا توجد ملفات حالياً"}
+محتويات المنصة:
+المدرسون: ${availableTeachers || "لا يوجد"}
+الكورسات: ${availableCourses || "لا توجد"}
+الكتب: ${availableBooks || "لا توجد"}
+الملفات: ${availableFiles || "لا توجد"}
 `;
 
-    // 3) تصنيف السؤال وتسجيل النشاط
-    let queryType = "كلام عام واستفسارات";
-    if (
-      lowerMsg.includes("حل") ||
-      lowerMsg.includes("مسألة") ||
-      lowerMsg.includes("معادلة") ||
-      isVision
-    ) {
+    // 3) تصنيف وتوثيق النشاط
+    let queryType = "استفسارات عامة";
+    if (lowerMsg.includes("حل") || lowerMsg.includes("مسألة") || isVision) {
       queryType = "حل مسائل وتمارين";
-    } else if (
-      lowerMsg.includes("لخص") ||
-      lowerMsg.includes("شرح") ||
-      lowerMsg.includes("درس")
-    ) {
-      queryType = "شرح وتلخيص دروس";
-    } else if (
-      lowerMsg.includes("كود") ||
-      lowerMsg.includes("برمجة") ||
-      lowerMsg.includes("code")
-    ) {
-      queryType = "أكواد وبرمجة";
-    } else if (
-      lowerMsg.includes("كتاب") ||
-      lowerMsg.includes("كورس") ||
-      lowerMsg.includes("مذكرة")
-    ) {
-      queryType = "استفسار عن محتوى المنصة";
+    } else if (lowerMsg.includes("لخص") || lowerMsg.includes("شرح")) {
+      queryType = "شرح وتلخيص";
+    } else if (lowerMsg.includes("كود") || lowerMsg.includes("برمجة")) {
+      queryType = "برمجة";
     }
 
     try {
@@ -157,26 +178,16 @@ ${availableFiles || "لا توجد ملفات حالياً"}
         detail: `[${queryType}]: ${message.slice(0, 120)}`,
       });
 
-      // التحقق من الكتب غير المتوفرة لإبلاغ الإدارة
-      const isAskingBook =
-        lowerMsg.includes("كتاب") ||
-        lowerMsg.includes("مذكرة") ||
-        lowerMsg.includes("ملخص");
-      if (isAskingBook) {
+      if (lowerMsg.includes("كتاب") || lowerMsg.includes("مذكرة")) {
         const queryWords = lowerMsg
           .split(/\s+/)
-          .filter(
-            (w) =>
-              w.length > 2 &&
-              !["كتاب", "مذكرة", "عايز", "عاوز", "فين"].includes(w)
-          );
+          .filter((w) => w.length > 2 && !["كتاب", "مذكرة", "عايز"].includes(w));
         const allBooks = booksRes.data ?? [];
-        const hasSimilarBook = allBooks.some((b) => {
-          const titleLower = (b.title || "").toLowerCase();
-          return queryWords.some((word) => titleLower.includes(word));
-        });
+        const hasSimilar = allBooks.some((b) =>
+          queryWords.some((word) => (b.title || "").toLowerCase().includes(word))
+        );
 
-        if (!hasSimilarBook) {
+        if (!hasSimilar) {
           await supabase.from("direct_messages").insert({
             student_id: userId,
             sender_id: userId,
@@ -186,22 +197,16 @@ ${availableFiles || "لا توجد ملفات حالياً"}
         }
       }
     } catch (err) {
-      console.warn("Activity logging skipped:", err);
+      console.warn("Activity log skipped:", err);
     }
 
-    const SYSTEM_PROMPT = `أنت "المساعد الذكي لمنصتك" — رفيق دراسي حقيقي وخبير لطلاب منصة "منصتك".
+    const SYSTEM_PROMPT = `أنت "المساعد الذكي لمنصتك" — رفيق دراسي لطلاب منصة "منصتك".
 اسم الطالب: "${studentName}".
-أسلوبك:
-- أسلوب مصري مهذب وودود ومشجع ("يا بطل"، "من عيوني"، "هظبطهالك في ثواني").
-- إذا سأل الطالب بالفصحى أو بالإنجليزية، ترد بنفس لغته.
-- تعرف كل ما يوجد على المنصة:
-${platformContext}
+أسلوبك: مصري ودود ("يا بطل"، "من عيوني"). إذا سأل بالفصحى أو الإنجليزية، ترد بلغته.
+محتويات المنصة:
+${platformContext}`;
 
-قاعدة هامة عند السؤال عن الكتب:
-1. إذا وجد كتاب مشابه، اقترحه بلطف.
-2. إذا لم تجد أي كتاب مشابه، وضح له أن الكتاب غير متوفر حالياً وتم إبلاغ الإدارة لتوفيره فوراً.`;
-
-    // 4) المحاولة الأولى: Google Gemini (بالموديل الفعال gemini-3-flash-preview)
+    // 4) شات Gemini
     if (geminiKey) {
       try {
         const contents: any[] = [];
@@ -228,44 +233,38 @@ ${platformContext}
           }
         }
 
-        contents.push({
-          role: "user",
-          parts: currentParts,
-        });
+        contents.push({ role: "user", parts: currentParts });
 
-        // الموديلات الفعالة بالترتيب
-        const geminiModels = ["gemini-3-flash-preview", "gemini-3.8-flash"];
-        for (const model of geminiModels) {
+        const geminiChatModels = ["gemini-3-flash-preview", "gemini-3.8-flash"];
+        for (const model of geminiChatModels) {
           try {
-            const geminiRes = await fetch(
+            const res = await fetch(
               `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
               {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                  system_instruction: {
-                    parts: [{ text: SYSTEM_PROMPT }],
-                  },
+                  system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
                   contents,
                 }),
               }
             );
 
-            if (geminiRes.ok) {
-              const resJson = await geminiRes.json();
+            if (res.ok) {
+              const resJson = await res.json();
               const reply = resJson?.candidates?.[0]?.content?.parts?.[0]?.text;
               if (reply) return { reply };
             }
           } catch {
-            // تجربة الموديل التالي
+            continue;
           }
         }
-      } catch (geminiError) {
-        console.error("Gemini failed, switching to Groq:", geminiError);
+      } catch (geminiErr) {
+        console.error("Gemini chat error:", geminiErr);
       }
     }
 
-    // 5) المحاولة الثانية: Groq الفائق السرعة بموديل openai/gpt-oss-120b
+    // 5) شات Groq
     if (groqKey) {
       try {
         const groqMessages = [
@@ -278,7 +277,6 @@ ${platformContext}
         ];
 
         const groqModels = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"];
-
         for (const model of groqModels) {
           try {
             const groqRes = await fetch(
@@ -303,15 +301,15 @@ ${platformContext}
               if (reply) return { reply };
             }
           } catch {
-            // تجربة الموديل البديل
+            continue;
           }
         }
-      } catch (groqError) {
-        console.error("Groq failed:", groqError);
+      } catch (groqErr) {
+        console.error("Groq chat error:", groqErr);
       }
     }
 
-    // 6) خيار بديل أخير
+    // 6) خيار احتياطي
     if (fallbackKey) {
       try {
         const fallbackRes = await fetch(
