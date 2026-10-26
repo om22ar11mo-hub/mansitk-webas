@@ -151,9 +151,11 @@ export function SectionTitle({ icon, title, action }: { icon: string; title: str
     </div>
   );
 }
+
 function FloatingSpeedDial() {
   const [open, setOpen] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
+  const { isAdmin } = useAuth();
 
   return (
     <>
@@ -161,10 +163,21 @@ function FloatingSpeedDial() {
       {showNotes && <QuickNotes open={showNotes} onClose={() => setShowNotes(false)} />}
 
       <div className="fixed bottom-20 left-4 z-40 flex flex-col items-center gap-2.5">
-        {/* الأزرار المنبثقة عند الضغط */}
         {open && (
           <div className="flex flex-col items-center gap-2.5 transition-all duration-300 animate-in fade-in slide-in-from-bottom-4">
-            {/* 1. زر الملاحظات السريعة */}
+            {/* 1. زر مساعد الإدارة الذكي (خاص بالمشرفين فقط) */}
+            {isAdmin && (
+              <Link
+                to="/admin"
+                onClick={() => setOpen(false)}
+                title="مساعد الإدارة ولوحة التحكم الذكية"
+                className="flex size-11 items-center justify-center rounded-full bg-purple-600 text-white shadow-lg transition-transform hover:scale-110 active:scale-95 ring-2 ring-purple-400"
+              >
+                <Sparkles className="size-5" />
+              </Link>
+            )}
+
+            {/* 2. زر الملاحظات السريعة */}
             <button
               type="button"
               onClick={() => {
@@ -177,17 +190,17 @@ function FloatingSpeedDial() {
               <NotebookPen className="size-5" />
             </button>
 
-            {/* 2. زر المساعد الذكي */}
+            {/* 3. زر المساعد الذكي للطلاب */}
             <Link
               to="/ai"
               onClick={() => setOpen(false)}
-              title="المساعد الذكي"
+              title="المساعد الذكي «فطين»"
               className="flex size-11 items-center justify-center rounded-full bg-gradient-to-tr from-primary to-accent text-white shadow-lg transition-transform hover:scale-110 active:scale-95"
             >
-              <Sparkles className="size-5" />
+              <Bot className="size-5" />
             </Link>
 
-            {/* 3. زر واتساب الإدارة */}
+            {/* 4. زر واتساب */}
             <a
               href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent("السلام عليكم، محتاج مساعدة في منصتك 👋")}`}
               target="_blank"
@@ -202,7 +215,6 @@ function FloatingSpeedDial() {
           </div>
         )}
 
-        {/* الزر الرئيسي الذي يتحول لـ X */}
         <button
           type="button"
           onClick={() => setOpen(!open)}
