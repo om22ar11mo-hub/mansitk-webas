@@ -43,15 +43,8 @@ export const askAiAssistant = createServerFn({ method: "POST" })
         lowerMsg
       );
 
-    // 1) توليد الصور عبر Google Gemini الرسمي
+    // 1) توليد الصور الاحترافي عبر FLUX مع تحسين البرومبت بالذكاء الاصطناعي
     if (isImageRequest) {
-      if (!geminiKey) {
-        return {
-          reply:
-            "توليد الصور عبر Gemini يحتاج إضافة GEMINI_API_KEY في إعدادات البيئة (Secrets).",
-        };
-      }
-
       try {
         await supabase.from("activity").insert({
           user_id: userId,
@@ -59,66 +52,57 @@ export const askAiAssistant = createServerFn({ method: "POST" })
           detail: message.slice(0, 150),
         });
 
-        const imagePrompt = `High quality, detailed, realistic illustration matching this exact user description: "${message}". Avoid generic artifacts. Return an image.`;
+        let englishPrompt = message;
 
-        const imageModels = [
-          "gemini-3.1-flash-image",
-          "gemini-3-pro-image",
-          "gemini-2.5-flash-image",
-        ];
-
-        for (const model of imageModels) {
+        // ترجمة وتحسين الطلب عبر Groq لضمان مطابقة الصورة بنسبة 100%
+        if (groqKey) {
           try {
-            const geminiImgRes = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
+            const promptRes = await fetch(
+              "https://api.groq.com/openai/v1/chat/completions",
               {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                  Authorization: `Bearer ${groqKey}`,
+                  "Content-Type": "application/json",
+                },
                 body: JSON.stringify({
-                  contents: [
+                  model: "openai/gpt-oss-120b",
+                  messages: [
                     {
-                      role: "user",
-                      parts: [{ text: imagePrompt }],
+                      role: "system",
+                      content:
+                        "You are an expert prompt engineer for FLUX AI image generation. Convert the user prompt into a vivid, descriptive, high-detail English image prompt (photorealistic, 8k, detailed lighting, sharp focus). Output ONLY the English prompt in one sentence, with no conversational filler or quotes.",
                     },
+                    { role: "user", content: message },
                   ],
-                  generationConfig: {
-                    responseModalities: ["TEXT", "IMAGE"],
-                  },
                 }),
               }
             );
 
-            if (!geminiImgRes.ok) continue;
-
-            const resJson = await geminiImgRes.json();
-            const parts = resJson?.candidates?.[0]?.content?.parts ?? [];
-
-            // استخراج بيانات الصورة المرجعة
-            const imgPart = parts.find(
-              (p: any) => p.inlineData || p.inline_data
-            );
-            const inlineData = imgPart?.inlineData ?? imgPart?.inline_data;
-
-            if (inlineData?.data) {
-              const mime = inlineData.mimeType || inlineData.mime_type || "image/png";
-              return {
-                reply: "أبشر يا فنان! صممت لك الصورة بدقة عبر Gemini حسب طلبك بالضبط 🎨:",
-                imageUrl: `data:${mime};base64,${inlineData.data}`,
-              };
+            if (promptRes.ok) {
+              const pJson = await promptRes.json();
+              const genP = pJson?.choices?.[0]?.message?.content?.trim();
+              if (genP && genP.length > 5) {
+                englishPrompt = genP;
+              }
             }
-          } catch (modelErr) {
-            console.error(`Gemini image model ${model} error:`, modelErr);
+          } catch (e) {
+            console.warn("Groq prompt enhancer skipped:", e);
           }
         }
 
+        const cleanPrompt = encodeURIComponent(englishPrompt);
+        const seed = Math.floor(Math.random() * 999999);
+        const imageUrl = `https://image.pollinations.ai/prompt/${cleanPrompt}?model=flux&width=1024&height=1024&nologo=true&seed=${seed}`;
+
         return {
-          reply:
-            "حاولت توليد الصورة عبر Gemini لكن لم أحصل على ملف الصورة المطلوب، تأكد من تفعيل صلاحية توليد الصور على مفتاحك.",
+          reply: `أبشر يا بطل! صممت لك الصورة المطلوبة بدقة عالية 🎨:\n\n*(الوصف الدقيق: ${englishPrompt})*`,
+          imageUrl,
         };
       } catch (e) {
-        console.error("Gemini image generation fatal error:", e);
+        console.error("Image generation error:", e);
         return {
-          reply: "حصل خطأ أثناء معالجة الصورة عبر Gemini، جرب مرة ثانية.",
+          reply: "حصل خطأ أثناء معالجة الصورة، جرب مرة ثانية.",
         };
       }
     }
@@ -264,7 +248,7 @@ ${platformContext}`;
       }
     }
 
-    // 5) شات Groq
+    // 5) شات Groq الاحتياطي
     if (groqKey) {
       try {
         const groqMessages = [
@@ -276,7 +260,7 @@ ${platformContext}`;
           { role: "user", content: message },
         ];
 
-        const groqModels = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"];
+        const groqModels = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
         for (const model of groqModels) {
           try {
             const groqRes = await fetch(
@@ -309,7 +293,7 @@ ${platformContext}`;
       }
     }
 
-    // 6) خيار احتياطي
+    // 6) خيار Lovable الاحتياطي
     if (fallbackKey) {
       try {
         const fallbackRes = await fetch(
@@ -346,6 +330,6 @@ ${platformContext}`;
 
     return {
       reply:
-        "أبشر يا غالي! جاري ربط المساعد الذكي، اتأكد من صحة المفاتيح وهيرد عليك فوراً.",
+        "أبشر يا غالي! جاري ربط المساعد الذكي، هراجع المشكله وحاول بعد شويه.",
     };
   });
