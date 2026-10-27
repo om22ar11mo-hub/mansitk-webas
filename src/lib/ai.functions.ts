@@ -146,7 +146,8 @@ ${platformContext}`;
 
         contents.push({ role: "user", parts: currentParts });
 
-        const geminiModels = ["gemini-3-flash-preview", "gemini-1.5-flash"];
+        const geminiModels = ["gemini-3-flash-preview"];
+
         for (const model of geminiModels) {
           try {
             const res = await fetch(
