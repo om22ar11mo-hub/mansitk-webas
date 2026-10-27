@@ -17,6 +17,7 @@ import {
   MicOff,
   FileText,
   Video,
+  Code2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
@@ -28,7 +29,7 @@ import { useAuth } from "@/hooks/use-auth";
 export const Route = createFileRoute("/_authenticated/ai")({
   head: () => ({
     meta: [
-      { title: "المساعد الذكي «ابو العُريف» | منصتك" },
+      { title: "المساعد الذكي «أبو العُريف» | منصتك" },
       { name: "description", content: "رفيقك الدراسي لشرح الدروس والمسائل والأكواد وتلخيص الملفات." },
     ],
   }),
@@ -58,7 +59,59 @@ interface ChatSession {
   messages: ChatMessage[];
 }
 
-const STORAGE_KEY = "mansitk_ai_chat_sessions_v3";
+const STORAGE_KEY = "mansitk_ai_chat_sessions_v4";
+
+// مكون لعرض محتوى الرسالة وتقسيم الأكواد في مربعات قابلة للنسخ
+function FormattedMessageContent({ text }: { text: string }) {
+  const parts = text.split(/(```[\s\S]*?```)/g);
+
+  const copyBlock = (code: string) => {
+    navigator.clipboard.writeText(code);
+    toast.success("تم نسخ الكود بنجاح!");
+  };
+
+  return (
+    <div className="space-y-3 text-sm leading-relaxed">
+      {parts.map((part, index) => {
+        if (part.startsWith("```") && part.endsWith("```")) {
+          const lines = part.slice(3, -3).trim().split("\n");
+          const firstLine = lines[0].trim();
+          const hasLang = /^[a-zA-Z0-9_-]+$/.test(firstLine);
+          const lang = hasLang ? firstLine : "code";
+          const codeBody = hasLang ? lines.slice(1).join("\n") : lines.join("\n");
+
+          return (
+            <div key={index} className="my-2 overflow-hidden rounded-xl border border-border/80 bg-zinc-950 text-zinc-100 shadow-md">
+              <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900/90 px-3 py-1.5 text-xs text-zinc-400">
+                <span className="flex items-center gap-1.5 font-mono">
+                  <Code2 className="size-3.5 text-primary" />
+                  {lang}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => copyBlock(codeBody)}
+                  className="flex items-center gap-1 rounded px-2 py-0.5 hover:bg-zinc-800 text-zinc-300 hover:text-white transition-colors"
+                >
+                  <Copy className="size-3.5" />
+                  نسخ الكود
+                </button>
+              </div>
+              <pre className="p-3 font-mono text-xs overflow-x-auto text-left dir-ltr" dir="ltr">
+                <code>{codeBody}</code>
+              </pre>
+            </div>
+          );
+        }
+
+        return (
+          <p key={index} className="whitespace-pre-wrap leading-relaxed">
+            {part}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
 
 function AiChatPage() {
   const { profile } = useAuth();
@@ -122,7 +175,7 @@ function AiChatPage() {
     const welcomeMsg: ChatMessage = {
       id: "welcome-" + newId,
       sender: "ai",
-      text: `أهلاً بك، أنا رفيقك «ابو العُريف».\nتستطيع أن تسألني عن أي سؤال أو مسألة في الرياضيات، الفيزياء، الكيمياء، أو البرمجة. كما يمكنك رفع أي صورة، ملف PDF، أو فيديو وسألخصه لك وأشرحه معك خطوة بخطوة.`,
+      text: `أهلاً بك، أنا رفيقك «أبو العُريف».\nتستطيع أن تسألني عن أي سؤال أو مسألة، رياضة، فيزياء، كيمياء، أو برمجة... وأستطيع أن أجيبك عنها. كما يمكنك رفع أي صورة، ملف PDF، أو فيديو وسألخصه لك وأشرحه معك خطوة بخطوة وحلله لك.`,
       time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
     };
 
@@ -156,7 +209,34 @@ function AiChatPage() {
     }
   };
 
-  // معالجة اختيار الملفات وقراءتها
+  // استخراج النص الحقيقي من ملف PDF باستخدام pdfjs-dist
+  const extractPdfText = async (file: File): Promise<string> => {
+    try {
+      const pdfjs = await import("pdfjs-dist");
+      const workerUrl = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+      let fullText = "";
+
+      const maxPages = Math.min(pdf.numPages, 30);
+      for (let i = 1; i <= maxPages; i++) {
+        const page = await pdf.getPage(i);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items
+          .map((item: any) => item.str || "")
+          .join(" ");
+        fullText += `\n[صفحة ${i}]:\n${pageText}\n`;
+      }
+      return fullText.trim();
+    } catch (err) {
+      console.error("PDF parse error:", err);
+      return `[تعذر قراءة نصوص ملف الـ PDF: ${file.name}]`;
+    }
+  };
+
+  // معالجة اختيار الملفات وقراءتها بدقة
   const handleMediaSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
@@ -175,17 +255,29 @@ function AiChatPage() {
           }
         };
         reader.readAsDataURL(file);
+      } else if (file.type.includes("pdf") || file.name.endsWith(".pdf")) {
+        toast.info(`جاري قراءة صفحات PDF: ${file.name}...`);
+        const extracted = await extractPdfText(file);
+        setAttachedFiles((prev) => [
+          ...prev,
+          {
+            id: fileId,
+            name: file.name,
+            type: "pdf",
+            content: extracted.slice(0, 35000),
+          },
+        ]);
+        toast.success(`تم استخراج نصوص: ${file.name}`);
       } else if (file.type.startsWith("video/")) {
-        // قراءة الفيديو واستخراج لقطة توضيحية منه
-        toast.info(`جاري فحص الفيديو: ${file.name}`);
+        toast.info(`جاري معالجة الفيديو: ${file.name}...`);
         const video = document.createElement("video");
         video.src = URL.createObjectURL(file);
         video.muted = true;
         video.currentTime = 1;
         video.onseeked = () => {
           const canvas = document.createElement("canvas");
-          canvas.width = video.videoWidth || 640;
-          canvas.height = video.videoHeight || 360;
+          canvas.width = Math.min(video.videoWidth || 640, 800);
+          canvas.height = Math.min(video.videoHeight || 360, 450);
           const ctx = canvas.getContext("2d");
           if (ctx) {
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -197,22 +289,22 @@ function AiChatPage() {
                 name: file.name,
                 type: "video",
                 preview: frameData,
-                content: `[فيديو مرفق: ${file.name}، المدة: ${Math.round(video.duration || 0)} ثانية]`,
+                content: `[فيديو مرفق باسم "${file.name}"، مدته التقريبية ${Math.round(video.duration || 0)} ثانية]`,
               },
             ]);
+            toast.success(`تم إرفاق الفيديو: ${file.name}`);
           }
           URL.revokeObjectURL(video.src);
         };
       } else {
-        // ملف نصي أو PDF
         const reader = new FileReader();
         reader.onload = () => {
           const text = (reader.result as string) || "";
           setAttachedFiles((prev) => [
             ...prev,
-            { id: fileId, name: file.name, type: "pdf", content: text.slice(0, 15000) },
+            { id: fileId, name: file.name, type: "pdf", content: text.slice(0, 20000) },
           ]);
-          toast.success(`تم استلام ملف: ${file.name}`);
+          toast.success(`تم إرفاق الملف: ${file.name}`);
         };
         reader.readAsText(file);
       }
@@ -224,7 +316,7 @@ function AiChatPage() {
   const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
-    toast.success("تم نسخ النص بنجاح!");
+    toast.success("تم نسخ الرد بالكامل!");
     setTimeout(() => setCopiedId(null), 2000);
   };
 
@@ -313,7 +405,7 @@ function AiChatPage() {
 
       const res = await callAi({
         data: {
-          message: textToSend || "يرجى شرح المرفقات",
+          message: textToSend || "يرجى فحص وشرح المرفقات المرفقة بالتفصيل وبشكل منظم.",
           imagesBase64: imagesPayload,
           fileAttachments: filesPayload,
           history: historyPayload,
@@ -336,11 +428,19 @@ function AiChatPage() {
 
   return (
     <AppShell>
-      <div className="flex h-[calc(100vh-4rem)] max-w-7xl mx-auto overflow-hidden">
-        {/* السجل الجانبي */}
+      <div className="relative flex h-[calc(100vh-10rem)] max-w-5xl mx-auto overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        {/* خلفية معتمة للموبايل والتابلت عند فتح السجل */}
+        {showHistory && (
+          <div
+            onClick={() => setShowHistory(false)}
+            className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs md:hidden"
+          />
+        )}
+
+        {/* السجل الجانبي - مظبوط متجاوب */}
         <aside
-          className={`fixed inset-y-0 right-0 z-40 w-72 bg-card border-l border-border p-4 transition-transform duration-200 md:static md:translate-x-0 ${
-            showHistory ? "translate-x-0" : "translate-x-full md:translate-x-0"
+          className={`fixed inset-y-0 right-0 z-50 w-72 bg-card border-l border-border p-4 transition-transform duration-200 md:static md:z-0 md:translate-x-0 ${
+            showHistory ? "translate-x-0 shadow-2xl" : "translate-x-full md:translate-x-0"
           }`}
         >
           <div className="flex items-center justify-between mb-4">
@@ -348,12 +448,17 @@ function AiChatPage() {
               <History className="size-4 text-primary" />
               سجل المحادثات
             </h2>
-            <Button size="icon" variant="ghost" onClick={startNewChat} title="محادثة جديدة">
-              <Plus className="size-4" />
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button size="icon" variant="ghost" className="size-8" onClick={startNewChat} title="محادثة جديدة">
+                <Plus className="size-4" />
+              </Button>
+              <Button size="icon" variant="ghost" className="size-8 md:hidden" onClick={() => setShowHistory(false)}>
+                <X className="size-4" />
+              </Button>
+            </div>
           </div>
 
-          <div className="space-y-1.5 overflow-y-auto max-h-[calc(100vh-10rem)]">
+          <div className="space-y-1.5 overflow-y-auto max-h-[calc(100vh-14rem)]">
             {sessions.map((s) => (
               <div
                 key={s.id}
@@ -362,7 +467,7 @@ function AiChatPage() {
                   setMessages(s.messages);
                   setShowHistory(false);
                 }}
-                className={`group flex items-center justify-between p-2 rounded-lg cursor-pointer text-xs transition-colors ${
+                className={`group flex items-center justify-between p-2 rounded-xl cursor-pointer text-xs transition-colors ${
                   s.id === activeSessionId
                     ? "bg-primary/10 text-primary font-medium"
                     : "hover:bg-muted text-muted-foreground"
@@ -381,15 +486,15 @@ function AiChatPage() {
         </aside>
 
         {/* مساحة الدردشة */}
-        <main className="flex-1 flex flex-col h-full bg-background relative min-w-0">
-          {/* شريط علوي متناسق للموبايل والكمبيوتر */}
-          <header className="h-14 border-b border-border flex items-center justify-between px-3 sm:px-4 bg-card/60 backdrop-blur shrink-0">
+        <main className="flex-1 flex flex-col h-full bg-background/50 relative min-w-0">
+          {/* شريط علوي متناسق */}
+          <header className="h-14 border-b border-border flex items-center justify-between px-3 sm:px-4 bg-card/80 backdrop-blur shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="size-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
                 <Bot className="size-5" />
               </div>
               <div className="min-w-0">
-                <h1 className="font-bold text-sm leading-tight truncate">المساعد «فطين»</h1>
+                <h1 className="font-bold text-sm leading-tight truncate">المساعد «أبو العُريف»</h1>
                 <p className="text-[11px] text-muted-foreground truncate">رفيقك لشرح الدروس والمسائل والأكواد</p>
               </div>
             </div>
@@ -423,48 +528,52 @@ function AiChatPage() {
                   className={`size-8 rounded-full shrink-0 flex items-center justify-center text-xs font-bold ${
                     m.sender === "user"
                       ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-foreground"
+                      : "bg-muted text-foreground border border-border"
                   }`}
                 >
                   {m.sender === "user" ? <User className="size-4" /> : <Bot className="size-4" />}
                 </div>
 
-                <div className="space-y-1.5 max-w-[85%] sm:max-w-[80%]">
+                <div className="space-y-1.5 max-w-[88%] sm:max-w-[82%]">
                   {/* عرض المرفقات في الرسالة */}
                   {m.attachments && m.attachments.length > 0 && (
                     <div className="flex flex-wrap gap-2 mb-1">
                       {m.attachments.map((att) => (
                         <div
                           key={att.id}
-                          className="flex items-center gap-1.5 p-1.5 bg-muted/80 rounded-lg border border-border text-xs"
+                          className="flex items-center gap-1.5 p-1.5 bg-muted/90 rounded-lg border border-border text-xs shadow-xs"
                         >
                           {att.type === "image" && att.preview ? (
                             <img src={att.preview} alt="مرفق" className="size-10 rounded object-cover" />
                           ) : att.type === "video" ? (
-                            <Video className="size-4 text-primary" />
+                            <Video className="size-4 text-amber-500" />
                           ) : (
                             <FileText className="size-4 text-primary" />
                           )}
-                          <span className="truncate max-w-[120px]">{att.name}</span>
+                          <span className="truncate max-w-[130px] font-medium">{att.name}</span>
                         </div>
                       ))}
                     </div>
                   )}
 
                   <div
-                    className={`p-3.5 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap relative group ${
+                    className={`p-3.5 rounded-2xl relative group ${
                       m.sender === "user"
-                        ? "bg-primary text-primary-foreground rounded-tr-none"
-                        : "bg-card border border-border text-foreground rounded-tl-none shadow-sm"
+                        ? "bg-primary text-primary-foreground rounded-tr-none text-sm"
+                        : "bg-card border border-border text-foreground rounded-tl-none shadow-xs"
                     }`}
                   >
-                    {m.text}
+                    {m.sender === "ai" ? (
+                      <FormattedMessageContent text={m.text} />
+                    ) : (
+                      <p className="whitespace-pre-wrap leading-relaxed">{m.text}</p>
+                    )}
 
                     {m.sender === "ai" && (
                       <button
                         onClick={() => copyToClipboard(m.text, m.id)}
-                        className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 p-1 rounded bg-muted/70 hover:bg-muted text-muted-foreground transition-all"
-                        title="نسخ الرد"
+                        className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 p-1 rounded-md bg-muted/80 hover:bg-muted text-muted-foreground transition-all"
+                        title="نسخ الرد كاملاً"
                       >
                         {copiedId === m.id ? <Check className="size-3.5 text-green-500" /> : <Copy className="size-3.5" />}
                       </button>
@@ -478,17 +587,16 @@ function AiChatPage() {
             {loading && (
               <div className="flex items-center gap-2 text-xs text-muted-foreground p-2">
                 <Sparkles className="size-4 text-primary animate-spin" />
-                <span>جاري التفكير وتحضير الشرح...</span>
+                <span>أبو العُريف يقوم بتحليل المعطيات وتحضير الشرح...</span>
               </div>
             )}
             <div ref={endRef} />
           </div>
 
-          {/* خانة الإدخال مع عرض المرفقات فوق الكيبورد مباشرة */}
-          <footer className="p-3 sm:p-4 border-t border-border bg-card/60 backdrop-blur">
-            {/* بطاقات المرفقات الحالية فوق حقل الكتابة */}
+          {/* خانة الإدخال مع عرض المرفقات فوق حقل الكتابة مباشرة */}
+          <footer className="p-3 sm:p-4 border-t border-border bg-card/80 backdrop-blur">
             {attachedFiles.length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-2 p-2 bg-muted/50 rounded-xl border border-border/60">
+              <div className="flex flex-wrap gap-2 mb-2 p-2 bg-muted/60 rounded-xl border border-border/80">
                 {attachedFiles.map((file) => (
                   <div
                     key={file.id}
@@ -519,7 +627,7 @@ function AiChatPage() {
                 type="file"
                 ref={fileInputRef}
                 multiple
-                accept="image/*,video/*,.pdf,.txt"
+                accept="image/*,video/*,.pdf,.txt,.doc,.docx"
                 className="hidden"
                 onChange={handleMediaSelect}
               />
@@ -554,7 +662,7 @@ function AiChatPage() {
                     handleSend();
                   }
                 }}
-                placeholder="اسأل أبو العريف عن مسألة، كود، تلخيص درس، أو ارفع ملف..."
+                placeholder="اسأل أبو العُريف عن مسألة، كود، تلخيص، أو ارفع ملف..."
                 className="min-h-[38px] max-h-32 resize-none border-0 bg-transparent p-2 text-sm focus-visible:ring-0 leading-relaxed"
                 rows={1}
               />
