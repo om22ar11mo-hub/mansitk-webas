@@ -59,9 +59,8 @@ interface ChatSession {
   messages: ChatMessage[];
 }
 
-const STORAGE_KEY = "mansitk_ai_chat_sessions_v4";
+const STORAGE_KEY = "mansitk_ai_chat_sessions_v5";
 
-// مكون لعرض محتوى الرسالة وتقسيم الأكواد في مربعات قابلة للنسخ
 function FormattedMessageContent({ text }: { text: string }) {
   const parts = text.split(/(```[\s\S]*?```)/g);
 
@@ -130,29 +129,18 @@ function AiChatPage() {
 
   const callAi = useServerFn(askAiAssistant);
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed: ChatSession[] = JSON.parse(saved);
-        if (parsed.length > 0) {
-          setSessions(parsed);
-          setActiveSessionId(parsed[0].id);
-          setMessages(parsed[0].messages);
-          return;
-        }
-      }
-    } catch (e) {
-      console.error(e);
-    }
-      const startNewChat = () => {
+  const getPersonalizedWelcome = (name?: string) => {
+    const studentName = name?.trim() ? `يا ${name.trim()}` : "";
+    return `أهلاً ${studentName}، أنا رفيقك «أبو العُريف».\nتستطيع أن تسألني عن أي سؤال أو مسألة في الرياضيات، الفيزياء، الكيمياء، أو البرمجة. كما يمكنك رفع أي صورة، ملف PDF، أو فيديو وسألخصه لك وأشرحه معك خطوة بخطوة وحلله لك.`;
+  };
+
+  const startNewChat = (customName?: string) => {
     const newId = Date.now().toString();
-    const studentName = profile?.name ? `يا ${profile.name}` : "بك";
-    
+    const effectiveName = customName || profile?.name;
     const welcomeMsg: ChatMessage = {
       id: "welcome-" + newId,
       sender: "ai",
-      text: `أهلاً ${studentName}، أنا رفيقك «أبو العُريف».\nتستطيع أن تسألني عن أي سؤال أو مسألة، رياضة، فيزياء، كيمياء، أو برمجة... وأستطيع أن أجيبك عنها. كما يمكنك رفع أي صورة، ملف PDF، أو فيديو وسألخصه لك وأشرحه معك خطوة بخطوة وحلله لك.`,
+      text: getPersonalizedWelcome(effectiveName),
       time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
     };
 
@@ -169,6 +157,55 @@ function AiChatPage() {
     setShowHistory(false);
   };
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed: ChatSession[] = JSON.parse(saved);
+        if (parsed.length > 0) {
+          setSessions(parsed);
+          setActiveSessionId(parsed[0].id);
+          setMessages(parsed[0].messages);
+          return;
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    startNewChat();
+  }, []);
+
+  // تحديث رسالة الترحيب باسم المستخدم الحقيقي فور تحميل حسابه
+  useEffect(() => {
+    if (!profile?.name) return;
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id.startsWith("welcome") ? { ...m, text: getPersonalizedWelcome(profile.name) } : m
+      )
+    );
+  }, [profile?.name]);
+
+  useEffect(() => {
+    if (!activeSessionId || messages.length === 0) return;
+    setSessions((prev) => {
+      const updated = prev.map((s) => {
+        if (s.id === activeSessionId) {
+          const firstUserMsg = messages.find((m) => m.sender === "user");
+          const title = firstUserMsg ? firstUserMsg.text.slice(0, 30) : s.title;
+          return { ...s, title, messages };
+        }
+        return s;
+      });
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  }, [messages, activeSessionId]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
 
   const deleteSession = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -187,7 +224,6 @@ function AiChatPage() {
     }
   };
 
-  // استخراج النص الحقيقي من ملف PDF باستخدام pdfjs-dist
   const extractPdfText = async (file: File): Promise<string> => {
     try {
       const pdfjs = await import("pdfjs-dist");
@@ -202,9 +238,7 @@ function AiChatPage() {
       for (let i = 1; i <= maxPages; i++) {
         const page = await pdf.getPage(i);
         const textContent = await page.getTextContent();
-        const pageText = textContent.items
-          .map((item: any) => item.str || "")
-          .join(" ");
+        const pageText = textContent.items.map((item: any) => item.str || "").join(" ");
         fullText += `\n[صفحة ${i}]:\n${pageText}\n`;
       }
       return fullText.trim();
@@ -214,7 +248,6 @@ function AiChatPage() {
     }
   };
 
-  // معالجة اختيار الملفات وقراءتها بدقة
   const handleMediaSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
@@ -247,7 +280,7 @@ function AiChatPage() {
         ]);
         toast.success(`تم استخراج نصوص: ${file.name}`);
       } else if (file.type.startsWith("video/")) {
-        toast.info(`جاري معالجة الفيديو: ${file.name}...`);
+        toast.info(`جاري فحص الفيديو: ${file.name}...`);
         const video = document.createElement("video");
         video.src = URL.createObjectURL(file);
         video.muted = true;
@@ -407,7 +440,6 @@ function AiChatPage() {
   return (
     <AppShell>
       <div className="relative flex h-[calc(100vh-10rem)] max-w-5xl mx-auto overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        {/* خلفية معتمة للموبايل والتابلت عند فتح السجل */}
         {showHistory && (
           <div
             onClick={() => setShowHistory(false)}
@@ -415,7 +447,6 @@ function AiChatPage() {
           />
         )}
 
-        {/* السجل الجانبي - مظبوط متجاوب */}
         <aside
           className={`fixed inset-y-0 right-0 z-50 w-72 bg-card border-l border-border p-4 transition-transform duration-200 md:static md:z-0 md:translate-x-0 ${
             showHistory ? "translate-x-0 shadow-2xl" : "translate-x-full md:translate-x-0"
@@ -427,7 +458,7 @@ function AiChatPage() {
               سجل المحادثات
             </h2>
             <div className="flex items-center gap-1">
-              <Button size="icon" variant="ghost" className="size-8" onClick={startNewChat} title="محادثة جديدة">
+              <Button size="icon" variant="ghost" className="size-8" onClick={() => startNewChat()} title="محادثة جديدة">
                 <Plus className="size-4" />
               </Button>
               <Button size="icon" variant="ghost" className="size-8 md:hidden" onClick={() => setShowHistory(false)}>
@@ -463,9 +494,7 @@ function AiChatPage() {
           </div>
         </aside>
 
-        {/* مساحة الدردشة */}
         <main className="flex-1 flex flex-col h-full bg-background/50 relative min-w-0">
-          {/* شريط علوي متناسق */}
           <header className="h-14 border-b border-border flex items-center justify-between px-3 sm:px-4 bg-card/80 backdrop-blur shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="size-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
@@ -486,14 +515,13 @@ function AiChatPage() {
                 <History className="size-3.5 ml-1" />
                 السجل
               </Button>
-              <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={startNewChat}>
+              <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={() => startNewChat()}>
                 <Plus className="size-3.5 ml-1" />
                 جديد
               </Button>
             </div>
           </header>
 
-          {/* الرسائل */}
           <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
             {messages.map((m) => (
               <div
@@ -513,7 +541,6 @@ function AiChatPage() {
                 </div>
 
                 <div className="space-y-1.5 max-w-[88%] sm:max-w-[82%]">
-                  {/* عرض المرفقات في الرسالة */}
                   {m.attachments && m.attachments.length > 0 && (
                     <div className="flex flex-wrap gap-2 mb-1">
                       {m.attachments.map((att) => (
@@ -571,7 +598,6 @@ function AiChatPage() {
             <div ref={endRef} />
           </div>
 
-          {/* خانة الإدخال مع عرض المرفقات فوق حقل الكتابة مباشرة */}
           <footer className="p-3 sm:p-4 border-t border-border bg-card/80 backdrop-blur">
             {attachedFiles.length > 0 && (
               <div className="flex flex-wrap gap-2 mb-2 p-2 bg-muted/60 rounded-xl border border-border/80">
