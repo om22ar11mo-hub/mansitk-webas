@@ -2,14 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, useRef, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  Sparkles,
   Send,
   Paperclip,
   X,
   Bot,
   User,
   Copy,
-  Check,
   Plus,
   History,
   Trash2,
@@ -59,7 +57,7 @@ interface ChatSession {
   messages: ChatMessage[];
 }
 
-const STORAGE_KEY = "mansitk_ai_chat_sessions_v5";
+const STORAGE_KEY = "mansitk_ai_chat_sessions_v6";
 
 function FormattedMessageContent({ text }: { text: string }) {
   const parts = text.split(/(```[\s\S]*?```)/g);
@@ -122,7 +120,6 @@ function AiChatPage() {
   const [isListening, setIsListening] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
@@ -175,7 +172,7 @@ function AiChatPage() {
     startNewChat();
   }, []);
 
-  // تحديث رسالة الترحيب باسم المستخدم الحقيقي فور تحميل حسابه
+  // تحديث الترحيب فور تحميل اسم المستخدم الفعلي من البروفايل
   useEffect(() => {
     if (!profile?.name) return;
     setMessages((prev) =>
@@ -224,11 +221,11 @@ function AiChatPage() {
     }
   };
 
+  // استخراج نصوص PDF بطريقة متوافقة تماماً مع الـ Vite Build
   const extractPdfText = async (file: File): Promise<string> => {
     try {
       const pdfjs = await import("pdfjs-dist");
-      const workerUrl = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+      pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
       const arrayBuffer = await file.arrayBuffer();
       const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
@@ -241,10 +238,10 @@ function AiChatPage() {
         const pageText = textContent.items.map((item: any) => item.str || "").join(" ");
         fullText += `\n[صفحة ${i}]:\n${pageText}\n`;
       }
-      return fullText.trim();
+      return fullText.trim() || `[ملف PDF يحتوي على صفحات ممسوحة ضوئياً: ${file.name}]`;
     } catch (err) {
-      console.error("PDF parse error:", err);
-      return `[تعذر قراءة نصوص ملف الـ PDF: ${file.name}]`;
+      console.warn("PDF parse fallback:", err);
+      return `[ملف PDF مرفق باسم: ${file.name}]`;
     }
   };
 
@@ -322,13 +319,6 @@ function AiChatPage() {
     }
 
     if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  const copyToClipboard = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    toast.success("تم نسخ الرد بالكامل!");
-    setTimeout(() => setCopiedId(null), 2000);
   };
 
   const toggleListening = () => {
@@ -452,8 +442,8 @@ function AiChatPage() {
             showHistory ? "translate-x-0 shadow-2xl" : "translate-x-full md:translate-x-0"
           }`}
         >
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-bold flex items-center gap-2 text-foreground text-sm">
+          <div className="flex items-center justify-between pb-3 border-b border-border">
+            <h2 className="text-sm font-bold flex items-center gap-2">
               <History className="size-4 text-primary" />
               سجل المحادثات
             </h2>
@@ -467,30 +457,33 @@ function AiChatPage() {
             </div>
           </div>
 
-          <div className="space-y-1.5 overflow-y-auto max-h-[calc(100vh-14rem)]">
-            {sessions.map((s) => (
-              <div
-                key={s.id}
-                onClick={() => {
-                  setActiveSessionId(s.id);
-                  setMessages(s.messages);
-                  setShowHistory(false);
-                }}
-                className={`group flex items-center justify-between p-2 rounded-xl cursor-pointer text-xs transition-colors ${
-                  s.id === activeSessionId
-                    ? "bg-primary/10 text-primary font-medium"
-                    : "hover:bg-muted text-muted-foreground"
-                }`}
-              >
-                <span className="truncate flex-1">{s.title || "محادثة"}</span>
-                <button
-                  onClick={(e) => deleteSession(s.id, e)}
-                  className="opacity-0 group-hover:opacity-100 p-1 hover:text-destructive transition-opacity"
+          <div className="mt-3 space-y-1.5 overflow-y-auto max-h-[calc(100%-4rem)]">
+            {sessions.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-6">لا توجد محادثات سابقة</p>
+            ) : (
+              sessions.map((s) => (
+                <div
+                  key={s.id}
+                  onClick={() => {
+                    setActiveSessionId(s.id);
+                    setMessages(s.messages);
+                    setShowHistory(false);
+                  }}
+                  className={`group flex items-center justify-between p-2.5 rounded-xl cursor-pointer text-xs transition-colors ${
+                    s.id === activeSessionId ? "bg-primary/15 text-primary font-bold" : "hover:bg-muted"
+                  }`}
                 >
-                  <Trash2 className="size-3.5" />
-                </button>
-              </div>
-            ))}
+                  <span className="truncate flex-1">{s.title}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => deleteSession(s.id, e)}
+                    className="opacity-0 group-hover:opacity-100 p-1 hover:text-destructive transition-opacity"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+              ))
+            )}
           </div>
         </aside>
 
@@ -501,17 +494,20 @@ function AiChatPage() {
                 <Bot className="size-5" />
               </div>
               <div className="min-w-0">
-                <h1 className="font-bold text-sm leading-tight truncate">المساعد «أبو العُريف»</h1>
-                <p className="text-[11px] text-muted-foreground truncate">رفيقك لشرح الدروس والمسائل والأكواد</p>
+                <h1 className="font-bold text-sm truncate flex items-center gap-1.5">
+                  أبو العُريف
+                  <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded-full">
+                    المساعد الدراسي
+                  </span>
+                </h1>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  شرح وحل مسائل وأكواد وتلخيص ملفات
+                </p>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 px-2.5 text-xs md:hidden"
-                onClick={() => setShowHistory(!showHistory)}
-              >
+
+            <div className="flex items-center gap-1.5">
+              <Button variant="ghost" size="sm" className="h-8 px-2.5 text-xs md:hidden" onClick={() => setShowHistory(true)}>
                 <History className="size-3.5 ml-1" />
                 السجل
               </Button>
@@ -526,15 +522,11 @@ function AiChatPage() {
             {messages.map((m) => (
               <div
                 key={m.id}
-                className={`flex gap-2.5 max-w-3xl ${
-                  m.sender === "user" ? "mr-auto flex-row-reverse" : "ml-auto"
-                }`}
+                className={`flex gap-3 text-sm ${m.sender === "user" ? "flex-row-reverse" : "flex-row"}`}
               >
                 <div
-                  className={`size-8 rounded-full shrink-0 flex items-center justify-center text-xs font-bold ${
-                    m.sender === "user"
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-foreground border border-border"
+                  className={`size-8 rounded-xl flex items-center justify-center shrink-0 ${
+                    m.sender === "user" ? "bg-primary text-primary-foreground" : "bg-primary/15 text-primary"
                   }`}
                 >
                   {m.sender === "user" ? <User className="size-4" /> : <Bot className="size-4" />}
@@ -544,55 +536,44 @@ function AiChatPage() {
                   {m.attachments && m.attachments.length > 0 && (
                     <div className="flex flex-wrap gap-2 mb-1">
                       {m.attachments.map((att) => (
-                        <div
-                          key={att.id}
-                          className="flex items-center gap-1.5 p-1.5 bg-muted/90 rounded-lg border border-border text-xs shadow-xs"
-                        >
-                          {att.type === "image" && att.preview ? (
-                            <img src={att.preview} alt="مرفق" className="size-10 rounded object-cover" />
-                          ) : att.type === "video" ? (
-                            <Video className="size-4 text-amber-500" />
-                          ) : (
-                            <FileText className="size-4 text-primary" />
+                        <div key={att.id} className="relative rounded-lg overflow-hidden border border-border bg-muted/40 p-1.5 text-xs flex items-center gap-1.5 max-w-xs">
+                          {att.type === "image" && att.preview && (
+                            <img src={att.preview} alt={att.name} className="size-10 object-cover rounded" />
                           )}
-                          <span className="truncate max-w-[130px] font-medium">{att.name}</span>
+                          {att.type === "pdf" && <FileText className="size-5 text-red-500 shrink-0" />}
+                          {att.type === "video" && <Video className="size-5 text-blue-500 shrink-0" />}
+                          <span className="truncate">{att.name}</span>
                         </div>
                       ))}
                     </div>
                   )}
 
                   <div
-                    className={`p-3.5 rounded-2xl relative group ${
+                    className={`rounded-2xl p-3.5 shadow-xs ${
                       m.sender === "user"
-                        ? "bg-primary text-primary-foreground rounded-tr-none text-sm"
-                        : "bg-card border border-border text-foreground rounded-tl-none shadow-xs"
+                        ? "bg-primary text-primary-foreground rounded-tr-xs"
+                        : "bg-card border border-border text-foreground rounded-tl-xs"
                     }`}
                   >
-                    {m.sender === "ai" ? (
-                      <FormattedMessageContent text={m.text} />
-                    ) : (
-                      <p className="whitespace-pre-wrap leading-relaxed">{m.text}</p>
-                    )}
-
-                    {m.sender === "ai" && (
-                      <button
-                        onClick={() => copyToClipboard(m.text, m.id)}
-                        className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 p-1 rounded-md bg-muted/80 hover:bg-muted text-muted-foreground transition-all"
-                        title="نسخ الرد كاملاً"
-                      >
-                        {copiedId === m.id ? <Check className="size-3.5 text-green-500" /> : <Copy className="size-3.5" />}
-                      </button>
-                    )}
+                    <FormattedMessageContent text={m.text} />
                   </div>
-                  <span className="text-[10px] text-muted-foreground block px-1">{m.time}</span>
+
+                  <span className="text-[10px] text-muted-foreground block px-1">
+                    {m.time}
+                  </span>
                 </div>
               </div>
             ))}
 
             {loading && (
-              <div className="flex items-center gap-2 text-xs text-muted-foreground p-2">
-                <Sparkles className="size-4 text-primary animate-spin" />
-                <span>أبو العُريف يقوم بتحليل المعطيات وتحضير الشرح...</span>
+              <div className="flex gap-3 text-sm">
+                <div className="size-8 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                  <Bot className="size-4" />
+                </div>
+                <div className="bg-card border border-border rounded-2xl p-3.5 shadow-xs flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="size-2 rounded-full bg-primary animate-ping" />
+                  أبو العُريف يحلل طلبك خطوة بخطوة...
+                </div>
               </div>
             )}
             <div ref={endRef} />
@@ -601,60 +582,53 @@ function AiChatPage() {
           <footer className="p-3 sm:p-4 border-t border-border bg-card/80 backdrop-blur">
             {attachedFiles.length > 0 && (
               <div className="flex flex-wrap gap-2 mb-2 p-2 bg-muted/60 rounded-xl border border-border/80">
-                {attachedFiles.map((file) => (
-                  <div
-                    key={file.id}
-                    className="flex items-center gap-2 p-1.5 bg-background rounded-lg border border-border shadow-xs text-xs"
-                  >
-                    {file.type === "image" && file.preview ? (
-                      <img src={file.preview} alt="معاينة" className="size-8 rounded object-cover" />
-                    ) : file.type === "video" ? (
-                      <Video className="size-4 text-amber-500" />
-                    ) : (
-                      <FileText className="size-4 text-primary" />
-                    )}
-                    <span className="truncate max-w-[140px] font-medium">{file.name}</span>
+                {attachedFiles.map((f) => (
+                  <div key={f.id} className="relative flex items-center gap-1.5 bg-background px-2.5 py-1.5 rounded-lg border text-xs shadow-xs">
+                    {f.type === "image" && <span className="text-primary font-bold">🖼️</span>}
+                    {f.type === "pdf" && <FileText className="size-3.5 text-red-500" />}
+                    {f.type === "video" && <Video className="size-3.5 text-blue-500" />}
+                    <span className="truncate max-w-[140px]">{f.name}</span>
                     <button
                       type="button"
-                      onClick={() => setAttachedFiles((prev) => prev.filter((f) => f.id !== file.id))}
-                      className="text-muted-foreground hover:text-destructive p-0.5"
+                      onClick={() => setAttachedFiles((prev) => prev.filter((x) => x.id !== f.id))}
+                      className="text-muted-foreground hover:text-destructive ml-1"
                     >
-                      <X className="size-3.5" />
+                      <X className="size-3" />
                     </button>
                   </div>
                 ))}
               </div>
             )}
 
-            <div className="flex items-end gap-1.5 bg-background border border-border rounded-2xl p-1.5 sm:p-2 focus-within:ring-2 focus-within:ring-primary/20">
+            <div className="flex items-end gap-2">
               <input
                 type="file"
                 ref={fileInputRef}
                 multiple
-                accept="image/*,video/*,.pdf,.txt,.doc,.docx"
+                accept="image/*,.pdf,video/*,text/*"
                 className="hidden"
                 onChange={handleMediaSelect}
               />
               <Button
                 type="button"
+                variant="outline"
                 size="icon"
-                variant="ghost"
-                className="size-9 shrink-0 text-muted-foreground hover:text-foreground"
+                className="size-10 shrink-0 rounded-xl"
                 onClick={() => fileInputRef.current?.click()}
-                title="إرفاق صور، PDF، أو فيديو"
+                title="إرفاق صور أو PDF أو فيديو"
               >
-                <Paperclip className="size-4.5" />
+                <Paperclip className="size-4" />
               </Button>
 
               <Button
                 type="button"
+                variant="outline"
                 size="icon"
-                variant={isListening ? "default" : "ghost"}
-                className="size-9 shrink-0 text-muted-foreground"
+                className={`size-10 shrink-0 rounded-xl ${isListening ? "border-destructive text-destructive" : ""}`}
                 onClick={toggleListening}
-                title="تسجيل صوتي"
+                title="إملاء صوتي"
               >
-                {isListening ? <MicOff className="size-4.5 text-destructive" /> : <Mic className="size-4.5" />}
+                {isListening ? <MicOff className="size-4 animate-pulse" /> : <Mic className="size-4" />}
               </Button>
 
               <Textarea
@@ -666,17 +640,16 @@ function AiChatPage() {
                     handleSend();
                   }
                 }}
-                placeholder="اسأل أبو العُريف عن مسألة، كود، تلخيص، أو ارفع ملف..."
-                className="min-h-[38px] max-h-32 resize-none border-0 bg-transparent p-2 text-sm focus-visible:ring-0 leading-relaxed"
+                placeholder="اسأل أبو العُريف عن أي مسألة أو كود أو اطلب تلخيص مرفقاتك..."
+                className="min-h-10 max-h-32 resize-none text-xs rounded-xl"
                 rows={1}
               />
 
               <Button
                 type="button"
-                size="icon"
-                className="size-9 shrink-0"
-                disabled={loading || (!input.trim() && attachedFiles.length === 0)}
                 onClick={handleSend}
+                disabled={loading || (!input.trim() && attachedFiles.length === 0)}
+                className="size-10 shrink-0 rounded-xl"
               >
                 <Send className="size-4" />
               </Button>
