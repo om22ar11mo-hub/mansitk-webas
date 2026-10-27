@@ -433,3 +433,89 @@ export function AdminAiUsage() {
     </div>
   );
 }
+import { askAdminAiAssistant } from "@/lib/admin-ai.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { Bot, Sparkles, Send } from "lucide-react";
+
+export function AdminAiAssistantBox() {
+  const [query, setQuery] = useState("");
+  const [chatLog, setChatLog] = useState<{ role: "user" | "assistant"; text: string }[]>([
+    {
+      role: "assistant",
+      text: "مرحباً يا فندم! أنا مساعد الإدارة الذكي. اكتب لي اسم أي طالب أو اسألني عن أي تفاصيل أو نشاط في المنصة وسأجيبك فوراً.",
+    },
+  ]);
+  const [loading, setLoading] = useState(false);
+  const callAdminAi = useServerFn(askAdminAiAssistant);
+
+  const handleSend = async () => {
+    if (!query.trim() || loading) return;
+    const userText = query.trim();
+    setChatLog((prev) => [...prev, { role: "user", text: userText }]);
+    setQuery("");
+    setLoading(true);
+
+    try {
+      const res = await callAdminAi({
+        data: {
+          message: userText,
+          history: chatLog.map((m) => ({ role: m.role, content: m.text })),
+        },
+      });
+      setChatLog((prev) => [...prev, { role: "assistant", text: res.reply }]);
+    } catch {
+      toast.error("تعذر جلب البيانات من المساعد الإداري");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4 shadow-card space-y-4">
+      <div className="flex items-center gap-2 border-b border-border pb-3">
+        <div className="flex size-9 items-center justify-center rounded-xl bg-purple-600 text-white">
+          <Bot className="size-5" />
+        </div>
+        <div>
+          <h3 className="font-extrabold text-sm">مساعد الإدارة الذكي</h3>
+          <p className="text-xs text-muted-foreground">استعلام فوري عن الطلاب، النشاط، والبيانات</p>
+        </div>
+      </div>
+
+      <div className="max-h-96 min-h-60 overflow-y-auto space-y-3 p-2 bg-muted/30 rounded-xl">
+        {chatLog.map((m, idx) => (
+          <div
+            key={idx}
+            className={`p-3 rounded-xl text-xs leading-relaxed max-w-[85%] whitespace-pre-wrap ${
+              m.role === "user"
+                ? "bg-purple-600 text-white mr-auto"
+                : "bg-background border border-border text-foreground ml-auto"
+            }`}
+          >
+            {m.text}
+          </div>
+        ))}
+        {loading && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground p-2">
+            <Sparkles className="size-4 text-purple-600 animate-spin" />
+            <span>جاري استخراج بيانات المنصة...</span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleSend()}
+          placeholder="مثال: هاتلي تفاصيل الطالب عمر، دخل امتى وعمل إيه؟"
+          className="text-xs h-10"
+        />
+        <Button onClick={handleSend} disabled={loading || !query.trim()} className="h-10 px-4 bg-purple-600 hover:bg-purple-700">
+          <Send className="size-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
