@@ -24,8 +24,7 @@ export function PdfViewer({ url }: { url: string }) {
     (async () => {
       try {
         const pdfjs = await import("pdfjs-dist");
-        const workerUrl = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-        pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+   pdfjs.GlobalWorkerOptions.workerSrc =      `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
         const task = pdfjs.getDocument({
           url,
