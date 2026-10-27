@@ -46,7 +46,6 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const images = data.imagesBase64 || [];
     const files = data.fileAttachments || [];
 
-    // سياق المنصة المحدث
     const [coursesRes, booksRes, teachersRes, profileRes] =
       await Promise.all([
         supabase.from("courses").select("title, description").limit(50),
@@ -59,7 +58,9 @@ export const askAiAssistant = createServerFn({ method: "POST" })
           .maybeSingle(),
       ]);
 
-    const studentName = profileRes.data?.name || "طالب";
+    // الاسم الحقيقي المسجل في المنصة
+    const rawName = profileRes.data?.name?.trim();
+    const studentName = rawName || "يا بطل";
 
     const availableCourses = (coursesRes.data ?? [])
       .map((c) => `- كورس: "${c.title}"`)
@@ -78,7 +79,6 @@ export const askAiAssistant = createServerFn({ method: "POST" })
 الكتب: ${availableBooks || "لا توجد"}
 `;
 
-    // توثيق النشاط
     try {
       await supabase.from("activity").insert({
         user_id: userId,
@@ -90,8 +90,9 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     }
 
     const SYSTEM_PROMPT = `أنت "أبو العُريف" — الرفيق الدراسي الذكي لمنصة "منصتك".
-اسم الطالب: "${studentName}".
-أسلوبك: مصري أكاديمي، مشجع ومحفز وواضح ومنظم جداً.
+اسم الشخص الذي تحدثه: "${studentName}".
+ناديه دائماً باسمه المسجل ("${studentName}") في ردودك، ولا تقل له كلمة "طالب" أبداً.
+أسلوبك: مصري أكاديمي، مشجع ومحفز وواضح ومنظم جداً وودود.
 
 قواعد التنسيق الإلزامية:
 1. عند كتابة الأكواد (HTML, CSS, JS, Python أو غيرها):
@@ -99,17 +100,16 @@ export const askAiAssistant = createServerFn({ method: "POST" })
    - لا تخلط الشرح داخل الكود أبداً.
    - اكتب الشرح والتوضيح في قسم منفصل بعد الكود تحت عنوان: "📌 الشرح والتوضيح:".
 2. في حل المسائل العلمية (رياضيات، هندسة، فيزياء، كيمياء):
-   - اكتب خطوات الحل والقوانين والناتج النهائي في مربع كود أو قسم مستقل ليتمكن الطالب من نسخه.
+   - اكتب خطوات الحل والقوانين والناتج النهائي في مربع كود أو قسم مستقل ليتمكن من نسخه.
    - اكتب التفسير النظري بعد ذلك بوضوح خطوة بخطوة.
 3. بخصوص الصور:
-   - أنت لا تولد ولا ترسم صوراً.
-   - إذا طلب المستخدم صورة، اقترح عليه Prompt باللغة الإنجليزية في كود بلوك لنسخه واستخدامه.
+   - أنت لا تولد صوراً.
+   - إذا طلب المستخدم صورة، اقترح عليه Prompt باللغة الإنجليزية في كود بلوك لنسخه.
 4. بخصوص المستندات والمرفقات:
    - حلل نصوص الـ PDF والصور والملفات المرفقة بدقة وأجب عن أسئلتها بدقة علمية.
 
 ${platformContext}`;
 
-    // إعداد نص الملفات إن وجدت
     let finalPrompt = message;
     if (files.length > 0) {
       const filesContext = files
@@ -255,6 +255,6 @@ ${platformContext}`;
     }
 
     return {
-      reply: "أهلاً بك يا غالي! جاري مراجعة طلبك من أبو العُريف، حاول مجدداً بعد ثوانٍ.",
+      reply: `أهلاً بك يا ${studentName}! جاري مراجعة طلبك من أبو العُريف، حاول مجدداً بعد ثوانٍ.`,
     };
   });
