@@ -145,37 +145,14 @@ function AiChatPage() {
     } catch (e) {
       console.error(e);
     }
-    startNewChat();
-  }, []);
-
-  useEffect(() => {
-    if (!activeSessionId || messages.length === 0) return;
-    setSessions((prev) => {
-      const updated = prev.map((s) => {
-        if (s.id === activeSessionId) {
-          const firstUserMsg = messages.find((m) => m.sender === "user");
-          const title = firstUserMsg ? firstUserMsg.text.slice(0, 30) : s.title;
-          return { ...s, title, messages };
-        }
-        return s;
-      });
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
-  }, [messages, activeSessionId]);
-
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
-
-  const startNewChat = () => {
+      const startNewChat = () => {
     const newId = Date.now().toString();
+    const studentName = profile?.name ? `يا ${profile.name}` : "بك";
+    
     const welcomeMsg: ChatMessage = {
       id: "welcome-" + newId,
       sender: "ai",
-      text: `أهلاً بك، أنا رفيقك «أبو العُريف».\nتستطيع أن تسألني عن أي سؤال أو مسألة، رياضة، فيزياء، كيمياء، أو برمجة... وأستطيع أن أجيبك عنها. كما يمكنك رفع أي صورة، ملف PDF، أو فيديو وسألخصه لك وأشرحه معك خطوة بخطوة وحلله لك.`,
+      text: `أهلاً ${studentName}، أنا رفيقك «أبو العُريف».\nتستطيع أن تسألني عن أي سؤال أو مسألة، رياضة، فيزياء، كيمياء، أو برمجة... وأستطيع أن أجيبك عنها. كما يمكنك رفع أي صورة، ملف PDF، أو فيديو وسألخصه لك وأشرحه معك خطوة بخطوة وحلله لك.`,
       time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
     };
 
@@ -191,6 +168,7 @@ function AiChatPage() {
     setMessages([welcomeMsg]);
     setShowHistory(false);
   };
+
 
   const deleteSession = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
