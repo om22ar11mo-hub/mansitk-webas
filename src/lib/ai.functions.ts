@@ -43,17 +43,15 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       process.env["LOVABLE_API_KEY"] || process.env["OPENAI_API_KEY"];
 
     const message = data.message.trim();
-    const lowerMsg = message.toLowerCase();
     const images = data.imagesBase64 || [];
     const files = data.fileAttachments || [];
 
-    // سياق المنصة
-    const [coursesRes, booksRes, teachersRes, materialsRes, profileRes] =
+    // سياق المنصة المحدث
+    const [coursesRes, booksRes, teachersRes, profileRes] =
       await Promise.all([
         supabase.from("courses").select("title, description").limit(50),
         supabase.from("books").select("title, subject").limit(100),
         supabase.from("youtube_links").select("name, subject").limit(50),
-        supabase.from("materials").select("title").limit(50),
         supabase
           .from("profiles")
           .select("name, phone, role")
@@ -62,7 +60,6 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       ]);
 
     const studentName = profileRes.data?.name || "طالب";
-    const studentPhone = profileRes.data?.phone || "غير مسجل";
 
     const availableCourses = (coursesRes.data ?? [])
       .map((c) => `- كورس: "${c.title}"`)
@@ -92,26 +89,23 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       console.warn("Log skipped:", e);
     }
 
-    // إعداد الـ System Prompt
-    const SYSTEM_PROMPT = `أنت "ابو العريف" — الرفيق الدراسي الذكي لمنصة "منصتك".
+    const SYSTEM_PROMPT = `أنت "أبو العُريف" — الرفيق الدراسي الذكي لمنصة "منصتك".
 اسم الطالب: "${studentName}".
-أسلوبك: مصري أكاديمي، مشجع وواضح ومنظم جداً.
+أسلوبك: مصري أكاديمي، مشجع ومحفز وواضح ومنظم جداً.
 
-قواعد تنسيق الردود الإلزامية:
+قواعد التنسيق الإلزامية:
 1. عند كتابة الأكواد (HTML, CSS, JS, Python أو غيرها):
-   - ضع الكود أولاً كاملاً في Markdown Code Block (\`\`\`html ... \`\`\`) ليتمكن المستخدم من نسخه بضغطة زر.
+   - ضع الكود كاملاً في Markdown Code Block (\`\`\`html ... \`\`\`) ليتمكن المستخدم من نسخه بضغطة زر.
    - لا تخلط الشرح داخل الكود أبداً.
    - اكتب الشرح والتوضيح في قسم منفصل بعد الكود تحت عنوان: "📌 الشرح والتوضيح:".
-   - اثناء حل المسائل والقوانين يكون برده المساله محلوله في مربع قابل للنسخ وبعد كده الشرح يكون تحتيها
-2. في حل المسائل العلمية (رياضيات، فيزياء، كيمياء):
-   - اكتب القانون والمعطيات أولاً.
-   - خطوات الحل خطوة بخطوة بالترتيب.
-   - النتيجة النهائية واضحة في مربع أو سطر مستقل.
+2. في حل المسائل العلمية (رياضيات، هندسة، فيزياء، كيمياء):
+   - اكتب خطوات الحل والقوانين والناتج النهائي في مربع كود أو قسم مستقل ليتمكن الطالب من نسخه.
+   - اكتب التفسير النظري بعد ذلك بوضوح خطوة بخطوة.
 3. بخصوص الصور:
-   - أنت لا ترسم ولا تولد صوراً كملفات صور.
-   - إذا طُلب منك تصميم صورة، اقترح على الطالب Prompt إنجليزي دقيق واحترافي لنسخه واستخدامه في أدوات التوليد.
+   - أنت لا تولد ولا ترسم صوراً.
+   - إذا طلب المستخدم صورة، اقترح عليه Prompt باللغة الإنجليزية في كود بلوك لنسخه واستخدامه.
 4. بخصوص المستندات والمرفقات:
-   - حلل ملفات الـ PDF والصور والفيديوهات المرفقة واشرحها ولخصها بتفصيل وافٍ.
+   - حلل نصوص الـ PDF والصور والملفات المرفقة بدقة وأجب عن أسئلتها بدقة علمية.
 
 ${platformContext}`;
 
@@ -225,7 +219,7 @@ ${platformContext}`;
       }
     }
 
-    // 3) الاحتياطي
+    // 3) المزود الاحتياطي
     if (fallbackKey) {
       try {
         const fallbackRes = await fetch(
@@ -261,6 +255,6 @@ ${platformContext}`;
     }
 
     return {
-      reply: "أهلاً بك يا غالي! جاري مراجعة المشكله ، حاول بعد قليل.",
+      reply: "أهلاً بك يا غالي! جاري مراجعة طلبك من أبو العُريف، حاول مجدداً بعد ثوانٍ.",
     };
   });
