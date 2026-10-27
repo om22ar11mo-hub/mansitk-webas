@@ -1745,7 +1745,11 @@ function Admin() {
         </TabsContent>
 
         <TabsContent value="quizzes"><AdminQuizzes /></TabsContent>
-        <TabsContent value="progress"><AdminProgress /></TabsContent>
+       <TabsContent value="ai_assistant" className="space-y-4">
+  <AdminAiAssistantBox />
+</TabsContent>
+
+ <TabsContent value="progress"><AdminProgress /></TabsContent>
         <TabsContent value="dms"><AdminDirectMessages /></TabsContent>
         <TabsContent value="ai_usage"><AdminAiUsage /></TabsContent>
 
