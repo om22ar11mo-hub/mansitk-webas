@@ -46,6 +46,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const images = data.imagesBase64 || [];
     const files = data.fileAttachments || [];
 
+    // جلب البيانات مع الاسم الصحيح بدون طلب أعمدة غير موجودة
     const [coursesRes, booksRes, teachersRes, profileRes] =
       await Promise.all([
         supabase.from("courses").select("title, description").limit(50),
@@ -53,7 +54,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
         supabase.from("youtube_links").select("name, subject").limit(50),
         supabase
           .from("profiles")
-          .select("name, phone, role")
+          .select("name, phone, grade, city")
           .eq("id", userId)
           .maybeSingle(),
       ]);
@@ -73,7 +74,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       .join("\n");
 
     const platformContext = `
-محتويات المنصة:
+محتويات المنصة المتوفرة:
 المدرسون: ${availableTeachers || "لا يوجد"}
 الكورسات: ${availableCourses || "لا توجد"}
 الكتب: ${availableBooks || "لا توجد"}
@@ -90,13 +91,13 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     }
 
     const SYSTEM_PROMPT = `أنت "أبو العُريف" — الرفيق الدراسي الذكي لمنصة "منصتك".
-اسم الشخص الذي تحدثه: "${studentName}".
-ناديه دائماً باسمه المسجل ("${studentName}") في ردودك، ولا تقل له كلمة "طالب" أبداً.
+اسم الشخص الذي تتحدث معه تحديداً هو: "${studentName}".
+قاعدة إلزامية وصارمة: خاطبه دائماً باسمه الشخصي المسجل ("${studentName}") في بداية ونهاية ردودك، وإياك أن تقول له كلمة "طالب" أو "يا طالب" إطلاقاً.
 أسلوبك: مصري أكاديمي، مشجع ومحفز وواضح ومنظم جداً وودود.
 
 قواعد التنسيق الإلزامية:
 1. عند كتابة الأكواد (HTML, CSS, JS, Python أو غيرها):
-   - ضع الكود كاملاً في Markdown Code Block (\`\`\`html ... \`\`\`) ليتمكن المستخدم من نسخه بضغطة زر.
+   - ضع الكود كاملاً في Markdown Code Block (\`\`\`html ... \`\`\`) ليتمكن من نسخه بضغطة زر.
    - لا تخلط الشرح داخل الكود أبداً.
    - اكتب الشرح والتوضيح في قسم منفصل بعد الكود تحت عنوان: "📌 الشرح والتوضيح:".
 2. في حل المسائل العلمية (رياضيات، هندسة، فيزياء، كيمياء):
@@ -179,51 +180,42 @@ ${platformContext}`;
     // 2) تجربة Groq
     if (groqKey) {
       try {
-        const groqMessages = [
-          { role: "system", content: SYSTEM_PROMPT },
-          ...(data.history || []).slice(-6).map((h) => ({
-            role: h.role,
-            content: h.content,
-          })),
-          { role: "user", content: finalPrompt },
-        ];
-
-        const groqModels = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"];
-        for (const model of groqModels) {
-          try {
-            const groqRes = await fetch(
-              "https://api.groq.com/openai/v1/chat/completions",
-              {
-                method: "POST",
-                headers: {
-                  Authorization: `Bearer ${groqKey}`,
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                  model,
-                  messages: groqMessages,
-                }),
-              }
-            );
-
-            if (groqRes.ok) {
-              const groqJson = await groqRes.json();
-              const reply = groqJson?.choices?.[0]?.message?.content;
-              if (reply) return { reply };
-            }
-          } catch {
-            continue;
+        const groqRes = await fetch(
+          "https://api.groq.com/openai/v1/chat/completions",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${groqKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: "llama-3.3-70b-versatile",
+              messages: [
+                { role: "system", content: SYSTEM_PROMPT },
+                ...(data.history || []).slice(-6).map((h) => ({
+                  role: h.role,
+                  content: h.content,
+                })),
+                { role: "user", content: finalPrompt },
+              ],
+            }),
           }
+        );
+
+        if (groqRes.ok) {
+          const resJson = await groqRes.json();
+          const reply = resJson?.choices?.[0]?.message?.content;
+          if (reply) return { reply };
         }
       } catch (groqErr) {
         console.error("Groq chat error:", groqErr);
       }
     }
 
-    // 3) المزود الاحتياطي
+    // 3) Fallback
     if (fallbackKey) {
       try {
-        const fallbackRes = await fetch(
+        const fbRes = await fetch(
           "https://ai.gateway.lovable.dev/v1/chat/completions",
           {
             method: "POST",
@@ -245,17 +237,17 @@ ${platformContext}`;
           }
         );
 
-        if (fallbackRes.ok) {
-          const json = await fallbackRes.json();
-          const reply = json.choices?.[0]?.message?.content;
+        if (fbRes.ok) {
+          const resJson = await fbRes.json();
+          const reply = resJson?.choices?.[0]?.message?.content;
           if (reply) return { reply };
         }
       } catch (fbErr) {
-        console.error("Fallback error:", fbErr);
+        console.error("Fallback chat error:", fbErr);
       }
     }
 
     return {
-      reply: `أهلاً بك يا ${studentName}! جاري مراجعة طلبك من أبو العُريف، حاول مجدداً بعد ثوانٍ.`,
+      reply: `أهلاً بك يا ${studentName}! أنا معك في أي مسألة أو شرح أو تلخيص تحتاجه.`,
     };
   });
