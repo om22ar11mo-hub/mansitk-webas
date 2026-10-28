@@ -35,91 +35,81 @@ export const askAiAssistant = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    const geminiKey =
-      process.env["GEMINI_API_KEY"] || process.env["VITE_GEMINI_API_KEY"];
-    const groqKey =
-      process.env["GROQ_API_KEY"] || process.env["VITE_GROQ_API_KEY"];
-    const fallbackKey =
-      process.env["LOVABLE_API_KEY"] || process.env["OPENAI_API_KEY"];
+    const geminiKey = process.env["GEMINI_API_KEY"] || process.env["VITE_GEMINI_API_KEY"];
+    const groqKey = process.env["GROQ_API_KEY"] || process.env["VITE_GROQ_API_KEY"];
 
     const message = data.message.trim();
     const images = data.imagesBase64 || [];
     const files = data.fileAttachments || [];
 
-    // جلب البيانات مع الاسم الصحيح بدون طلب أعمدة غير موجودة
-    const [coursesRes, booksRes, teachersRes, profileRes] =
-      await Promise.all([
-        supabase.from("courses").select("title, description").limit(50),
-        supabase.from("books").select("title, subject").limit(100),
-        supabase.from("youtube_links").select("name, subject").limit(50),
-        supabase
-          .from("profiles")
-          .select("name, phone, grade, city")
-          .eq("id", userId)
-          .maybeSingle(),
-      ]);
+    // جلب بيانات الطالب ومحتوى المنصة
+    const [coursesRes, booksRes, teachersRes, profileRes] = await Promise.all([
+      supabase.from("courses").select("title, description").limit(50),
+      supabase.from("books").select("title, subject").limit(100),
+      supabase.from("youtube_links").select("name, subject").limit(50),
+      supabase.from("profiles").select("name, phone, grade, city").eq("id", userId).maybeSingle(),
+    ]);
 
-    // الاسم الحقيقي المسجل في المنصة
-    const rawName = profileRes.data?.name?.trim();
-    const studentName = rawName || "يا بطل";
+    const studentName = profileRes.data?.name?.trim() || "يا بطل";
 
-    const availableCourses = (coursesRes.data ?? [])
-      .map((c) => `- كورس: "${c.title}"`)
-      .join("\n");
-    const availableBooks = (booksRes.data ?? [])
-      .map((b) => `- كتاب: "${b.title}" (${b.subject || ""})`)
-      .join("\n");
-    const availableTeachers = (teachersRes.data ?? [])
-      .map((t) => `- مدرس: ${t.name} (${t.subject})`)
-      .join("\n");
+    const availableCourses = (coursesRes.data ?? []).map((c) => `- كورس: "${c.title}"`).join("\n");
+    const availableBooks = (booksRes.data ?? []).map((b) => `- كتاب: "${b.title}" (${b.subject || ""})`).join("\n");
+    const availableTeachers = (teachersRes.data ?? []).map((t) => `- مدرس: ${t.name} (${t.subject})`).join("\n");
 
-    const platformContext = `
-محتويات المنصة المتوفرة:
-المدرسون: ${availableTeachers || "لا يوجد"}
-الكورسات: ${availableCourses || "لا توجد"}
-الكتب: ${availableBooks || "لا توجد"}
-`;
+    const SYSTEM_PROMPT = `أنت "أبو العُريف" — المساعد الدراسي والتعليمي الذكي لمنصة "منصتك".
+اسم الشخص الذي تحدثه: "${studentName}".
+ناديه باسمه الشخصي ("${studentName}") بأسلوب مصري محترم، ولا تقل له كلمة "يا طالب" أبداً.
 
-    try {
-      await supabase.from("activity").insert({
-        user_id: userId,
-        event: "ai_chat",
-        detail: `استفسار: ${message.slice(0, 100)}`,
-      });
-    } catch (e) {
-      console.warn("Log skipped:", e);
-    }
-
-    const SYSTEM_PROMPT = `أنت "أبو العُريف" — الرفيق الدراسي الذكي لمنصة "منصتك".
-اسم الشخص الذي تتحدث معه تحديداً هو: "${studentName}".
-قاعدة إلزامية وصارمة: خاطبه دائماً باسمه الشخصي المسجل ("${studentName}") في بداية ونهاية ردودك، وإياك أن تقول له كلمة "طالب" أو "يا طالب" إطلاقاً.
-أسلوبك: مصري أكاديمي، مشجع ومحفز وواضح ومنظم جداً وودود.
-
-قواعد التنسيق الإلزامية:
-1. عند كتابة الأكواد (HTML, CSS, JS, Python أو غيرها):
-   - ضع الكود كاملاً في Markdown Code Block (\`\`\`html ... \`\`\`) ليتمكن من نسخه بضغطة زر.
-   - لا تخلط الشرح داخل الكود أبداً.
-   - اكتب الشرح والتوضيح في قسم منفصل بعد الكود تحت عنوان: "📌 الشرح والتوضيح:".
-2. في حل المسائل العلمية (رياضيات، هندسة، فيزياء، كيمياء):
-   - اكتب خطوات الحل والقوانين والناتج النهائي في مربع كود أو قسم مستقل ليتمكن من نسخه.
-   - اكتب التفسير النظري بعد ذلك بوضوح خطوة بخطوة.
-3. بخصوص الصور:
-   - أنت لا تولد صوراً.
-   - إذا طلب المستخدم صورة، اقترح عليه Prompt باللغة الإنجليزية في كود بلوك لنسخه.
-4. بخصوص المستندات والمرفقات:
-   - حلل نصوص الـ PDF والصور والملفات المرفقة بدقة وأجب عن أسئلتها بدقة علمية.
-
-${platformContext}`;
+واجباتك الأساسية:
+1. حل أي مسألة علمية (رياضيات، فيزياء، كيمياء، أحياء، هندسة) بالتفصيل والخطوات المنطقية الصحيحة والقوانين والناتج النهائي الواضح.
+2. عند كتابة الأكواد البرمجية (HTML, CSS, JS, Python...)، ضع الكود كاملاً في Code Block مستقل ليتمكن من نسخه، واكتب الشرح تحته في قسم منفصل.
+3. الإجابة عن أي سؤال دراسي أو عام بدقة علمية كاملة وموثوقة.
+4. إذا سأل عن محتوى المنصة، لديك:
+الكورسات:
+${availableCourses || "لا توجد حالياً"}
+الكتب:
+${availableBooks || "لا توجد حالياً"}
+المدرسون:
+${availableTeachers || "لا يوجد حالياً"}`;
 
     let finalPrompt = message;
     if (files.length > 0) {
       const filesContext = files
-        .map((f) => `\n[مرفق ملف: ${f.name} (${f.type})]\n${f.content || ""}`)
+        .map((f) => `\n[ملف مرفق: ${f.name} (${f.type})]\n${f.content || ""}`)
         .join("\n---\n");
       finalPrompt = `${filesContext}\n\nسؤال المستخدم: ${message}`;
     }
 
-    // 1) تجربة Gemini
+    // 1) Groq السريع الذكي (openai/gpt-oss-120b)
+    if (groqKey && images.length === 0) {
+      try {
+        const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${groqKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "openai/gpt-oss-120b",
+            messages: [
+              { role: "system", content: SYSTEM_PROMPT },
+              ...(data.history || []).slice(-6).map((h) => ({ role: h.role, content: h.content })),
+              { role: "user", content: finalPrompt },
+            ],
+          }),
+        });
+
+        if (groqRes.ok) {
+          const resJson = await groqRes.json();
+          const reply = resJson?.choices?.[0]?.message?.content;
+          if (reply) return { reply };
+        }
+      } catch (e) {
+        console.error("Groq error:", e);
+      }
+    }
+
+    // 2) Gemini 3 Flash (يدعم الصور وحل المسائل المعقدة)
     if (geminiKey) {
       try {
         const contents: any[] = [];
@@ -132,122 +122,39 @@ ${platformContext}`;
 
         const currentParts: any[] = [{ text: finalPrompt }];
         for (const imgBase64 of images) {
-          const match = imgBase64.match(
-            /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/
-          );
+          const match = imgBase64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
           if (match) {
             currentParts.push({
-              inline_data: {
-                mime_type: match[1],
-                data: match[2],
-              },
+              inline_data: { mime_type: match[1], data: match[2] },
             });
           }
         }
 
         contents.push({ role: "user", parts: currentParts });
 
-        const geminiModels = ["gemini-3.8-flash-preview", "gemini-1.5-flash"];
-
-        for (const model of geminiModels) {
-          try {
-            const res = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-                  contents,
-                }),
-              }
-            );
-
-            if (res.ok) {
-              const resJson = await res.json();
-              const reply = resJson?.candidates?.[0]?.content?.parts?.[0]?.text;
-              if (reply) return { reply };
-            }
-          } catch {
-            continue;
-          }
-        }
-      } catch (geminiErr) {
-        console.error("Gemini chat error:", geminiErr);
-      }
-    }
-
-    // 2) تجربة Groq
-    if (groqKey) {
-      try {
-        const groqRes = await fetch(
-          "https://api.groq.com/openai/v1/chat/completions",
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${geminiKey}`,
           {
             method: "POST",
-            headers: {
-              Authorization: `Bearer ${groqKey}`,
-              "Content-Type": "application/json",
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              model: "llama-3.3-70b-versatile",
-              messages: [
-                { role: "system", content: SYSTEM_PROMPT },
-                ...(data.history || []).slice(-6).map((h) => ({
-                  role: h.role,
-                  content: h.content,
-                })),
-                { role: "user", content: finalPrompt },
-              ],
+              system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+              contents,
             }),
           }
         );
 
-        if (groqRes.ok) {
-          const resJson = await groqRes.json();
-          const reply = resJson?.choices?.[0]?.message?.content;
+        if (res.ok) {
+          const resJson = await res.json();
+          const reply = resJson?.candidates?.[0]?.content?.parts?.[0]?.text;
           if (reply) return { reply };
         }
-      } catch (groqErr) {
-        console.error("Groq chat error:", groqErr);
-      }
-    }
-
-    // 3) Fallback
-    if (fallbackKey) {
-      try {
-        const fbRes = await fetch(
-          "https://ai.gateway.lovable.dev/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${fallbackKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: "openai/chat-latest",
-              messages: [
-                { role: "system", content: SYSTEM_PROMPT },
-                ...(data.history || []).slice(-6).map((h) => ({
-                  role: h.role,
-                  content: h.content,
-                })),
-                { role: "user", content: finalPrompt },
-              ],
-            }),
-          }
-        );
-
-        if (fbRes.ok) {
-          const resJson = await fbRes.json();
-          const reply = resJson?.choices?.[0]?.message?.content;
-          if (reply) return { reply };
-        }
-      } catch (fbErr) {
-        console.error("Fallback chat error:", fbErr);
+      } catch (e) {
+        console.error("Gemini error:", e);
       }
     }
 
     return {
-      reply: `أهلاً بك يا ${studentName}! أنا معك في أي مسألة أو شرح أو تلخيص تحتاجه.`,
+      reply: `أهلاً بك يا ${studentName}! أنا معك وجاهز لحل أي مسألة أو سؤال في المنهج. أرسل سؤالك وسأجيبك فوراً.`,
     };
   });
