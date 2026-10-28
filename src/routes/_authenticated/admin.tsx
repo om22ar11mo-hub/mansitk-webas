@@ -605,7 +605,10 @@ function Admin() {
             <TabsTrigger value="courses" className="shrink-0 px-3">الكورسات</TabsTrigger>
             <TabsTrigger value="quizzes" className="shrink-0 px-3">الامتحانات</TabsTrigger>
             <TabsTrigger value="progress" className="shrink-0 px-3">المتابعة</TabsTrigger>
-            <TabsTrigger value="dms" className="shrink-0 px-3">رسايل الطلاب</TabsTrigger>
+          <TabsTrigger value="dms" className="shrink-0 px-3">
+  رسايل الطلاب
+</TabsTrigger>
+
             <TabsTrigger value="mods" className="shrink-0 px-3">المشرفون</TabsTrigger>
           <TabsTrigger value="ai_assistant" className="shrink-0 px-3 bg-purple-600/10 text-purple-700 dark:text-purple-300">مساعد الإدارة الذكي 🧠</TabsTrigger>
 
