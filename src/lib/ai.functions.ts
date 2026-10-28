@@ -100,8 +100,8 @@ ${availableTeachers || "لا يوجد حالياً"}`;
         });
 
         if (groqRes.ok) {
-          const resJson = await groqRes.json();
-          const reply = resJson?.choices?.[0]?.message?.content;
+          const groqJson = await groqRes.json();
+          const reply = groqJson?.choices?.[0]?.message?.content;
           if (reply) return { reply };
         }
       } catch (e) {
@@ -109,7 +109,7 @@ ${availableTeachers || "لا يوجد حالياً"}`;
       }
     }
 
-    // 2) Gemini 3 Flash (يدعم الصور وحل المسائل المعقدة)
+    // 2) Google Gemini المتقدم للصور والنصوص (gemini-3-flash-preview)
     if (geminiKey) {
       try {
         const contents: any[] = [];
@@ -155,6 +155,6 @@ ${availableTeachers || "لا يوجد حالياً"}`;
     }
 
     return {
-      reply: `حدث خطأ سيتم الصلاحي حاول بعد قليل.. او تواصل مع الاداره لحل المشكله❤️🫶
+      reply: `حدث خطأ مؤقت، يرجى المحاولة بعد قليل أو التواصل مع الإدارة.`,
     };
   });
