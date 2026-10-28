@@ -1,8 +1,8 @@
-/** أدوات الإدارة الإضافية: الكويزات، الرسائل الخاصة، تقارير المتابعة، ومساعد الإدارة */
-import { useState } from "react";
+/** أدوات الإدارة الإضافية: الكويزات، الرسائل الخاصة مع إشعارات حمراء، تقارير المتابعة، ومساعد الإدارة الذكي */
+import { useEffect, useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Trash2, Send, Bot, Sparkles } from "lucide-react";
+import { Trash2, Send, Bot, Sparkles, MessageSquare, Check, CheckCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ function useCourses() {
     queryFn: async () => (await supabase.from("courses").select("id, title").order("created_at")).data ?? [],
   });
 }
+
 function useStudents() {
   return useQuery({
     queryKey: ["admin-students-lite"],
@@ -157,49 +158,244 @@ export function AdminQuizzes() {
 
 export function AdminDirectMessages() {
   const qc = useQueryClient();
-  const students = useStudents();
-  const [studentId, setStudentId] = useState("");
+  const studentsQuery = useStudents();
+  const [selectedStudentId, setSelectedStudentId] = useState("");
   const [text, setText] = useState("");
+  const chatEndRef = useRef<HTMLDivElement>(null);
 
-  const msgs = useQuery({
-    queryKey: ["admin-dms", studentId],
-    enabled: !!studentId,
-    queryFn: async () => (await supabase.from("direct_messages").select("*").eq("student_id", studentId).order("created_at")).data ?? [],
+  // جلب كافة الرسائل مع تحديث مستمر
+  const allDmsQuery = useQuery({
+    queryKey: ["admin-all-dms"],
+    refetchInterval: 10000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("direct_messages")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(400);
+      if (error) throw error;
+      return data ?? [];
+    },
   });
 
+  const allDms = allDmsQuery.data ?? [];
+  const students = studentsQuery.data ?? [];
+
+  // تجميع عدد الرسائل غير المقروءة وآخر رسالة لكل طالب
+  const studentMetaMap = new Map<
+    string,
+    { unreadCount: number; lastMessage?: string; lastTime?: string }
+  >();
+
+  for (const m of allDms) {
+    const sId = m.student_id;
+    const current = studentMetaMap.get(sId) || { unreadCount: 0 };
+    if (!m.from_admin && !m.read_at) {
+      current.unreadCount += 1;
+    }
+    if (!current.lastTime) {
+      current.lastMessage = m.text;
+      current.lastTime = m.created_at;
+    }
+    studentMetaMap.set(sId, current);
+  }
+
+  // ترتيب الطلاب: أصحاب الرسائل غير المقروءة في المقدمة أولاً
+  const sortedStudents = [...students].sort((a, b) => {
+    const metaA = studentMetaMap.get(a.id);
+    const metaB = studentMetaMap.get(b.id);
+    const unreadA = metaA?.unreadCount || 0;
+    const unreadB = metaB?.unreadCount || 0;
+    if (unreadA !== unreadB) return unreadB - unreadA;
+    const timeA = metaA?.lastTime ? new Date(metaA.lastTime).getTime() : 0;
+    const timeB = metaB?.lastTime ? new Date(metaB.lastTime).getTime() : 0;
+    return timeB - timeA;
+  });
+
+  // رسائل الطالب المحدد
+  const msgsQuery = useQuery({
+    queryKey: ["admin-dms", selectedStudentId],
+    enabled: !!selectedStudentId,
+    refetchInterval: 5000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("direct_messages")
+        .select("*")
+        .eq("student_id", selectedStudentId)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  // تحديد رسائل الطالب كـ "مقروءة" فور فتح المحادثة
+  useEffect(() => {
+    if (!selectedStudentId) return;
+    const unreadFromStudent = allDms.filter(
+      (m) => m.student_id === selectedStudentId && !m.from_admin && !m.read_at
+    );
+    if (unreadFromStudent.length > 0) {
+      void supabase
+        .from("direct_messages")
+        .update({ read_at: new Date().toISOString() })
+        .eq("student_id", selectedStudentId)
+        .eq("from_admin", false)
+        .is("read_at", null)
+        .then(() => {
+          void qc.invalidateQueries({ queryKey: ["admin-all-dms"] });
+          void qc.invalidateQueries({ queryKey: ["admin", "unread-dms-count"] });
+        });
+    }
+  }, [selectedStudentId, allDms, qc]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [msgsQuery.data?.length]);
+
+  const handleSendMessage = async (customText?: string) => {
+    const content = (customText || text).trim();
+    if (!content || !selectedStudentId) return;
+
+    const { error } = await supabase.from("direct_messages").insert({
+      student_id: selectedStudentId,
+      sender_id: selectedStudentId,
+      from_admin: true,
+      text: content,
+    });
+
+    if (error) {
+      toast.error("تعذر إرسال الرسالة");
+      return;
+    }
+
+    if (!customText) setText("");
+    void qc.invalidateQueries({ queryKey: ["admin-dms", selectedStudentId] });
+    void qc.invalidateQueries({ queryKey: ["admin-all-dms"] });
+  };
+
+  const handleQuickReact = async (emoji: string) => {
+    await handleSendMessage(`تفاعل الإدارة: ${emoji}`);
+  };
+
+  const selectedStudent = students.find((s) => s.id === selectedStudentId);
+
   return (
-    <div className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
-      <h3 className="font-extrabold">💬 رسالة خاصة لطالب</h3>
-      <Select value={studentId} onValueChange={setStudentId}>
-        <SelectTrigger><SelectValue placeholder="اختار الطالب" /></SelectTrigger>
-        <SelectContent>{(students.data ?? []).map((s) => <SelectItem key={s.id} value={s.id}>{s.name} ({s.phone ?? "بدون رقم"})</SelectItem>)}</SelectContent>
-      </Select>
-      {studentId && (
-        <>
-          <div className="max-h-60 space-y-1.5 overflow-y-auto rounded-xl bg-muted/30 p-2 text-xs">
-            {(msgs.data ?? []).map((m) => (
-              <div key={m.id} className={`max-w-[80%] rounded-xl p-2 ${m.from_admin ? "mr-auto bg-primary text-primary-foreground" : "bg-card border"}`}>
-                <p>{m.text}</p>
-                <span className="block text-[9px] opacity-70">{new Date(m.created_at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</span>
-              </div>
-            ))}
+    <div className="space-y-4 rounded-2xl bg-card p-4 shadow-card">
+      <div className="flex items-center justify-between border-b border-border pb-3">
+        <div>
+          <h3 className="font-extrabold text-sm flex items-center gap-2">
+            <MessageSquare className="size-4 text-primary" />
+            رسايل الطلاب الخاصة
+          </h3>
+          <p className="text-xs text-muted-foreground">تواصل مباشر وسريع مع كل طالب مع إشعارات الرسائل الجديدة</p>
+        </div>
+      </div>
+
+      {/* قائمة الطلاب مع بادج الإشعار الأحمر */}
+      <div className="space-y-1.5">
+        <label className="text-xs font-bold text-muted-foreground block">اختر الطالب للمحادثة:</label>
+        <div className="flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {sortedStudents.map((s) => {
+            const meta = studentMetaMap.get(s.id);
+            const unread = meta?.unreadCount || 0;
+            const isSelected = s.id === selectedStudentId;
+
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSelectedStudentId(s.id)}
+                className={`relative shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border ${
+                  isSelected
+                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                    : "bg-surface hover:bg-muted border-border text-foreground"
+                }`}
+              >
+                <span>{s.name}</span>
+                {unread > 0 && (
+                  <span className="flex size-5 items-center justify-center rounded-full bg-red-600 text-white text-[10px] font-black shadow-sm animate-pulse">
+                    {unread > 9 ? "9+" : unread}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {selectedStudentId && selectedStudent ? (
+        <div className="space-y-3 rounded-2xl border border-border bg-surface-2/40 p-3">
+          <div className="flex items-center justify-between border-b border-border/60 pb-2 text-xs">
+            <span className="font-extrabold text-foreground">
+              المحادثة مع: {selectedStudent.name} ({selectedStudent.phone || "بدون رقم"})
+            </span>
+            <div className="flex items-center gap-1">
+              <span className="text-[11px] text-muted-foreground ml-1">تفاعل سريع:</span>
+              {["👍", "❤️", "👏", "🫡"].map((em) => (
+                <button
+                  key={em}
+                  type="button"
+                  onClick={() => handleQuickReact(em)}
+                  className="rounded p-1 text-sm hover:scale-125 transition-transform"
+                  title={`إرسال ${em}`}
+                >
+                  {em}
+                </button>
+              ))}
+            </div>
           </div>
+
+          <div className="max-h-72 min-h-48 space-y-2 overflow-y-auto rounded-xl bg-card p-3 text-xs">
+            {(msgsQuery.data ?? []).length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">لا توجد رسائل سابقة مع هذا الطالب.</p>
+            ) : (
+              (msgsQuery.data ?? []).map((m) => (
+                <div
+                  key={m.id}
+                  className={`max-w-[85%] rounded-xl p-2.5 space-y-1 ${
+                    m.from_admin
+                      ? "mr-auto bg-primary text-primary-foreground"
+                      : "ml-auto bg-surface border border-border text-foreground"
+                  }`}
+                >
+                  <p className="whitespace-pre-wrap leading-relaxed">{m.text}</p>
+                  <div className="flex items-center justify-between gap-2 text-[9px] opacity-70">
+                    <span>
+                      {new Date(m.created_at).toLocaleTimeString("ar-EG", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                    {m.from_admin && (
+                      <span>{m.read_at ? <CheckCheck className="size-3 inline" /> : <Check className="size-3 inline" />}</span>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+            <div ref={chatEndRef} />
+          </div>
+
           <div className="flex gap-2">
-            <Input placeholder="اكتب رسالتك..." value={text} onChange={(e) => setText(e.target.value)} onKeyDown={async (e) => {
-              if (e.key === "Enter" && text.trim()) {
-                await supabase.from("direct_messages").insert({ student_id: studentId, from_admin: true, text: text.trim() });
-                setText("");
-                void qc.invalidateQueries({ queryKey: ["admin-dms", studentId] });
-              }
-            }} />
-            <Button onClick={async () => {
-              if (!text.trim()) return;
-              await supabase.from("direct_messages").insert({ student_id: studentId, from_admin: true, text: text.trim() });
-              setText("");
-              void qc.invalidateQueries({ queryKey: ["admin-dms", studentId] });
-            }}><Send className="size-4" /></Button>
+            <Input
+              placeholder="اكتب ردك للطالب..."
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void handleSendMessage();
+                }
+              }}
+              className="text-xs h-10"
+            />
+            <Button onClick={() => handleSendMessage()} disabled={!text.trim()} className="h-10 px-4">
+              <Send className="size-4" />
+            </Button>
           </div>
-        </>
+        </div>
+      ) : (
+        <p className="text-center text-xs text-muted-foreground py-6">اختر طالباً من الأعلى لعرض الرسائل والرد عليه فوراً.</p>
       )}
     </div>
   );
@@ -228,7 +424,7 @@ export function AdminProgress() {
       <h3 className="font-extrabold">📊 تقرير متابعة الطالب</h3>
       <Select value={studentId} onValueChange={setStudentId}>
         <SelectTrigger><SelectValue placeholder="اختار الطالب لعرض التقرير" /></SelectTrigger>
-        <SelectContent>{(students.data ?? []).map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+        <SelectContent>{(students.data ?? []).map((s) => <SelectItem key={s.id} value={s.id}>{s.name} ({s.phone ?? "بدون رقم"})</SelectItem>)}</SelectContent>
       </Select>
       {studentId && stats.data && (
         <div className="grid grid-cols-2 gap-2 text-center text-xs">
@@ -296,17 +492,47 @@ export function AdminAiUsage() {
   );
 }
 
+const ADMIN_AI_STORAGE_KEY = "mansitk_admin_ai_chat_v2";
+
 export function AdminAiAssistantBox() {
   const [query, setQuery] = useState("");
   const [isListening, setIsListening] = useState(false);
-  const [chatLog, setChatLog] = useState<{ role: "user" | "assistant"; text: string }[]>([
-    {
-      role: "assistant",
-      text: "مرحباً يا فندم! أنا مساعد الإدارة الذكي، مطلع على كافة بيانات المنصة (الطلاب، الكتب، الكورسات، والنشاط). اسألني كتابة أو بالمايك الصوتي وسأجيبك فوراً.",
-    },
-  ]);
+  const [chatLog, setChatLog] = useState<{ role: "user" | "assistant"; text: string }[]>(() => {
+    try {
+      const saved = localStorage.getItem(ADMIN_AI_STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [
+      {
+        role: "assistant",
+        text: "مرحباً يا فندم! أنا مساعد الإدارة الذكي، مطلع على كافة تفاصيل المنصة (الطلاب، أرقامهم، الكتب، الكورسات، رسايل الطلاب، ونشاطاتهم) والكتب الخارجية. اسألني كتابة أو بالمايك الصوتي وسأجيبك فوراً.",
+      },
+    ];
+  });
   const [loading, setLoading] = useState(false);
   const callAdminAi = useServerFn(askAdminAiAssistant);
+
+  // حفظ المحادثة تلقائياً في localStorage لضمان عدم ضياعها أبداً
+  useEffect(() => {
+    try {
+      localStorage.setItem(ADMIN_AI_STORAGE_KEY, JSON.stringify(chatLog));
+    } catch {}
+  }, [chatLog]);
+
+  const clearHistory = () => {
+    if (!confirm("هل تريد مسح محادثة مساعد الإدارة والبدء من جديد؟")) return;
+    const initial = [
+      {
+        role: "assistant" as const,
+        text: "تم مسح المحادثة السابقة. تفضل بسؤالك الجديد عن أي بيانات بالمنصة أو خارجها!",
+      },
+    ];
+    setChatLog(initial);
+    try {
+      localStorage.setItem(ADMIN_AI_STORAGE_KEY, JSON.stringify(initial));
+    } catch {}
+    toast.success("تم مسح السجل بنجاح");
+  };
 
   const toggleMic = () => {
     const SpeechRecognition =
@@ -364,6 +590,7 @@ export function AdminAiAssistantBox() {
         },
       });
       setChatLog((prev) => [...prev, { role: "assistant", text: res.reply }]);
+      toast.success("تم تجهيز الرد بنجاح ✅");
     } catch {
       toast.error("تعذر جلب البيانات من المساعد الإداري");
     } finally {
@@ -373,14 +600,27 @@ export function AdminAiAssistantBox() {
 
   return (
     <div className="rounded-2xl border border-border bg-card p-4 shadow-card space-y-4">
-      <div className="flex items-center gap-2 border-b border-border pb-3">
-        <div className="flex size-9 items-center justify-center rounded-xl bg-purple-600 text-white">
-          <Bot className="size-5" />
+      <div className="flex items-center justify-between border-b border-border pb-3">
+        <div className="flex items-center gap-2">
+          <div className="flex size-9 items-center justify-center rounded-xl bg-purple-600 text-white">
+            <Bot className="size-5" />
+          </div>
+          <div>
+            <h3 className="font-extrabold text-sm">مساعد الإدارة الذكي الشامل</h3>
+            <p className="text-xs text-muted-foreground">استعلام شامل عن المنصة والطلاب والكتب الخارجية</p>
+          </div>
         </div>
-        <div>
-          <h3 className="font-extrabold text-sm">مساعد الإدارة الذكي</h3>
-          <p className="text-xs text-muted-foreground">استعلام فوري وشامل عن بيانات المنصة، الطلاب، والكتب</p>
-        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={clearHistory}
+          className="text-xs text-muted-foreground hover:text-destructive"
+          title="مسح سجل المحادثة"
+        >
+          <Trash2 className="size-3.5 ml-1" />
+          مسح المحادثة
+        </Button>
       </div>
 
       <div className="max-h-96 min-h-60 overflow-y-auto space-y-3 p-2 bg-muted/30 rounded-xl">
@@ -399,7 +639,7 @@ export function AdminAiAssistantBox() {
         {loading && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground p-2">
             <Sparkles className="size-4 text-purple-600 animate-spin" />
-            <span>جاري استخراج بيانات المنصة...</span>
+            <span>جاري استخراج بيانات المنصة وتحليل الرد...</span>
           </div>
         )}
       </div>
@@ -409,7 +649,7 @@ export function AdminAiAssistantBox() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
-          placeholder="مثال: كم عدد الكتب؟ أو من هو الطالب عمر وما تاريخ تسجيله؟"
+          placeholder="مثال: من آخر طالب أرسل رسالة؟ أو تفاصيل كتاب سلاح التلميذ؟"
           className="text-xs h-10"
         />
         <Button
