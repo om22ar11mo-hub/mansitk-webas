@@ -44,7 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   usePresenceTracker();
 
   return (
-    <div className="min-h-screen min-w-0 overflow-x-clip bg-background pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+    <div className="min-h-screen min-w-0 overflow-x-clip bg-background pb-[calc(5rem+env(safe-area-inset-bottom))]">
       <TrackSetupModal />
       <InAppBanner />
 
@@ -108,23 +108,25 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label="التنقل الرئيسي"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-card backdrop-blur"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-card backdrop-blur"
       >
-        <ul className="mx-auto flex max-w-3xl items-center justify-around px-2 py-1">
+        <ul className="mx-auto grid max-w-3xl grid-cols-6 items-center px-1 py-1">
           {TABS.map((tab) => {
             const active = location.pathname === tab.to;
             const Icon = tab.icon;
             return (
-              <li key={tab.to}>
+              <li key={tab.to} className="text-center">
                 <Link
                   to={tab.to}
                   className={cn(
-                    "flex flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors",
-                    active ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                    "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 px-0.5 text-[10px] font-bold transition-all",
+                    active
+                      ? "text-primary bg-primary/10 shadow-xs"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
                   )}
                 >
-                  <Icon className={cn("size-5", active && "scale-110 text-primary")} />
-                  <span>{tab.label}</span>
+                  <Icon className={cn("size-5 shrink-0", active && "text-primary scale-105")} />
+                  <span className="truncate max-w-full text-center leading-tight">{tab.label}</span>
                 </Link>
               </li>
             );
@@ -144,17 +146,17 @@ function FloatingSpeedDial() {
     <>
       {showNotes && <QuickNotes open={showNotes} onClose={() => setShowNotes(false)} />}
 
-      <div className="fixed bottom-20 left-4 z-40 flex flex-col items-center gap-2.5">
+      <div className="fixed bottom-[4.5rem] left-3 z-40 flex flex-col items-center gap-2">
         {open && (
-          <div className="flex flex-col items-center gap-2.5 transition-all duration-300 animate-in fade-in slide-in-from-bottom-4">
+          <div className="flex flex-col items-center gap-2 transition-all duration-300 animate-in fade-in slide-in-from-bottom-4">
             {isAdmin && (
               <Link
                 to="/admin"
                 onClick={() => setOpen(false)}
                 title="لوحة الإدارة والتحكم"
-                className="flex size-11 items-center justify-center rounded-full bg-purple-600 text-white shadow-lg transition-transform hover:scale-110 active:scale-95 ring-2 ring-purple-400"
+                className="flex size-10 items-center justify-center rounded-full bg-purple-600 text-white shadow-lg transition-transform hover:scale-110 active:scale-95 ring-2 ring-purple-400"
               >
-                <Settings className="size-5" />
+                <Settings className="size-4.5" />
               </Link>
             )}
 
@@ -165,18 +167,18 @@ function FloatingSpeedDial() {
                 setOpen(false);
               }}
               title="ملاحظة سريعة"
-              className="flex size-11 items-center justify-center rounded-full bg-amber-500 text-white shadow-lg transition-transform hover:scale-110 active:scale-95"
+              className="flex size-10 items-center justify-center rounded-full bg-amber-500 text-white shadow-lg transition-transform hover:scale-110 active:scale-95"
             >
-              <NotebookPen className="size-5" />
+              <NotebookPen className="size-4.5" />
             </button>
 
             <Link
               to="/ai"
               onClick={() => setOpen(false)}
               title="المساعد الذكي «أبو العُريف»"
-              className="flex size-11 items-center justify-center rounded-full bg-gradient-to-tr from-primary to-accent text-white shadow-lg transition-transform hover:scale-110 active:scale-95 ring-2 ring-primary/30"
+              className="flex size-10 items-center justify-center rounded-full bg-gradient-to-tr from-primary to-accent text-white shadow-lg transition-transform hover:scale-110 active:scale-95 ring-2 ring-primary/30"
             >
-              <Bot className="size-5" />
+              <Bot className="size-4.5" />
             </Link>
 
             <a
@@ -184,9 +186,9 @@ function FloatingSpeedDial() {
               target="_blank"
               rel="noreferrer"
               title="واتساب الدعم"
-              className="flex size-11 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg transition-transform hover:scale-110 active:scale-95"
+              className="flex size-10 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg transition-transform hover:scale-110 active:scale-95"
             >
-              <Headphones className="size-5" />
+              <Headphones className="size-4.5" />
             </a>
           </div>
         )}
@@ -195,19 +197,22 @@ function FloatingSpeedDial() {
           type="button"
           onClick={() => setOpen(!open)}
           aria-label={open ? "إغلاق القائمة" : "فتح القائمة السريعة"}
-          className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 active:scale-95"
+          className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 active:scale-95"
         >
-          {open ? <X className="size-6" /> : <Sparkles className="size-6" />}
+          {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
         </button>
       </div>
     </>
   );
 }
 
-export function SectionTitle({ title, hint }: { title: string; hint?: string }) {
+export function SectionTitle({ title, hint, icon }: { title: string; hint?: string; icon?: string }) {
   return (
     <div className="mb-3 flex items-baseline justify-between">
-      <h3 className="text-base font-bold text-foreground">{title}</h3>
+      <h3 className="text-base font-bold text-foreground flex items-center gap-1.5">
+        {icon && <span>{icon}</span>}
+        {title}
+      </h3>
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
     </div>
   );
