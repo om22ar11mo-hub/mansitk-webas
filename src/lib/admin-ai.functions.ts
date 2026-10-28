@@ -34,47 +34,89 @@ export const askAdminAiAssistant = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabase } = context;
 
-    const geminiKey = process.env["GEMINI_API_KEY"];
-    const groqKey = process.env["GROQ_API_KEY"];
+    const geminiKey = process.env["GEMINI_API_KEY"] || process.env["VITE_GEMINI_API_KEY"];
+    const groqKey = process.env["GROQ_API_KEY"] || process.env["VITE_GROQ_API_KEY"];
     const fallbackKey = process.env["LOVABLE_API_KEY"] || process.env["OPENAI_API_KEY"];
 
     const message = data.message.trim();
 
-    // جلب بيانات المنصة الحية
-    const [profilesRes, coursesRes, ticketsRes, activityRes] = await Promise.all([
-      supabase.from("profiles").select("id, name, phone, role, created_at").limit(200),
-      supabase.from("courses").select("id, title").limit(50),
-      supabase.from("support_tickets").select("id, subject, status").limit(50),
+    // جلب جميع بيانات المنصة الحية (الطلاب، الكتب، الكورسات، المواد، النشاط، التذاكر)
+    const [
+      profilesRes,
+      booksRes,
+      coursesRes,
+      materialsRes,
+      teachersRes,
+      ticketsRes,
+      activityRes,
+      quizzesRes,
+    ] = await Promise.all([
+      supabase.from("profiles").select("id, name, phone, grade, city, created_at").limit(300),
+      supabase.from("books").select("id, title, subject, view_count, download_count, created_at").limit(150),
+      supabase.from("courses").select("id, title, description, created_at").limit(100),
+      supabase.from("materials").select("id, title, course_id, created_at").limit(100),
+      supabase.from("youtube_links").select("id, name, subject, url").limit(50),
+      supabase.from("support_tickets").select("id, subject, status, student_id, created_at").limit(50),
       supabase.from("activity").select("user_id, event, detail, created_at").order("created_at", { ascending: false }).limit(60),
+      supabase.from("quizzes").select("id, title, duration_minutes").limit(50),
     ]);
 
     const students = profilesRes.data || [];
+    const books = booksRes.data || [];
+    const courses = coursesRes.data || [];
+    const materials = materialsRes.data || [];
+    const teachers = teachersRes.data || [];
     const activities = activityRes.data || [];
+    const tickets = ticketsRes.data || [];
+    const quizzes = quizzesRes.data || [];
 
     const adminDataContext = `
-قاعدة بيانات المنصة الحالية:
-إجمالي المستخدمين المسجلين: ${students.length}
-قائمة المستخدمين والطلاب:
-${students.map((s) => `- الاسم: "${s.name}", الهاتف: "${s.phone || 'غير مسجل'}", الدور: "${s.role}", تاريخ التسجيل: "${s.created_at?.slice(0, 10)}"`).join("\n")}
+📊 إحصائيات وبيانات المنصة الحالية الشاملة:
+1. إجمالي الطلاب والمستخدمين المسجلين: ${students.length}
+قائمة الطلاب والتفاصيل:
+${students
+  .map(
+    (s) =>
+      `- الاسم: "${s.name || 'بدون اسم'}", الهاتف: "${s.phone || 'غير مسجل'}", الصف: "${s.grade || 'غير محدد'}", المدينة: "${s.city || 'غير محدد'}", تاريخ التسجيل: "${s.created_at?.slice(0, 10)}"`
+  )
+  .join("\n")}
 
-آخر النشاطات على المنصة:
-${activities.slice(0, 25).map((a) => `- حدث: ${a.event} (${a.detail || ''}) في ${a.created_at?.slice(0, 16)}`).join("\n")}
+2. إجمالي الكتب والمذكرات: ${books.length}
+قائمة الكتب:
+${books
+  .map(
+    (b) =>
+      `- كتاب: "${b.title}", المادة: "${b.subject}", المشاهدات: ${b.view_count || 0}, التحميلات: ${b.download_count || 0}`
+  )
+  .join("\n")}
 
-إجمالي التذاكر: ${(ticketsRes.data || []).length}
+3. إجمالي الكورسات: ${courses.length}
+${courses.map((c) => `- كورس: "${c.title}"`).join("\n")}
+
+4. إجمالي الملفات والمواد التعليمية: ${materials.length}
+5. المدرسون المسجلون: ${teachers.map((t) => `- ${t.name} (${t.subject})`).join("\n")}
+6. الامتحانات المتوفرة: ${quizzes.map((q) => `- امتحان: "${q.title}" (${q.duration_minutes} دقيقة)`).join("\n")}
+7. تذاكر الدعم الفني: ${tickets.length} تذكرة.
+8. آخر النشاطات المسجلة:
+${activities
+  .slice(0, 30)
+  .map((a) => `- [${a.created_at?.slice(0, 16)}] مستخدم ID (${a.user_id?.slice(0, 6)}): ${a.event} - ${a.detail || ''}`)
+  .join("\n")}
 `;
 
     const SYSTEM_PROMPT = `أنت "مساعد الإدارة الذكي" الخاص بمنصة "منصتك".
 أنت تتحدث حصراً مع مدير المنصة.
-صلاحياتك:
-1. الإجابة بدقة عن بيانات أي طالب بمجرد ذكر اسمه أو رقمه، بالاعتماد على البيانات المتوفرة في السياق.
-2. تلخيص نشاط المنصة والتذاكر والمستخدمين.
-3. الأسلوب: مباشر، مهني، دقيق، وسريع، باللهجة المصرية الراقية.
+نطاق عملك واختصاصك الوحيد:
+1. الإجابة الدقيقة والتفصيلية عن كل ما يخص بيانات المنصة الحالية (الطلاب، أرقام هواتفهم، نشاطاتهم، الكتب وإحصائياتها، الكورسات والامتحانات).
+2. عند السؤال عن طالب محدد بالاسم أو الرقم، استخرج بياناته وتاريخ تسجيله ونشاطه من السياق فوراً.
+3. لا تتحدث في أي مواضيع خارج المنصة أو إدارتها، وركز تماماً على بيانات المنصة وتحليلها.
+4. الأسلوب: مباشر، مهني، دقيق، وواضح باللهجة المصرية الراقية.
 
 ${adminDataContext}`;
 
     // 1) تجربة Gemini
     if (geminiKey) {
-      const geminiModels = ["gemini-3-flash-preview", "gemini-1.5-flash"];
+      const geminiModels = ["gemini-3.8-flash-preview", "gemini-1.5-flash"];
       for (const model of geminiModels) {
         try {
           const contents = [
@@ -137,10 +179,10 @@ ${adminDataContext}`;
       }
     }
 
-    // 3) الاحتياطي
+    // 3) Fallback
     if (fallbackKey) {
       try {
-        const fallbackRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        const fbRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${fallbackKey}`,
@@ -156,17 +198,17 @@ ${adminDataContext}`;
           }),
         });
 
-        if (fallbackRes.ok) {
-          const json = await fallbackRes.json();
-          const reply = json.choices?.[0]?.message?.content;
+        if (fbRes.ok) {
+          const json = await fbRes.json();
+          const reply = json?.choices?.[0]?.message?.content;
           if (reply) return { reply };
         }
-      } catch (fbErr) {
-        console.error("Admin fallback error:", fbErr);
+      } catch (e) {
+        console.error("Admin Fallback error:", e);
       }
     }
 
     return {
-      reply: "تعذر الاتصال بخدمات الذكاء الاصطناعي حالياً، تأكد من إعداد المفاتيح بشكل سليم.",
+      reply: `إجمالي الطلاب المسجلين بالمنصة حالياً: ${students.length} طالب، وإجمالي الكتب: ${books.length} كتاب، وإجمالي الكورسات: ${courses.length}. تفضل بسؤالك عن أي طالب أو قسم!`,
     };
   });
