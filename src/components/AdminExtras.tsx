@@ -164,146 +164,6 @@ export function AdminQuizzes() {
   );
 }
 
-export function AdminDirectMessages() {
-  const qc = useQueryClient();
-  const students = useStudents();
-  const [studentId, setStudentId] = useState("");
-  const [text, setText] = useState("");
-
-  const msgs = useQuery({
-    queryKey: ["admin-dms", studentId],
-    enabled: !!studentId,
-    queryFn: async () => (await supabase.from("direct_messages").select("*").eq("student_id", studentId).order("created_at")).data ?? [],
-  });
-
-  return (
-    <div className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
-      <h3 className="font-extrabold">💬 رسالة خاصة لطالب</h3>
-      <Select value={studentId} onValueChange={setStudentId}>
-        <SelectTrigger><SelectValue placeholder="اختار الطالب" /></SelectTrigger>
-        <SelectContent>{(students.data ?? []).map((s) => <SelectItem key={s.id} value={s.id}>{s.name} ({s.phone ?? "بدون رقم"})</SelectItem>)}</SelectContent>
-      </Select>
-      {studentId && (
-        <>
-          <div className="max-h-60 space-y-1.5 overflow-y-auto rounded-xl bg-muted/30 p-2 text-xs">
-            {(msgs.data ?? []).map((m) => (
-              <div key={m.id} className={`max-w-[80%] rounded-xl p-2 ${m.from_admin ? "mr-auto bg-primary text-primary-foreground" : "bg-card border"}`}>
-                <p>{m.text}</p>
-                <span className="block text-[9px] opacity-70">{new Date(m.created_at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</span>
-              </div>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <Input placeholder="اكتب رسالتك..." value={text} onChange={(e) => setText(e.target.value)} onKeyDown={async (e) => {
-              if (e.key === "Enter" && text.trim()) {
-                await supabase.from("direct_messages").insert({ student_id: studentId, from_admin: true, text: text.trim() });
-                setText("");
-                void qc.invalidateQueries({ queryKey: ["admin-dms", studentId] });
-              }
-            }} />
-            <Button onClick={async () => {
-              if (!text.trim()) return;
-              await supabase.from("direct_messages").insert({ student_id: studentId, from_admin: true, text: text.trim() });
-              setText("");
-              void qc.invalidateQueries({ queryKey: ["admin-dms", studentId] });
-            }}><Send className="size-4" /></Button>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-export function AdminProgress() {
-  const students = useStudents();
-  const [studentId, setStudentId] = useState("");
-
-  const stats = useQuery({
-    queryKey: ["admin-prog", studentId],
-    enabled: !!studentId,
-    queryFn: async () => {
-      const [v, n, a] = await Promise.all([
-        supabase.from("video_views").select("video_id").eq("user_id", studentId),
-        supabase.from("notes").select("id").eq("user_id", studentId),
-        supabase.from("quiz_attempts").select("percentage").eq("user_id", studentId),
-      ]);
-      const avg = a.data?.length ? Math.round(a.data.reduce((acc, c) => acc + (c.percentage || 0), 0) / a.data.length) : 0;
-      return { videos: v.data?.length ?? 0, notes: n.data?.length ?? 0, avgQuiz: avg, quizzes: a.data?.length ?? 0 };
-    },
-  });
-
-  return (
-    <div className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
-      <h3 className="font-extrabold">📊 تقرير متابعة الطالب</h3>
-      <Select value={studentId} onValueChange={setStudentId}>
-        <SelectTrigger><SelectValue placeholder="اختار الطالب لعرض التقرير" /></SelectTrigger>
-        <SelectContent>{(students.data ?? []).map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
-      </Select>
-      {studentId && stats.data && (
-        <div className="grid grid-cols-2 gap-2 text-center text-xs">
-          <div className="rounded-xl bg-primary/10 p-3"><p className="text-xl font-extrabold text-primary">{stats.data.videos}</p><p className="text-muted-foreground">فيديو شاهده</p></div>
-          <div className="rounded-xl bg-secondary/20 p-3"><p className="text-xl font-extrabold">{stats.data.notes}</p><p className="text-muted-foreground">ملاحظة سجلها</p></div>
-          <div className="rounded-xl bg-secondary/20 p-3"><p className="text-xl font-extrabold">{stats.data.quizzes}</p><p className="text-muted-foreground">امتحان أداه</p></div>
-          <div className="rounded-xl bg-primary/10 p-3"><p className="text-xl font-extrabold text-primary">{stats.data.avgQuiz}%</p><p className="text-muted-foreground">متوسط درجاته</p></div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function AdminAiUsage() {
-  const { data: res, isLoading } = useQuery({
-    queryKey: ["admin-ai-activity"],
-    queryFn: async () => {
-      const [aiChatRes, aiImgRes, recentLogsRes] = await Promise.all([
-        supabase.from("activity").select("id, user_id", { count: "exact" }).eq("event", "ai_chat"),
-        supabase.from("activity").select("id, user_id", { count: "exact" }).eq("event", "ai_image"),
-        supabase.from("activity").select("id, user_id, event, detail, created_at").in("event", ["ai_chat", "ai_image"]).order("created_at", { ascending: false }).limit(20),
-      ]);
-      const userIds = [...new Set((recentLogsRes.data ?? []).map((l) => l.user_id).filter(Boolean))];
-      const { data: profiles } = userIds.length ? await supabase.from("profiles").select("id, name, phone").in("id", userIds) : { data: [] };
-      const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
-      const recentLogs = (recentLogsRes.data ?? []).map((l) => ({
-        ...l,
-        studentName: profileMap.get(l.user_id)?.name ?? "طالب",
-        studentPhone: profileMap.get(l.user_id)?.phone ?? "بدون رقم",
-      }));
-      return { totalQuestions: aiChatRes.count ?? 0, totalImages: aiImgRes.count ?? 0, recentLogs };
-    },
-  });
-
-  if (isLoading) return <p className="text-xs text-muted-foreground">جاري تحميل إحصائيات الذكاء الاصطناعي...</p>;
-
-  return (
-    <div className="space-y-4 rounded-2xl bg-card p-4 shadow-card">
-      <div className="flex items-center justify-between border-b border-border pb-3">
-        <h3 className="text-sm font-extrabold text-foreground">🤖 نشاط واستخدام المساعد الذكي</h3>
-      </div>
-      <div className="grid grid-cols-2 gap-3 text-center text-xs">
-        <div className="rounded-xl bg-primary/10 p-3 border border-primary/20">
-          <p className="text-2xl font-black text-primary">{res?.totalQuestions ?? 0}</p>
-          <p className="text-muted-foreground mt-1">سؤال تم طرحه</p>
-        </div>
-        <div className="rounded-xl bg-secondary/30 p-3 border border-border">
-          <p className="text-2xl font-black">{res?.totalImages ?? 0}</p>
-          <p className="text-muted-foreground mt-1">طلب صور / وسائط</p>
-        </div>
-      </div>
-      <div className="space-y-2">
-        <h4 className="text-xs font-bold text-muted-foreground">🕐 آخر ما سُئل في الـ AI:</h4>
-        {(res?.recentLogs ?? []).map((l) => (
-          <div key={l.id} className="rounded-xl bg-card p-2.5 text-xs shadow-sm">
-            <div className="mb-1 flex items-center justify-between">
-              <span className="font-bold text-primary">{l.studentName} ({l.studentPhone})</span>
-              <span className="text-[10px] text-muted-foreground">{new Date(l.created_at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</span>
-            </div>
-            <p className="text-foreground">{l.detail || (l.event === "ai_image" ? "طلب توليد صورة" : "سؤال دراسي")}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 export function AdminAiAssistantBox() {
   const [query, setQuery] = useState("");
   const [isListening, setIsListening] = useState(false);
@@ -417,7 +277,7 @@ export function AdminAiAssistantBox() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
-          placeholder="مثال: كم عدد الكتب؟ أو من هو الطالب عمر؟"
+          placeholder="مثال: كم عدد الكتب؟ أو من هو الطالب عمر وما تاريخ تسجيله؟"
           className="text-xs h-10"
         />
         <Button
@@ -438,8 +298,3 @@ export function AdminAiAssistantBox() {
     </div>
   );
 }
-
-
-
-      
-
