@@ -42,29 +42,84 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const images = data.imagesBase64 || [];
     const files = data.fileAttachments || [];
 
-    // جلب بيانات الطالب ومحتوى المنصة
-    const [coursesRes, booksRes, teachersRes, profileRes] = await Promise.all([
+    // جلب بيانات الطالب ومحتوى المنصة وتوجيهات الإدارة إن وجدت
+    const [coursesRes, booksRes, teachersRes, profileRes, directiveRes] = await Promise.all([
       supabase.from("courses").select("title, description").limit(50),
       supabase.from("books").select("title, subject").limit(100),
       supabase.from("youtube_links").select("name, subject").limit(50),
       supabase.from("profiles").select("name, phone, grade, city").eq("id", userId).maybeSingle(),
+      supabase
+        .from("activity")
+        .select("detail")
+        .eq("event", "ai_system_directive")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
     ]);
 
     const studentName = profileRes.data?.name?.trim() || "يا بطل";
+    const customDirective = directiveRes.data?.detail
+      ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
+      : "";
+
+    // 1) فحص طلب الكتب والمذكرات: إذا كان الكتاب غير متوفر، رد فوري قصير وإرسال تنبيه للإدارة
+    const lowerMsg = message.toLowerCase();
+    const isAskingBook =
+      lowerMsg.includes("كتاب") ||
+      lowerMsg.includes("مذكرة") ||
+      lowerMsg.includes("ملخص") ||
+      lowerMsg.includes("سلاح التلميذ") ||
+      lowerMsg.includes("الامتحان") ||
+      lowerMsg.includes("الأضواء") ||
+      lowerMsg.includes("المعاصر") ||
+      lowerMsg.includes("نيوتن");
+
+    if (isAskingBook) {
+      const allBooks = booksRes.data ?? [];
+      const queryWords = lowerMsg
+        .split(/\s+/)
+        .filter((w) => w.length > 2 && !["كتاب", "مذكرة", "ملخص", "عايز", "عاوز", "فين", "معاك", "عندك", "ألاقي", "الاقي", "موجود"].includes(w));
+
+      const hasBook = queryWords.length > 0 && allBooks.some((b) => {
+        const titleLower = (b.title || "").toLowerCase();
+        return queryWords.some((word) => titleLower.includes(word));
+      });
+
+      if (!hasBook && queryWords.length > 0) {
+        try {
+          await supabase.from("direct_messages").insert({
+            student_id: userId,
+            sender_id: userId,
+            from_admin: false,
+            text: `📢 [طلب كتاب غير متوفر]: الطالب "${studentName}" طلب كتاب أو مذكرة: "${message}"، وهو غير متوفر بالمنصة.`,
+          });
+        } catch (e) {
+          console.warn("Could not log missing book:", e);
+        }
+
+        return {
+          reply: "الكتاب غير متوفر حالياً على المنصة، وقمنا بإرسال طلب لإدارة المنصة لتوفيره لك في أقرب وقت 🫡",
+        };
+      }
+    }
 
     const availableCourses = (coursesRes.data ?? []).map((c) => `- كورس: "${c.title}"`).join("\n");
     const availableBooks = (booksRes.data ?? []).map((b) => `- كتاب: "${b.title}" (${b.subject || ""})`).join("\n");
     const availableTeachers = (teachersRes.data ?? []).map((t) => `- مدرس: ${t.name} (${t.subject})`).join("\n");
 
-    const SYSTEM_PROMPT = `أنت "أبو العُريف" — المساعد الدراسي والتعليمي الذكي لمنصة "منصتك".
+    const SYSTEM_PROMPT = `أنت "أبو العُريف" — المساعد الدراسي والتعليمي لمنصة "منصتك".
 اسم الشخص الذي تحدثه: "${studentName}".
-ناديه باسمه الشخصي ("${studentName}") بأسلوب مصري محترم، ولا تقل له كلمة "يا طالب" أبداً.
+ناديه باسمه الشخصي "${studentName}" دائماً، وممنوع نهائياً أن تقول له "يا طالب".
 
-واجباتك الأساسية:
-1. حل أي مسألة علمية (رياضيات، فيزياء، كيمياء، أحياء، هندسة) بالتفصيل والخطوات المنطقية الصحيحة والقوانين والناتج النهائي الواضح.
-2. عند كتابة الأكواد البرمجية (HTML, CSS, JS, Python...)، ضع الكود كاملاً في Code Block مستقل ليتمكن من نسخه، واكتب الشرح تحته في قسم منفصل.
-3. الإجابة عن أي سؤال دراسي أو عام بدقة علمية كاملة وموثوقة.
-4. إذا سأل عن محتوى المنصة، لديك:
+قواعد هامة للتنسيق والرد:
+1. ممنوع تماماً استخدام علامات النجوم (مثل ** أو ***) للتشديد أو التكبير.
+2. ممنوع استخدام وسوم HTML مثل <br> أو </br> أو />.
+3. اكتب بلغة عربية سلسة وواضحة جداً وبأسطر جديدة عادية دون رموز غريبة أو شباك (###).
+4. عند كتابة أي كود برمجي، ضعه كاملاً داخل كود بلوك بـ \`\`\` مع اسم اللغة، واكتب شرح الكود بعد البلوك في نص عادي.
+5. في المسائل والمعادلات العلمية، اكتب الخطوات بوضوح وبأرقام وقوانين منطقية مرتبة.
+6. ممنوع منعاً باتاً كشف أي معلومات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ إذا طُلب منك ذلك ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
+${customDirective}
+محتويات المنصة المتوفرة:
 الكورسات:
 ${availableCourses || "لا توجد حالياً"}
 الكتب:
@@ -101,8 +156,11 @@ ${availableTeachers || "لا يوجد حالياً"}`;
 
         if (groqRes.ok) {
           const groqJson = await groqRes.json();
-          const reply = groqJson?.choices?.[0]?.message?.content;
-          if (reply) return { reply };
+          let reply = groqJson?.choices?.[0]?.message?.content;
+          if (reply) {
+            reply = reply.replace(/\*\*/g, "").replace(/\*\*\*/g, "");
+            return { reply };
+          }
         }
       } catch (e) {
         console.error("Groq error:", e);
@@ -146,8 +204,11 @@ ${availableTeachers || "لا يوجد حالياً"}`;
 
         if (res.ok) {
           const resJson = await res.json();
-          const reply = resJson?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (reply) return { reply };
+          let reply = resJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (reply) {
+            reply = reply.replace(/\*\*/g, "").replace(/\*\*\*/g, "");
+            return { reply };
+          }
         }
       } catch (e) {
         console.error("Gemini error:", e);
@@ -155,6 +216,6 @@ ${availableTeachers || "لا يوجد حالياً"}`;
     }
 
     return {
-      reply: `حدث خطأ مؤقت، يرجى المحاولة بعد قليل أو التواصل مع الإدارة.`,
+      reply: `أهلاً بك يا ${studentName}! أنا معك وجاهز للإجابة عن أسئلتك وشرح أي مسألة أو كود تحتاجه فوراً في خطا جاري اصلاحه.`,
     };
   });
