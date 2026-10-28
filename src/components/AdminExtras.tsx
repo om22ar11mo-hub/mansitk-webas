@@ -304,17 +304,58 @@ export function AdminAiUsage() {
     </div>
   );
 }
-
 export function AdminAiAssistantBox() {
   const [query, setQuery] = useState("");
+  const [isListening, setIsListening] = useState(false);
   const [chatLog, setChatLog] = useState<{ role: "user" | "assistant"; text: string }[]>([
     {
       role: "assistant",
-      text: "مرحباً يا فندم! أنا مساعد الإدارة الذكي. اكتب لي اسم أي طالب أو اسألني عن أي تفاصيل أو نشاط في المنصة وسأجيبك فوراً.",
+      text: "مرحباً يا فندم! أنا مساعد الإدارة الذكي، مطلع على كافة بيانات المنصة (الطلاب، الكتب، الكورسات، والنشاط). اسألني كتابة أو بالمايك الصوتي وسأجيبك فوراً.",
     },
   ]);
   const [loading, setLoading] = useState(false);
   const callAdminAi = useServerFn(askAdminAiAssistant);
+
+  const toggleMic = () => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      toast.error("متصفحك لا يدعم الإملاء الصوتي");
+      return;
+    }
+
+    if (isListening) {
+      setIsListening(false);
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.lang = "ar-EG";
+      recognition.continuous = false;
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+        toast.info("🎙️ تحدث وسأكتب استفسارك فوراً...");
+      };
+
+      recognition.onresult = (event: any) => {
+        const transcript = event.results?.[0]?.[0]?.transcript;
+        if (transcript) {
+          setQuery((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        }
+      };
+
+      recognition.onerror = () => setIsListening(false);
+      recognition.onend = () => setIsListening(false);
+
+      recognition.start();
+    } catch {
+      setIsListening(false);
+    }
+  };
 
   const handleSend = async () => {
     if (!query.trim() || loading) return;
@@ -346,7 +387,7 @@ export function AdminAiAssistantBox() {
         </div>
         <div>
           <h3 className="font-extrabold text-sm">مساعد الإدارة الذكي</h3>
-          <p className="text-xs text-muted-foreground">استعلام فوري عن الطلاب، النشاط، والبيانات</p>
+          <p className="text-xs text-muted-foreground">استعلام فوري وشامل عن بيانات المنصة، الطلاب، والكتب</p>
         </div>
       </div>
 
@@ -376,9 +417,20 @@ export function AdminAiAssistantBox() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
-          placeholder="مثال: هاتلي تفاصيل الطالب عمر، دخل امتى وعمل إيه؟"
+          placeholder="مثال: كم عدد الكتب؟ أو من هو الطالب عمر؟"
           className="text-xs h-10"
         />
+        <Button
+          type="button"
+          onClick={toggleMic}
+          variant="outline"
+          className={`h-10 px-3 border-border ${
+            isListening ? "bg-red-500/10 text-red-500 border-red-500 animate-pulse" : "text-muted-foreground hover:text-foreground"
+          }`}
+          title="تسجيل صوتي"
+        >
+          🎙️
+        </Button>
         <Button onClick={handleSend} disabled={loading || !query.trim()} className="h-10 px-4 bg-purple-600 hover:bg-purple-700">
           <Send className="size-4" />
         </Button>
@@ -386,3 +438,8 @@ export function AdminAiAssistantBox() {
     </div>
   );
 }
+
+
+
+      
+
