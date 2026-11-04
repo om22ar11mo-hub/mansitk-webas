@@ -449,14 +449,17 @@ export function AdminAiUsage() {
         supabase.from("activity").select("id, user_id", { count: "exact" }).eq("event", "ai_image"),
         supabase.from("activity").select("id, user_id, event, detail, created_at").in("event", ["ai_chat", "ai_image"]).order("created_at", { ascending: false }).limit(20),
       ]);
-      const userIds = [...new Set((recentLogsRes.data ?? []).map((l) => l.user_id).filter(Boolean))];
+           const userIds = [...new Set((recentLogsRes.data ?? []).map((l) => l.user_id).filter((id): id is string => Boolean(id)))];
       const { data: profiles } = userIds.length ? await supabase.from("profiles").select("id, name, phone").in("id", userIds) : { data: [] };
       const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
-      const recentLogs = (recentLogsRes.data ?? []).map((l) => ({
-        ...l,
-        studentName: profileMap.get(l.user_id)?.name ?? "طالب",
-        studentPhone: profileMap.get(l.user_id)?.phone ?? "بدون رقم",
-      }));
+      const recentLogs = (recentLogsRes.data ?? []).map((l) => {
+        const p = l.user_id ? profileMap.get(l.user_id) : undefined;
+        return {
+          ...l,
+          studentName: p?.name ?? "طالب",
+          studentPhone: p?.phone ?? "بدون رقم",
+        };
+      }); 
       return { totalQuestions: aiChatRes.count ?? 0, totalImages: aiImgRes.count ?? 0, recentLogs };
     },
   });
