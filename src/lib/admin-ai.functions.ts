@@ -126,7 +126,7 @@ export const runAdminAiMessage = createServerFn({ method: "POST" })
     const [profilesRes, booksRes, coursesRes, materialsRes, activityRes, ticketsRes, quizzesRes, dmsRes] =
       await Promise.all([
         supabase.from("profiles").select("id, name, phone, grade, city, created_at").limit(300),
-        supabase.from("books").select("id, title, subject, view_count, download_count, created_at").limit(200),
+        supabase.from("books").select("id, title, subject, view_count, download_count, created_at, file_url").limit(200),
         supabase.from("courses").select("id, title, description, created_at").limit(100),
         supabase.from("materials").select("id, title, course_id, created_at").limit(100),
         supabase.from("activity").select("user_id, event, detail, created_at").order("created_at", { ascending: false }).limit(60),
