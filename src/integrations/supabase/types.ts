@@ -38,6 +38,42 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_ai_messages: {
+        Row: {
+          actions: string | null
+          answered_at: string | null
+          created_at: string
+          error_text: string | null
+          id: string
+          question: string
+          reply: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          actions?: string | null
+          answered_at?: string | null
+          created_at?: string
+          error_text?: string | null
+          id?: string
+          question: string
+          reply?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          actions?: string | null
+          answered_at?: string | null
+          created_at?: string
+          error_text?: string | null
+          id?: string
+          question?: string
+          reply?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       announcements: {
         Row: {
           content: string
