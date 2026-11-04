@@ -82,18 +82,25 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-        meta: [
+          meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "google-site-verification", content: "FBkauS7ZjoWwER_2O-eZr-ocyG25x-v011NdDj0d0I8" },
-      { title: "منصتك | منصة تعليمية" },
+      { title: "منصتك التعليمية | منصة عمرو وعلاء التعليمية" },
       {
         name: "description",
-        content: "منصتك: مكتبة كتب PDF، قنوات المدرسين، آيات وأحاديث، دردشة ودعم فني للطلاب.",
+        content: "منصتك - منصة عمرو وعلاء التعليمية: مكتبة كتب ومذكرات PDF، قنوات كبار المدرسين، فيديوهات وشروحات، ومساعد ذكي للطلاب لدعم المذاكرة.",
       },
+      {
+        name: "keywords",
+        content: "منصتك, منصة عمرو وعلاء, منصة عمرو وعلاء التعليمية, منصتك التعليمية, ابدأ التعلم, مكتبة مذكرات ثانوية عامة, كتب تعليمية PDF, شروحات الثانوية",
+      },
+      { property: "og:title", content: "منصتك التعليمية | منصة عمرو وعلاء" },
+      { property: "og:description", content: "منصة تعليمية متكاملة للطلاب: مذكرات، كورس وفيديوهات، ومساعد ذكي لحل المسائل." },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://mansitk-webas.lovable.app" },
       { name: "twitter:card", content: "summary_large_image" },
-    ],
+    ],  
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
