@@ -349,3 +349,21 @@ export const listAdminAiMessages = createServerFn({ method: "GET" })
       .limit(100);
     return data ?? [];
   });
+export const askAdminAiAssistant = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      message: z.string().trim().min(1).max(20_000),
+      history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() })).optional().default([]),
+    }).parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    const send = await sendAdminAiMessage({ data: { message: data.message, history: data.history } });
+    await runAdminAiMessage({ data: { id: send.id } });
+    const { data: res } = await context.supabase
+      .from("admin_ai_messages")
+      .select("reply")
+      .eq("id", send.id)
+      .single();
+    return { reply: res?.reply || "تم استلام طلبك ومعالجته بنجاح." };
+  });
