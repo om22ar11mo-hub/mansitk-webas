@@ -409,12 +409,14 @@ export function AdminProgress() {
     queryKey: ["admin-prog", studentId],
     enabled: !!studentId,
     queryFn: async () => {
-      const [v, n, a] = await Promise.all([
+            const [v, n, a] = await Promise.all([
         supabase.from("video_views").select("video_id").eq("user_id", studentId),
         supabase.from("notes").select("id").eq("user_id", studentId),
-        supabase.from("quiz_attempts").select("percentage").eq("user_id", studentId),
+        supabase.from("quiz_attempts").select("score, total").eq("user_id", studentId),
       ]);
-      const avg = a.data?.length ? Math.round(a.data.reduce((acc, c) => acc + (c.percentage || 0), 0) / a.data.length) : 0;
+      const avg = a.data?.length
+        ? Math.round(a.data.reduce((acc, c) => acc + ((c.total ?? 0) > 0 ? ((c.score ?? 0) / (c.total ?? 1)) * 100 : 0), 0) / a.data.length)
+        : 0;
       return { videos: v.data?.length ?? 0, notes: n.data?.length ?? 0, avgQuiz: avg, quizzes: a.data?.length ?? 0 };
     },
   });
