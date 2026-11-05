@@ -146,7 +146,7 @@ export function AdminQuizzes() {
             {(attempts.data ?? []).map((att) => (
               <div key={att.id} className="flex items-center justify-between rounded-xl bg-muted/30 p-2 text-xs">
                 <span>{att.name}</span>
-                <span className="font-bold text-primary">{att.score} / {att.total} ({att.percentage}%)</span>
+                <span className="font-bold text-primary">{att.score} / {att.total} ({att.total > 0 ? Math.round((att.score / att.total) * 100) : 0}%)</span>
               </div>
             ))}
           </div>
