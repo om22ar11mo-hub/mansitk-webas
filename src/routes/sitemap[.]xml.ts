@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type {} from "@tanstack/react-start";
 
-// TODO: replace with your project URL once a project name or custom domain is set.
-const BASE_URL = "";
+const BASE_URL = "https://mansitk-webas.lovable.app";
 
 interface SitemapEntry {
   path: string;
@@ -28,7 +26,7 @@ export const Route = createFileRoute("/sitemap.xml")({
             `  </url>`,
           ]
             .filter(Boolean)
-            .join("\n"),
+            .join("\n")
         );
 
         const xml = [
@@ -40,8 +38,8 @@ export const Route = createFileRoute("/sitemap.xml")({
 
         return new Response(xml, {
           headers: {
-            "Content-Type": "application/xml",
-            "Cache-Control": "public, max-age=3600",
+            "Content-Type": "application/xml; charset=utf-8",
+            "Cache-Control": "public, max-age=3600, s-maxage=3600",
           },
         });
       },
