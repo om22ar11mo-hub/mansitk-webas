@@ -410,8 +410,8 @@ export function AdminProgress() {
     enabled: !!studentId,
     queryFn: async () => {
             const [v, n, a] = await Promise.all([
-        supabase.from("video_views").select("video_id").eq("user_id", studentId),
-        supabase.from("notes").select("id").eq("user_id", studentId),
+        supabase.from("video_progress").select("video_id, watched_seconds").eq("user_id", studentId),
+        supabase.from("private_notes").select("id").eq("user_id", studentId),
         supabase.from("quiz_attempts").select("score, total").eq("user_id", studentId),
       ]);
       const avg = a.data?.length

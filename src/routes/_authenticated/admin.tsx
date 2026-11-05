@@ -807,10 +807,10 @@ function Admin() {
                       size="sm"
                       variant={s.banned ? "secondary" : "destructive"}
                       onClick={async () => {
-                        const { error } = await supabase
-                          .from("profiles")
-                          .update({ banned: !s.banned })
-                          .eq("id", s.id);
+                        const { error } = await supabase.rpc("set_student_banned", {
+                          _target: s.id,
+                          _banned: !s.banned,
+                        });
                         if (error) return toast.error(errorText(error, "تعذّر التعديل"));
                         await logActivity(
                           user?.id,
