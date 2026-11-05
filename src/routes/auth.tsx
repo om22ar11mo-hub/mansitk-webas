@@ -66,7 +66,6 @@ function AuthPage() {
   useEffect(() => {
     if (!loading && user) navigate({ to: "/" });
   }, [loading, user, navigate]);
-
   async function studentLogin(e: React.FormEvent) {
     e.preventDefault();
     if (!loginPhone.trim() || !loginPass) {
@@ -82,8 +81,8 @@ function AuthPage() {
       email: phoneToEmail(loginPhone),
       password: loginPass,
     });
-    
-            if (error || !data.user) {
+
+    if (error || !data.user) {
       setBusy(false);
       const isRateLimit = /rate limit|too many/i.test(error?.message ?? "");
       const isUnconfirmed = /Email not confirmed/i.test(error?.message ?? "");
@@ -93,18 +92,9 @@ function AuthPage() {
       } else if (isUnconfirmed) {
         toast.error("الحساب قيد المراجعة أو غير مفعل — تواصل مع الإدارة عبر واتساب.");
       } else {
-        toast.error("رقم الهاتف أو كلمة المرور غير صحيحة، أو لم يتم إنشاء حساب بعد.");
+        toast.error("رقم الهاتف أو كلمة المرور غير صحيحة.");
         setShowForgot(true);
       }
-      return;
-    }
-
-
-      // مفيش حساب بالرقم ده؟ منرفضش الطالب — نحوّله لإنشاء حساب جديد
-      setPhone(loginPhone.trim());
-      setPass("");
-      setTab("signup");
-      toast.info("الرقم ده مالوش حساب — كمّل تسجيلك وأنشئ حسابك 👇");
       return;
     }
 
@@ -126,6 +116,8 @@ function AuthPage() {
     navigate({ to: "/" });
   }
 
+  
+  
   async function studentSignup(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !phone.trim() || !grade) {
