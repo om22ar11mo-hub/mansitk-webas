@@ -82,27 +82,23 @@ function AuthPage() {
       email: phoneToEmail(loginPhone),
       password: loginPass,
     });
-    if (error || !data.user) {
-      // نعرف الأول: الحساب موجود وكلمة السر غلط، ولا الرقم ده مالوش حساب أصلاً؟
-      let exists = false;
-      try {
-        const res = await callAccountExists({ data: { phone: loginPhone.trim() } });
-        exists = res.exists;
-      } catch {
-        exists = false;
-      }
+    
+            if (error || !data.user) {
       setBusy(false);
+      const isRateLimit = /rate limit|too many/i.test(error?.message ?? "");
+      const isUnconfirmed = /Email not confirmed/i.test(error?.message ?? "");
 
-      if (exists) {
-        const msg = /Email not confirmed/i.test(error?.message ?? "")
-          ? "الحساب لسه مش مفعَّل — كلّم الإدارة على واتساب"
-          : /rate limit|too many/i.test(error?.message ?? "")
-            ? "محاولات كتيرة — استنى شوية وجرّب تاني"
-            : "كلمة المرور غير صحيحة — جرّب تاني أو اطلب استعادة كلمة السر";
-        toast.error(msg);
-        setShowForgot(!/rate limit|too many/i.test(error?.message ?? ""));
-        return;
+      if (isRateLimit) {
+        toast.error("محاولات كثيرة في وقت قصير — يرجى الانتظار قليلاً والمحاولة مجدداً.");
+      } else if (isUnconfirmed) {
+        toast.error("الحساب قيد المراجعة أو غير مفعل — تواصل مع الإدارة عبر واتساب.");
+      } else {
+        toast.error("رقم الهاتف أو كلمة المرور غير صحيحة، أو لم يتم إنشاء حساب بعد.");
+        setShowForgot(true);
       }
+      return;
+    }
+
 
       // مفيش حساب بالرقم ده؟ منرفضش الطالب — نحوّله لإنشاء حساب جديد
       setPhone(loginPhone.trim());
