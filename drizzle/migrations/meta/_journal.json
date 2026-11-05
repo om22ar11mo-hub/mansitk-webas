@@ -15,6 +15,13 @@
       "when": 1793823973289,
       "tag": "0001_admin_ai_messages_async_replies",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793857639650,
+      "tag": "0002_security_profile_banned_rpc",
+      "breakpoints": true
     }
   ]
 }

@@ -97,7 +97,7 @@ function Chat() {
 
   async function banUser(m: Msg) {
     if (!confirm(`تعليق حساب ${m.name}؟`)) return;
-    const { error } = await supabase.from("profiles").update({ banned: true }).eq("id", m.user_id);
+    const { error } = await supabase.rpc("set_student_banned", { _target: m.user_id, _banned: true });
     if (error) return toast.error("تعذّر تعليق الحساب");
     await logActivity(user?.id, "تعليق حساب من الدردشة", m.name);
     toast.success("تم تعليق الحساب");
