@@ -819,6 +819,10 @@ export type Database = {
       }
       increment_book_view: { Args: { _book_id: string }; Returns: undefined }
       is_admin: { Args: never; Returns: boolean }
+      set_student_banned: {
+        Args: { _banned: boolean; _target: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "student"
