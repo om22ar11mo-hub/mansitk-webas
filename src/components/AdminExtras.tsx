@@ -251,20 +251,23 @@ export function AdminDirectMessages() {
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [msgsQuery.data?.length]);
-
   const handleSendMessage = async (customText?: string) => {
     const content = (customText || text).trim();
     if (!content || !selectedStudentId) return;
 
+    const { data: authUser } = await supabase.auth.getUser();
+    const adminId = authUser.user?.id;
+    if (!adminId) return toast.error("يجب تسجيل الدخول كمسؤول أولاً");
+
     const { error } = await supabase.from("direct_messages").insert({
       student_id: selectedStudentId,
-      sender_id: selectedStudentId,
+      sender_id: adminId,
       from_admin: true,
       text: content,
     });
 
     if (error) {
-      toast.error("تعذر إرسال الرسالة");
+      toast.error("تعذر إرسال الرسالة: " + error.message);
       return;
     }
 
@@ -273,6 +276,7 @@ export function AdminDirectMessages() {
     void qc.invalidateQueries({ queryKey: ["admin-all-dms"] });
   };
 
+  
   const handleQuickReact = async (emoji: string) => {
     await handleSendMessage(`تفاعل الإدارة: ${emoji}`);
   };
