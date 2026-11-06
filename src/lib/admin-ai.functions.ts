@@ -39,13 +39,12 @@ export const askAdminAiAssistant = createServerFn({ method: "POST" })
       supabase.from("profiles").select("id, name, phone, grade, city, created_at").limit(200),
       supabase.from("books").select("id, title, subject, view_count, download_count").limit(100),
       supabase.from("courses").select("id, title").limit(50),
-      supabase.from("activity").select("user_id, event, detail, created_at").order("created_at", { ascending: false }).limit(50),
+      supabase.from("activity").select("user_id, event, detail, created_at").order("created_at", { ascending: false }).limit(60),
       supabase.from("direct_messages").select("id, student_id, from_admin, text, read_at, created_at").order("created_at", { ascending: false }).limit(40),
     ]);
 
     const students = profilesRes.data || [];
     const books = booksRes.data || [];
-    const courses = coursesRes.data || [];
     const activities = activityRes.data || [];
     const dms = dmsRes.data || [];
 
@@ -66,27 +65,27 @@ ${books.slice(0, 30).map((b) => `* كتاب: ${b.title} (${b.subject || ""}) | �
 ${unreadDms.map((m) => `* من ${studentMap.get(m.student_id) || "طالب"}: "${m.text}"`).join("\n") || "لا توجد رسائل جديدة"}
 
 - نشاط استخدام الذكاء الاصطناعي الأخير (${aiUsageActivities.length} عمليات):
-${aiUsageActivities.slice(0, 20).map((a) => `* [${a.created_at?.slice(0, 16)}] ${studentMap.get(a.user_id || "") || "مستخدم"}: ${a.detail || a.event}`).join("\n") || "لا توجد عمليات مسجلة حديثاً"}
+${aiUsageActivities.slice(0, 25).map((a) => `* [${a.created_at?.slice(0, 16)}] ${studentMap.get(a.user_id || "") || "مستخدم"}: ${a.detail || a.event}`).join("\n") || "لا توجد عمليات مسجلة حديثاً"}
 `;
 
     const SYSTEM_PROMPT = `أنت المساعد الإداري الذكي لمنصة "منصتك"، وتتحدث مع مدير المنصة عمر مصطفى.
 لديك إمكانية الوصول الكامل لبيانات الطلاب، الكتب، الرسائل، واستخدامات الذكاء الاصطناعي في المنصة أدناه.
 أجب بدقة بالغة وبأرقام وأسماء وتفاصيل واضحة عن أي طالب أو نشاط أو رسائل واردة.
-ممنوع استخدام النجوم (**) نهائياً في النصوص.
+ممنوع منعاً باتاً استخدام النجوم (**) نهائياً في النصوص.
 اكتب بلغة مصرية ودودة ومباشرة دون لف أو دوران.
 
 ${platformContext}`;
 
     const sanitize = (t: string) => t.replace(/\*{1,3}/g, "").replace(/#{1,6}\s?/g, "").trim();
 
-    // 1) Groq السريع
+    // 1) تجربة Groq السريع بنموذج فعال
     if (groqKey) {
       try {
         const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
           headers: { Authorization: `Bearer ${groqKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({
-            model: "llama-3.3-70b-versatile",
+            model: "openai/gpt-oss-120b",
             messages: [
               { role: "system", content: SYSTEM_PROMPT },
               ...(data.history || []).slice(-6).map((h) => ({ role: h.role, content: h.content })),
@@ -106,32 +105,35 @@ ${platformContext}`;
       }
     }
 
-    // 2) Gemini البديل
+    // 2) تجربة Google Gemini بالنماذج النشطة حالياً
     if (geminiKey) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-              contents: [{ role: "user", parts: [{ text: message }] }],
-            }),
-          }
-        );
+      const activeGeminiModels = ["gemini-3-flash-preview", "gemini-flash-lite-latest"];
+      for (const model of activeGeminiModels) {
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+                contents: [{ role: "user", parts: [{ text: message }] }],
+              }),
+            }
+          );
 
-        if (res.ok) {
-          const json = await res.json();
-          const reply = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (reply) return { reply: sanitize(reply) };
+          if (res.ok) {
+            const json = await res.json();
+            const reply = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (reply) return { reply: sanitize(reply) };
+          }
+        } catch (err) {
+          console.warn(`Gemini admin error with ${model}:`, err);
         }
-      } catch (err) {
-        console.warn("Gemini admin error:", err);
       }
     }
 
     return {
-      reply: "يا عمر، تم استلام طلبك ولكن واجهنا ضغطاً لحظياً في الـ API. أعد المحاولة وسأجيبك فوراً بكل تفاصيل المنصة.",
+      reply: "يا عمر، تم استلام طلبك ولكن حدث ضغط في استجابة مزود الذكاء الاصطناعي. أعد المحاولة وسأوافيك فوراً ببيانات المنصة.",
     };
   });
