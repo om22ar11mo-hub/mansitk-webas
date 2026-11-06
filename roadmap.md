@@ -9,3 +9,9 @@
 - [x] Show governorate and city inline in student administration
 - [x] Student search + governorate stats + book preview and tracking
 - [x] Verify build
+- [ ] Persist student/admin AI requests and responses across navigation
+- [ ] Repair admin AI actions/history and student inbound-message badge
+- [ ] Stabilize mobile bottom navigation
+- [ ] Track YouTube and uploaded-video progress
+- [ ] Process large PDFs in bounded, incremental chunks
+- [ ] Verify all changed flows and resolve current build/runtime errors
