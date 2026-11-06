@@ -13,7 +13,7 @@ export interface DirectMessage {
   created_at: string;
 }
 
-/** Unread admin → student messages for the signed-in student (realtime). */
+/** رسائل الإدارة غير المقروءة للطالب المسجل */
 export function useUnreadDMs(subscribe = true) {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -40,7 +40,7 @@ export function useUnreadDMs(subscribe = true) {
   const q = useQuery({
     queryKey: ["dm-unread", uid],
     enabled: !!uid,
-    refetchInterval: 30000,
+    refetchInterval: 15000,
     queryFn: async () => {
       if (!uid) return [];
       const { data, error } = await supabase
@@ -55,4 +55,45 @@ export function useUnreadDMs(subscribe = true) {
     },
   });
   return { unread: q.data ?? [], count: q.data?.length ?? 0 };
+}
+
+/** إجمالي رسائل الطلاب غير المقروءة الواردة للإدارة */
+export function useAdminUnreadDMs(subscribe = true) {
+  const { isAdmin, user } = useAuth();
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    if (!isAdmin || !subscribe) return;
+    const ch = supabase
+      .channel(`admin-dms-${Math.random().toString(36).slice(2)}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "direct_messages" },
+        () => {
+          void qc.invalidateQueries({ queryKey: ["admin", "unread-dms-count"] });
+          void qc.invalidateQueries({ queryKey: ["admin-all-dms"] });
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(ch);
+    };
+  }, [isAdmin, qc, subscribe]);
+
+  const q = useQuery({
+    queryKey: ["admin", "unread-dms-count"],
+    enabled: !!isAdmin && !!user,
+    refetchInterval: 15000,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("direct_messages")
+        .select("*", { count: "exact", head: true })
+        .eq("from_admin", false)
+        .is("read_at", null);
+      if (error) return 0;
+      return count ?? 0;
+    },
+  });
+
+  return { count: q.data ?? 0 };
 }
