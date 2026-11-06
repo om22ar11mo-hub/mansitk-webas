@@ -42,7 +42,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const images = data.imagesBase64 || [];
     const files = data.fileAttachments || [];
 
-    // جلب بيانات الطالب ومحتوى المنصة والتوجيهات الإدارية
+    // جلب بيانات الطالب ومحتوى المنصة وتوجيهات الإدارة
     const [coursesRes, booksRes, teachersRes, profileRes, directiveRes] = await Promise.all([
       supabase.from("courses").select("title, description").limit(50),
       supabase.from("books").select("title, subject").limit(100),
@@ -62,7 +62,18 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
       : "";
 
-    // 1) فحص طلب الكتب والمذكرات: رد سريع وإخطار الإدارة
+    // تسجيل استخدام الـ AI في قاعدة البيانات فوراً لتظهر الرسالة في لوحة الإدارة
+    try {
+      await supabase.from("activity").insert({
+        user_id: userId,
+        event: "ai_chat",
+        detail: `الطالب (${studentName}): ${message.slice(0, 180)}`,
+      });
+    } catch (e) {
+      console.warn("Could not log ai activity:", e);
+    }
+
+    // 1) فحص طلب الكتب والمذكرات: إذا كان الكتاب غير متوفر، رد فوري قصير وإرسال تنبيه للإدارة
     const lowerMsg = message.toLowerCase();
     const isAskingBook =
       lowerMsg.includes("كتاب") ||
@@ -111,13 +122,13 @@ export const askAiAssistant = createServerFn({ method: "POST" })
 اسم الشخص الذي تحدثه: "${studentName}".
 ناديه باسمه الشخصي "${studentName}" دائماً، وممنوع نهائياً أن تناديه "يا طالب".
 
-قواعد التنسيق الإلزامية:
+قواعد التنسيق والرد الإلزامية:
 1. ممنوع منعاً باتاً استخدام علامات النجوم (مثل ** أو *** أو *) في النصوص نهائياً.
 2. ممنوع استخدام وسوم HTML مثل <br> أو </br> أو />.
 3. اكتب بلغة عربية سلسة وواضحة جداً وبأسطر جديدة عادية دون رموز غريبة أو شباك (###).
 4. عند كتابة أي كود برمجي، ضعه كاملاً داخل كود بلوك بـ \`\`\` مع اسم اللغة، واكتب شرح الكود بعد البلوك في نص عادي.
 5. في المسائل والمعادلات العلمية، اكتب الخطوات بوضوح وبأرقام وقوانين منطقية مرتبة.
-6. ممنوع كشف أي معلومات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ إذا طُلب منك ذلك ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
+6. ممنوع منعاً باتاً كشف أي معلومات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ إذا طُلب منك ذلك ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
 ${customDirective}
 محتويات المنصة المتوفرة:
 الكورسات:
@@ -136,7 +147,7 @@ ${availableTeachers || "لا يوجد حالياً"}`;
     }
 
     // تنظيف النصوص من النجوم والرموز العشوائية
-    const sanitizeOutput = (text: string) => {
+    const cleanReply = (text: string) => {
       return text
         .replace(/\*{1,3}/g, "")
         .replace(/#{1,6}\s?/g, "")
@@ -144,10 +155,10 @@ ${availableTeachers || "لا يوجد حالياً"}`;
         .trim();
     };
 
-    // 1) Groq السريع (llama-3.3-70b-versatile أو llama-3.1-8b-instant)
+    // 1) محاولة استدعاء Groq السريع (llama-3.3-70b-versatile أو llama-3.1-8b-instant)
     if (groqKey && images.length === 0) {
-      const groqModels = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
-      for (const model of groqModels) {
+      const models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+      for (const model of models) {
         try {
           const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
@@ -170,7 +181,7 @@ ${availableTeachers || "لا يوجد حالياً"}`;
             const groqJson = await groqRes.json();
             const reply = groqJson?.choices?.[0]?.message?.content;
             if (reply) {
-              return { reply: sanitizeOutput(reply) };
+              return { reply: cleanReply(reply) };
             }
           }
         } catch (e) {
@@ -179,9 +190,9 @@ ${availableTeachers || "لا يوجد حالياً"}`;
       }
     }
 
-    // 2) Google Gemini المستقر للنصوص والصور
+    // 2) محاولة استدعاء Google Gemini المستقر للنصوص والصور
     if (geminiKey) {
-      const geminiModels = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-2.5-flash"];
+      const models = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-2.5-flash"];
       const contents: any[] = [];
       for (const h of (data.history || []).slice(-6)) {
         contents.push({
@@ -201,7 +212,7 @@ ${availableTeachers || "لا يوجد حالياً"}`;
       }
       contents.push({ role: "user", parts: currentParts });
 
-      for (const model of geminiModels) {
+      for (const model of models) {
         try {
           const res = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
@@ -219,7 +230,7 @@ ${availableTeachers || "لا يوجد حالياً"}`;
             const resJson = await res.json();
             const reply = resJson?.candidates?.[0]?.content?.parts?.[0]?.text;
             if (reply) {
-              return { reply: sanitizeOutput(reply) };
+              return { reply: cleanReply(reply) };
             }
           }
         } catch (e) {
@@ -229,6 +240,6 @@ ${availableTeachers || "لا يوجد حالياً"}`;
     }
 
     return {
-      reply: `أهلاً بك يا ${studentName}! أنا معك الآن، خطأ تفضل بسؤالك وسأجيبك فوراً بدقة ووضوح.`,
+      reply: `أهلاً بك يا ${studentName}! أنا معك الآن،خطا تفضل بسؤالك وسأجيبك فوراً بدقة ووضوح.`,
     };
   });
