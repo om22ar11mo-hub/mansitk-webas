@@ -19,6 +19,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { QuickNotes } from "@/components/QuickNotes";
 import { useUnreadAnnouncements } from "@/hooks/use-announcements-unread";
+import { useAdminUnreadDMs } from "@/hooks/use-direct-messages";
 import { usePresenceTracker } from "@/hooks/use-presence";
 import { TrackSetupModal } from "@/components/TrackSetupModal";
 import { InAppBanner } from "@/components/InAppBanner";
@@ -40,6 +41,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { profile, isAdmin, user, signOut } = useAuth();
   const { count: unreadCount } = useUnreadAnnouncements();
+  const { count: adminDmsCount } = useAdminUnreadDMs(isAdmin);
+
   useSingleDevice();
   usePresenceTracker();
 
@@ -65,15 +68,20 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 to="/admin"
                 aria-label="لوحة الإدارة"
-                className="flex size-10 items-center justify-center rounded-full bg-primary-foreground/15 text-primary-foreground"
+                className="relative flex size-10 items-center justify-center rounded-full bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25 transition-colors"
               >
                 <Settings className="size-5" />
+                {adminDmsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex min-w-5 h-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-extrabold text-destructive-foreground shadow-sm animate-pulse">
+                    {adminDmsCount > 9 ? "9+" : adminDmsCount}
+                  </span>
+                )}
               </Link>
             )}
             <Link
               to="/announcements"
               aria-label={unreadCount > 0 ? `الإعلانات، ${unreadCount} جديد` : "الإعلانات"}
-              className="relative flex size-10 items-center justify-center rounded-full bg-primary-foreground/15 text-primary-foreground"
+              className="relative flex size-10 items-center justify-center rounded-full bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25 transition-colors"
             >
               <Bell className="size-5" />
               {unreadCount > 0 && (
@@ -106,27 +114,28 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <FloatingSpeedDial />
 
+      {/* شريط التنقل السفلي متناسق ومرن دون تداخل */}
       <nav
         aria-label="التنقل الرئيسي"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-card backdrop-blur"
       >
-        <ul className="mx-auto grid max-w-3xl grid-cols-6 items-center px-1 py-1">
+        <ul className="mx-auto flex max-w-3xl items-center justify-between px-1.5 py-1">
           {TABS.map((tab) => {
             const active = location.pathname === tab.to;
             const Icon = tab.icon;
             return (
-              <li key={tab.to} className="text-center">
+              <li key={tab.to} className="flex-1 min-w-0 text-center">
                 <Link
                   to={tab.to}
                   className={cn(
-                    "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 px-0.5 text-[10px] font-bold transition-all",
+                    "flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 px-1 text-[10px] sm:text-xs font-bold transition-all",
                     active
                       ? "text-primary bg-primary/10 shadow-xs"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
                   )}
                 >
-                  <Icon className={cn("size-5 shrink-0", active && "text-primary scale-105")} />
-                  <span className="truncate max-w-full text-center leading-tight">{tab.label}</span>
+                  <Icon className={cn("size-4.5 sm:size-5 shrink-0", active && "text-primary scale-105")} />
+                  <span className="truncate w-full text-center leading-tight">{tab.label}</span>
                 </Link>
               </li>
             );
