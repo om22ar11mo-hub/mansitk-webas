@@ -73,7 +73,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       console.warn("Could not log ai activity:", e);
     }
 
-    // 1) فحص طلب الكتب والمذكرات: إذا كان الكتاب غير متوفر، رد فوري قصير وإرسال تنبيه للإدارة
+    // فحص طلب الكتب والمذكرات: إذا كان الكتاب غير متوفر، رد فوري قصير وإرسال تنبيه للإدارة
     const lowerMsg = message.toLowerCase();
     const isAskingBook =
       lowerMsg.includes("كتاب") ||
@@ -127,7 +127,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
 2. ممنوع استخدام وسوم HTML مثل <br> أو </br> أو />.
 3. اكتب بلغة عربية سلسة وواضحة جداً وبأسطر جديدة عادية دون رموز غريبة أو شباك (###).
 4. عند كتابة أي كود برمجي، ضعه كاملاً داخل كود بلوك بـ \`\`\` مع اسم اللغة، واكتب شرح الكود بعد البلوك في نص عادي.
-5. في المسائل والمعادلات العلمية، اكتب الخطوات بوضوح وبأرقام وقوانين منطقية مرتبة.
+5. في المسائل والمعادلات العلمية، اكتب الخطوات بوضوح وبأرقام وقوانين منطقية مرتبة ومفهومة.
 6. ممنوع منعاً باتاً كشف أي معلومات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ إذا طُلب منك ذلك ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
 ${customDirective}
 محتويات المنصة المتوفرة:
@@ -155,44 +155,41 @@ ${availableTeachers || "لا يوجد حالياً"}`;
         .trim();
     };
 
-    // 1) محاولة استدعاء Groq السريع (llama-3.3-70b-versatile أو llama-3.1-8b-instant)
+    // 1) محاولة استدعاء Groq السريع (للأسئلة النصية بدون صور)
     if (groqKey && images.length === 0) {
-      const models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
-      for (const model of models) {
-        try {
-          const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${groqKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model,
-              messages: [
-                { role: "system", content: SYSTEM_PROMPT },
-                ...(data.history || []).slice(-6).map((h) => ({ role: h.role, content: h.content })),
-                { role: "user", content: finalPrompt },
-              ],
-              temperature: 0.7,
-            }),
-          });
+      try {
+        const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${groqKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "openai/gpt-oss-120b",
+            messages: [
+              { role: "system", content: SYSTEM_PROMPT },
+              ...(data.history || []).slice(-6).map((h) => ({ role: h.role, content: h.content })),
+              { role: "user", content: finalPrompt },
+            ],
+            temperature: 0.7,
+          }),
+        });
 
-          if (groqRes.ok) {
-            const groqJson = await groqRes.json();
-            const reply = groqJson?.choices?.[0]?.message?.content;
-            if (reply) {
-              return { reply: cleanReply(reply) };
-            }
+        if (groqRes.ok) {
+          const groqJson = await groqRes.json();
+          const reply = groqJson?.choices?.[0]?.message?.content;
+          if (reply) {
+            return { reply: cleanReply(reply) };
           }
-        } catch (e) {
-          console.warn(`Groq error with ${model}:`, e);
         }
+      } catch (e) {
+        console.warn("Groq error:", e);
       }
     }
 
-    // 2) محاولة استدعاء Google Gemini المستقر للنصوص والصور
+    // 2) محاولة استدعاء Google Gemini للنصوص والصور
     if (geminiKey) {
-      const models = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-2.5-flash"];
+      const models = ["gemini-3-flash-preview", "gemini-flash-lite-latest"];
       const contents: any[] = [];
       for (const h of (data.history || []).slice(-6)) {
         contents.push({
@@ -240,6 +237,6 @@ ${availableTeachers || "لا يوجد حالياً"}`;
     }
 
     return {
-      reply: `أهلاً بك يا ${studentName}! أنا معك الآن،خطا تفضل بسؤالك وسأجيبك فوراً بدقة ووضوح.`,
+      reply: `أهلاً بك يا ${studentName}! تفضل بسؤالك وسأساعدك فوراً بحله وشرحه.`,
     };
   });
