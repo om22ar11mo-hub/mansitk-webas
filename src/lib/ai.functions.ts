@@ -42,7 +42,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const images = data.imagesBase64 || [];
     const files = data.fileAttachments || [];
 
-    // جلب بيانات الطالب ومحتوى المنصة وتوجيهات الإدارة إن وجدت
+    // جلب بيانات الطالب ومحتوى المنصة والتوجيهات الإدارية
     const [coursesRes, booksRes, teachersRes, profileRes, directiveRes] = await Promise.all([
       supabase.from("courses").select("title, description").limit(50),
       supabase.from("books").select("title, subject").limit(100),
@@ -62,7 +62,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
       : "";
 
-    // 1) فحص طلب الكتب والمذكرات: إذا كان الكتاب غير متوفر، رد فوري قصير وإرسال تنبيه للإدارة
+    // 1) فحص طلب الكتب والمذكرات: رد سريع وإخطار الإدارة
     const lowerMsg = message.toLowerCase();
     const isAskingBook =
       lowerMsg.includes("كتاب") ||
@@ -107,17 +107,17 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const availableBooks = (booksRes.data ?? []).map((b) => `- كتاب: "${b.title}" (${b.subject || ""})`).join("\n");
     const availableTeachers = (teachersRes.data ?? []).map((t) => `- مدرس: ${t.name} (${t.subject})`).join("\n");
 
-    const SYSTEM_PROMPT = `أنت "أبو العُريف" — المساعد الدراسي والتعليمي لمنصة "منصتك".
+    const SYSTEM_PROMPT = `أنت "أبو العُريف" — رفيقك الدراسي والمساعد التعليمي لمنصة "منصتك".
 اسم الشخص الذي تحدثه: "${studentName}".
-ناديه باسمه الشخصي "${studentName}" دائماً، وممنوع نهائياً أن تقول له "يا طالب".
+ناديه باسمه الشخصي "${studentName}" دائماً، وممنوع نهائياً أن تناديه "يا طالب".
 
-قواعد هامة للتنسيق والرد:
-1. ممنوع تماماً استخدام علامات النجوم (مثل ** أو ***) للتشديد أو التكبير.
+قواعد التنسيق الإلزامية:
+1. ممنوع منعاً باتاً استخدام علامات النجوم (مثل ** أو *** أو *) في النصوص نهائياً.
 2. ممنوع استخدام وسوم HTML مثل <br> أو </br> أو />.
 3. اكتب بلغة عربية سلسة وواضحة جداً وبأسطر جديدة عادية دون رموز غريبة أو شباك (###).
 4. عند كتابة أي كود برمجي، ضعه كاملاً داخل كود بلوك بـ \`\`\` مع اسم اللغة، واكتب شرح الكود بعد البلوك في نص عادي.
 5. في المسائل والمعادلات العلمية، اكتب الخطوات بوضوح وبأرقام وقوانين منطقية مرتبة.
-6. ممنوع منعاً باتاً كشف أي معلومات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ إذا طُلب منك ذلك ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
+6. ممنوع كشف أي معلومات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ إذا طُلب منك ذلك ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
 ${customDirective}
 محتويات المنصة المتوفرة:
 الكورسات:
@@ -135,87 +135,100 @@ ${availableTeachers || "لا يوجد حالياً"}`;
       finalPrompt = `${filesContext}\n\nسؤال المستخدم: ${message}`;
     }
 
-    // 1) Groq السريع الذكي (openai/gpt-oss-120b)
-    if (groqKey && images.length === 0) {
-      try {
-        const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${groqKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: "openai/gpt-oss-120b",
-            messages: [
-              { role: "system", content: SYSTEM_PROMPT },
-              ...(data.history || []).slice(-6).map((h) => ({ role: h.role, content: h.content })),
-              { role: "user", content: finalPrompt },
-            ],
-          }),
-        });
+    // تنظيف النصوص من النجوم والرموز العشوائية
+    const sanitizeOutput = (text: string) => {
+      return text
+        .replace(/\*{1,3}/g, "")
+        .replace(/#{1,6}\s?/g, "")
+        .replace(/<\/?[a-zA-Z0-9]+>/g, "")
+        .trim();
+    };
 
-        if (groqRes.ok) {
-          const groqJson = await groqRes.json();
-          let reply = groqJson?.choices?.[0]?.message?.content;
-          if (reply) {
-            reply = reply.replace(/\*\*/g, "").replace(/\*\*\*/g, "");
-            return { reply };
+    // 1) Groq السريع (llama-3.3-70b-versatile أو llama-3.1-8b-instant)
+    if (groqKey && images.length === 0) {
+      const groqModels = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+      for (const model of groqModels) {
+        try {
+          const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${groqKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model,
+              messages: [
+                { role: "system", content: SYSTEM_PROMPT },
+                ...(data.history || []).slice(-6).map((h) => ({ role: h.role, content: h.content })),
+                { role: "user", content: finalPrompt },
+              ],
+              temperature: 0.7,
+            }),
+          });
+
+          if (groqRes.ok) {
+            const groqJson = await groqRes.json();
+            const reply = groqJson?.choices?.[0]?.message?.content;
+            if (reply) {
+              return { reply: sanitizeOutput(reply) };
+            }
           }
+        } catch (e) {
+          console.warn(`Groq error with ${model}:`, e);
         }
-      } catch (e) {
-        console.error("Groq error:", e);
       }
     }
 
-    // 2) Google Gemini المتقدم للصور والنصوص (gemini-3-flash-preview)
+    // 2) Google Gemini المستقر للنصوص والصور
     if (geminiKey) {
-      try {
-        const contents: any[] = [];
-        for (const h of (data.history || []).slice(-6)) {
-          contents.push({
-            role: h.role === "assistant" ? "model" : "user",
-            parts: [{ text: h.content }],
+      const geminiModels = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-2.5-flash"];
+      const contents: any[] = [];
+      for (const h of (data.history || []).slice(-6)) {
+        contents.push({
+          role: h.role === "assistant" ? "model" : "user",
+          parts: [{ text: h.content }],
+        });
+      }
+
+      const currentParts: any[] = [{ text: finalPrompt }];
+      for (const imgBase64 of images) {
+        const match = imgBase64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+        if (match) {
+          currentParts.push({
+            inline_data: { mime_type: match[1], data: match[2] },
           });
         }
+      }
+      contents.push({ role: "user", parts: currentParts });
 
-        const currentParts: any[] = [{ text: finalPrompt }];
-        for (const imgBase64 of images) {
-          const match = imgBase64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-          if (match) {
-            currentParts.push({
-              inline_data: { mime_type: match[1], data: match[2] },
-            });
+      for (const model of geminiModels) {
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+                contents,
+              }),
+            }
+          );
+
+          if (res.ok) {
+            const resJson = await res.json();
+            const reply = resJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (reply) {
+              return { reply: sanitizeOutput(reply) };
+            }
           }
+        } catch (e) {
+          console.warn(`Gemini error with ${model}:`, e);
         }
-
-        contents.push({ role: "user", parts: currentParts });
-
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${geminiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-              contents,
-            }),
-          }
-        );
-
-        if (res.ok) {
-          const resJson = await res.json();
-          let reply = resJson?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (reply) {
-            reply = reply.replace(/\*\*/g, "").replace(/\*\*\*/g, "");
-            return { reply };
-          }
-        }
-      } catch (e) {
-        console.error("Gemini error:", e);
       }
     }
 
     return {
-      reply: `أهلاً بك يا ${studentName}! أنا معك وجاهز للإجابة عن أسئلتك وشرح أي مسألة أو كود تحتاجه فوراً في خطا جاري اصلاحه.`,
+      reply: `أهلاً بك يا ${studentName}! أنا معك الآن، خطأ تفضل بسؤالك وسأجيبك فوراً بدقة ووضوح.`,
     };
   });
