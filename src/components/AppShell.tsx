@@ -62,7 +62,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
             </span>
           </Link>
-          <h1 className="col-start-1 row-start-1 min-w-0 truncate text-lg font-extrabold text-primary-foreground">منصتك</h1>
+          <div className="col-start-1 row-start-1 min-w-0">
+            <h1 className="truncate text-lg font-extrabold leading-tight text-primary-foreground">
+              منصتك
+            </h1>
+            <p className="truncate text-[10px] leading-tight text-primary-foreground/70" dir="ltr">
+              mansitk.mansitk.workers.dev
+            </p>
+          </div>
           <div className="col-span-2 flex min-w-0 items-center gap-2 border-t border-primary-foreground/15 pt-2">
             {isAdmin && (
               <Link

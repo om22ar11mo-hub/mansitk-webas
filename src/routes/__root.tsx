@@ -86,7 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "google-site-verification", content: "FBkauS7ZjoWwER_2O-eZr-ocyG25x-v011NdDj0d0I8" },
-      { title: "منصتك التعليمية | منصة عمرو وعلاء التعليمية" },
+      { title: "منصتك | mansitk.mansitk.workers.dev" },
       {
         name: "description",
         content: "منصتك - منصة عمرو وعلاء التعليمية: مكتبة كتب ومذكرات PDF، قنوات كبار المدرسين، فيديوهات وشروحات، ومساعد ذكي للطلاب لدعم المذاكرة.",
@@ -95,7 +95,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         name: "keywords",
         content: "منصتك, منصة عمرو وعلاء, منصة عمرو وعلاء التعليمية, منصتك التعليمية, ابدأ التعلم, مكتبة مذكرات ثانوية عامة, كتب تعليمية PDF, شروحات الثانوية",
       },
-      { property: "og:title", content: "منصتك التعليمية | منصة عمرو وعلاء" },
+      { property: "og:title", content: "منصتك | mansitk.mansitk.workers.dev" },
       { property: "og:description", content: "منصة تعليمية متكاملة للطلاب: مذكرات، كورس وفيديوهات، ومساعد ذكي لحل المسائل." },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://mansitk-webas.lovable.app" },

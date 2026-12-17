@@ -228,7 +228,9 @@ function AuthPage() {
     <div className="min-h-screen bg-background">
       <header className="bg-header-gradient px-4 py-6 text-center shadow-card">
         <h1 className="text-2xl font-extrabold text-primary-foreground">منصتك</h1>
-        <p className="mt-1 text-sm text-primary-foreground/80">منصتك التعليمية المتكاملة</p>
+        <p className="mt-1 text-sm text-primary-foreground/80" dir="ltr">
+          mansitk.mansitk.workers.dev
+        </p>
       </header>
 
       <div className="mx-auto max-w-md px-4 py-6">
