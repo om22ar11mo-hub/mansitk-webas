@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { Card } from "@/components/ui/card";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -607,6 +608,7 @@ function Admin() {
         <div className="-mx-4 mb-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <TabsList className="inline-flex w-max gap-1 bg-surface text-xs">
             <TabsTrigger value="books" className="shrink-0 px-3">الكتب</TabsTrigger>
+            <TabsTrigger value="ai-convos" className="shrink-0 px-3">محادثات المساعد</TabsTrigger>
             <TabsTrigger value="students" className="shrink-0 px-3">الطلاب</TabsTrigger>
             {isSuperAdmin && (
               <TabsTrigger value="watch" className="shrink-0 px-3">
@@ -639,6 +641,10 @@ function Admin() {
 
 
         {/* BOOKS */}
+        <TabsContent value="ai-convos" className="space-y-4">
+          <AdminAiConversations />
+        </TabsContent>
+
         <TabsContent value="books" className="space-y-4">
           <form onSubmit={uploadBook} className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
             <h3 className="font-extrabold">📤 رفع كتاب PDF</h3>
@@ -1802,5 +1808,93 @@ function Admin() {
       </Tabs>
 
     </AppShell>
+  );
+}
+
+// محادثات المساعد الذكي (المرحلة ٣) — عرض للقراءة فقط للأدمن
+function AdminAiConversations() {
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const convos = useQuery({
+    queryKey: ["admin", "ai-conversations"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("ai_conversations")
+        .select("id, user_id, title, created_at, updated_at")
+        .order("updated_at", { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      const ids = [...new Set((data ?? []).map((c) => c.user_id))];
+      const { data: people } = await supabase.from("profiles").select("id, name").in("id", ids);
+      const names = new Map((people ?? []).map((p) => [p.id, p.name || "طالب"]));
+      return (data ?? []).map((c) => ({ ...c, student: names.get(c.user_id) || "طالب" }));
+    },
+  });
+
+  const msgs = useQuery({
+    queryKey: ["admin", "ai-messages", openId],
+    enabled: !!openId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("ai_messages")
+        .select("id, role, content, created_at, attachments")
+        .eq("conversation_id", openId as string)
+        .order("created_at");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  return (
+    <div className="space-y-3">
+      <Card className="p-4">
+        <p className="text-sm font-bold">محادثات المساعد الذكي</p>
+        <p className="text-xs text-muted-foreground mt-1">
+          كل محادثة الطالب مع «أبو العُريف» بتتحفظ هنا. اضغط على أي محادثة تشوف الرسايل.
+        </p>
+      </Card>
+
+      {convos.isLoading && <p className="text-sm text-muted-foreground">جاري التحميل…</p>}
+      {convos.data?.length === 0 && (
+        <p className="text-sm text-muted-foreground">مفيش محادثات محفوظة لحد دلوقتي.</p>
+      )}
+
+      <div className="space-y-2">
+        {(convos.data ?? []).map((c) => (
+          <div key={c.id} className="rounded-xl border border-border bg-card p-3">
+            <button
+              type="button"
+              className="flex w-full items-center justify-between gap-2 text-right"
+              onClick={() => setOpenId(openId === c.id ? null : c.id)}
+            >
+              <span className="text-sm font-medium truncate">{c.title}</span>
+              <span className="text-[11px] text-muted-foreground shrink-0">
+                {c.student} · {new Date(c.updated_at).toLocaleString("ar-EG")}
+              </span>
+            </button>
+
+            {openId === c.id && (
+              <div className="mt-3 space-y-2 border-t border-border pt-3">
+                {msgs.isLoading && <p className="text-xs text-muted-foreground">جاري التحميل…</p>}
+                {(msgs.data ?? []).map((m) => (
+                  <div
+                    key={m.id}
+                    className={`rounded-lg p-2 text-xs whitespace-pre-wrap ${
+                      m.role === "user" ? "bg-primary/10" : "bg-muted/50"
+                    }`}
+                  >
+                    <span className="block text-[10px] text-muted-foreground mb-1">
+                      {m.role === "user" ? "الطالب" : "المساعد"} ·{" "}
+                      {new Date(m.created_at).toLocaleString("ar-EG")}
+                    </span>
+                    {m.content}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
