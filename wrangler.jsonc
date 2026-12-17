@@ -13,8 +13,8 @@
   //
   // The values below are public (the publishable key ships to browsers anyway).
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "mansitk-webas",
-  // Publish to the account's workers.dev subdomain (om22ar11mo-8a3.workers.dev).
+  "name": "mansitk",
+  // Publish to the account's workers.dev subdomain: mansitk.mansitk.workers.dev
   "workers_dev": true,
   "main": "./.output/server/index.mjs",
   "compatibility_date": "2026-12-17",
