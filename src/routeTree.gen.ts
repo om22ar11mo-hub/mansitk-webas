@@ -30,11 +30,14 @@ import { Route as AuthenticatedSearchRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
 import { Route as ApiAiUploadRouteImport } from './routes/api/ai-upload'
+import { Route as ApiBooksListRouteImport } from './routes/api/books-list'
+import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_authenticated/courses.$courseId'
 import { Route as AuthenticatedReadBookIdRouteImport } from './routes/_authenticated/read.$bookId'
 import { Route as AuthenticatedTeachersIndexRouteImport } from './routes/_authenticated/teachers.index'
 import { Route as AuthenticatedTeachersTeacherIdRouteImport } from './routes/_authenticated/teachers.$teacherId'
+import { Route as ApiBookFileSlugRouteImport } from './routes/api/book-file.$slug'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -143,6 +146,16 @@ const ApiAiUploadRoute = ApiAiUploadRouteImport.update({
   path: '/api/ai-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBooksListRoute = ApiBooksListRouteImport.update({
+  id: '/api/books-list',
+  path: '/api/books-list',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BSlugRoute = BSlugRouteImport.update({
+  id: '/b/$slug',
+  path: '/b/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const Char91DotmcpChar93InvokeToolToolRoute =
   Char91DotmcpChar93InvokeToolToolRouteImport.update({
     id: '/.mcp/invoke-tool/$tool',
@@ -172,6 +185,11 @@ const AuthenticatedTeachersTeacherIdRoute =
     path: '/teachers/$teacherId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiBookFileSlugRoute = ApiBookFileSlugRouteImport.update({
+  id: '/api/book-file/$slug',
+  path: '/api/book-file/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -194,10 +212,13 @@ export interface FileRoutesByFullPath {
   '/support': typeof AuthenticatedSupportRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
+  '/api/books-list': typeof ApiBooksListRoute
+  '/b/$slug': typeof BSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
+  '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/teachers/': typeof AuthenticatedTeachersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -220,11 +241,14 @@ export interface FileRoutesByTo {
   '/support': typeof AuthenticatedSupportRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
+  '/api/books-list': typeof ApiBooksListRoute
+  '/b/$slug': typeof BSlugRoute
   '/': typeof AuthenticatedIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
+  '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/teachers': typeof AuthenticatedTeachersIndexRoute
 }
 export interface FileRoutesById {
@@ -249,11 +273,14 @@ export interface FileRoutesById {
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
+  '/api/books-list': typeof ApiBooksListRoute
+  '/b/$slug': typeof BSlugRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/_authenticated/read/$bookId': typeof AuthenticatedReadBookIdRoute
   '/_authenticated/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
+  '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/_authenticated/teachers/': typeof AuthenticatedTeachersIndexRoute
 }
 export interface FileRouteTypes {
@@ -279,10 +306,13 @@ export interface FileRouteTypes {
     | '/support'
     | '/api/ai-stream'
     | '/api/ai-upload'
+    | '/api/books-list'
+    | '/b/$slug'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
     | '/teachers/$teacherId'
+    | '/api/book-file/$slug'
     | '/teachers/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -305,11 +335,14 @@ export interface FileRouteTypes {
     | '/support'
     | '/api/ai-stream'
     | '/api/ai-upload'
+    | '/api/books-list'
+    | '/b/$slug'
     | '/'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
     | '/teachers/$teacherId'
+    | '/api/book-file/$slug'
     | '/teachers'
   id:
     | '__root__'
@@ -333,11 +366,14 @@ export interface FileRouteTypes {
     | '/_authenticated/support'
     | '/api/ai-stream'
     | '/api/ai-upload'
+    | '/api/books-list'
+    | '/b/$slug'
     | '/_authenticated/'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/courses/$courseId'
     | '/_authenticated/read/$bookId'
     | '/_authenticated/teachers/$teacherId'
+    | '/api/book-file/$slug'
     | '/_authenticated/teachers/'
   fileRoutesById: FileRoutesById
 }
@@ -350,7 +386,10 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiAiStreamRoute: typeof ApiAiStreamRoute
   ApiAiUploadRoute: typeof ApiAiUploadRoute
+  ApiBooksListRoute: typeof ApiBooksListRoute
+  BSlugRoute: typeof BSlugRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiBookFileSlugRoute: typeof ApiBookFileSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -502,6 +541,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/books-list': {
+      id: '/api/books-list'
+      path: '/api/books-list'
+      fullPath: '/api/books-list'
+      preLoaderRoute: typeof ApiBooksListRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/b/$slug': {
+      id: '/b/$slug'
+      path: '/b/$slug'
+      fullPath: '/b/$slug'
+      preLoaderRoute: typeof BSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.mcp/invoke-tool/$tool': {
       id: '/.mcp/invoke-tool/$tool'
       path: '/.mcp/invoke-tool/$tool'
@@ -536,6 +589,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/teachers/$teacherId'
       preLoaderRoute: typeof AuthenticatedTeachersTeacherIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/book-file/$slug': {
+      id: '/api/book-file/$slug'
+      path: '/api/book-file/$slug'
+      fullPath: '/api/book-file/$slug'
+      preLoaderRoute: typeof ApiBookFileSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -593,7 +653,10 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiAiStreamRoute: ApiAiStreamRoute,
   ApiAiUploadRoute: ApiAiUploadRoute,
+  ApiBooksListRoute: ApiBooksListRoute,
+  BSlugRoute: BSlugRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiBookFileSlugRoute: ApiBookFileSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

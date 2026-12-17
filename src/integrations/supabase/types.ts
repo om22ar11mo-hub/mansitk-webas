@@ -136,7 +136,10 @@ export type Database = {
           id: string
           material_type: string
           note: string | null
+          pages: number | null
           section: string | null
+          slug: string
+
           subject: string
           subject_id: string | null
           term: string | null
@@ -153,7 +156,10 @@ export type Database = {
           id?: string
           material_type?: string
           note?: string | null
+          pages?: number | null
           section?: string | null
+          slug?: string
+
           subject: string
           subject_id?: string | null
           term?: string | null
@@ -170,7 +176,10 @@ export type Database = {
           id?: string
           material_type?: string
           note?: string | null
+          pages?: number | null
           section?: string | null
+          slug?: string
+
           subject?: string
           subject_id?: string | null
           term?: string | null
