@@ -714,9 +714,8 @@ function AiChatPage() {
   const openAttachment = async (att: FileItem) => {
     try {
       if (att.key) {
-        const { url } = await callAiFileUrl({
-          data: { key: att.key, downloadName: att.name },
-        });
+        // بنفتح الملف نفسه (inline) مش تحميل إجباري، عشان يفتح بأي برنامج
+        const { url } = await callAiFileUrl({ data: { key: att.key } });
         window.open(url, "_blank", "noopener");
         return;
       }
