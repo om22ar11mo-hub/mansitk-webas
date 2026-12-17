@@ -32,6 +32,7 @@ import { logActivity } from "@/lib/activity";
 import { SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL } from "@/lib/consts";
 import { passwordError } from "@/lib/password";
 import { uploadWithProgress, safeFileName } from "@/lib/upload";
+import { deletePlatformFile } from "@/lib/api/storage.functions";
 
 import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip } from "lucide-react";
@@ -71,6 +72,7 @@ function Admin() {
 
   // ---- server functions
   const callListAdmins = useServerFn(listAdmins);
+  const callDeletePlatformFile = useServerFn(deletePlatformFile);
   const callAddAdmin = useServerFn(addAdmin);
   const callRemoveAdmin = useServerFn(removeAdmin);
   const callListStudents = useServerFn(listStudentAccounts);
@@ -478,10 +480,23 @@ function Admin() {
     }
   }
 
-  async function removeCourseRow(table: "courses" | "videos" | "materials", id: string, label: string) {
+  async function removeCourseRow(
+    table: "courses" | "videos" | "materials",
+    id: string,
+    label: string,
+    fileKey?: string | null,
+  ) {
     if (!confirm(`حذف ${label} نهائيًا؟`)) return;
     const { error } = await supabase.from(table).delete().eq("id", id);
     if (error) return toast.error(errorText(error, "تعذّر الحذف"));
+    // نمسح الملف نفسه من R2 كمان عشان ما يفضلش ملف يتيم في البكت
+    if (fileKey) {
+      try {
+        await callDeletePlatformFile({ data: { key: fileKey } });
+      } catch {
+        toast.error("اتحذف من القائمة لكن الملف لسه في التخزين");
+      }
+    }
     toast.success("تم الحذف");
     qc.invalidateQueries({ queryKey: ["admin", table] });
   }
@@ -685,8 +700,16 @@ function Admin() {
                       size="sm"
                       variant="destructive"
                       onClick={async () => {
+                        if (!confirm(`حذف "${b.title}" نهائيًا؟`)) return;
                         const { error } = await supabase.from("books").delete().eq("id", b.id);
                         if (error) return toast.error("تعذّر الحذف");
+                        if (b.file_url) {
+                          try {
+                            await callDeletePlatformFile({ data: { key: b.file_url } });
+                          } catch {
+                            toast.error("اتحذف من المكتبة لكن الملف لسه في التخزين");
+                          }
+                        }
                         toast.success("تم الحذف");
                         qc.invalidateQueries({ queryKey: ["admin", "books"] });
                         qc.invalidateQueries({ queryKey: ["books"] });
@@ -1447,7 +1470,7 @@ function Admin() {
                 <Button
                   size="sm"
                   variant="destructive"
-                  onClick={() => removeCourseRow("videos", v.id, v.title)}
+                  onClick={() => removeCourseRow("videos", v.id, v.title, v.kind === "file" ? v.url : null)}
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -1496,7 +1519,7 @@ function Admin() {
                 <Button
                   size="sm"
                   variant="destructive"
-                  onClick={() => removeCourseRow("materials", m.id, m.title)}
+                  onClick={() => removeCourseRow("materials", m.id, m.title, m.file_url)}
                 >
                   <Trash2 className="size-4" />
                 </Button>
