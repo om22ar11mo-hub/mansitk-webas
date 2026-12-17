@@ -34,7 +34,9 @@
     "SUPABASE_URL": "https://smpgmphafkkaowdjwagn.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_tVHTMiWQvjJlmwp63XI1fQ_olVFYcQO",
     "R2_ACCOUNT_ID": "18a354c84ee1c93b82c69124ca52faa0",
-    "R2_BUCKET": "books"
+    "R2_BUCKET": "books",
+    "SUPER_ADMIN_EMAIL": "om22ar11mo@gmail.com",
+    "VITE_SUPER_ADMIN_EMAIL": "om22ar11mo@gmail.com"
   },
   "observability": {
     "enabled": true

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { useQuery } from "@tanstack/react-query";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
@@ -46,23 +47,17 @@ function SearchPage() {
     staleTime: 60_000,
     queryFn: async () => {
       const [books, teachers, anns, verses, hadiths, videos, courses] = await Promise.all([
-        supabase.from("books").select("id, title, subject"),
-        supabase.from("youtube_links").select("id, name, subject, url"),
-        supabase.from("announcements").select("id, title, content"),
-        supabase.from("quran_verses").select("id, text, ref"),
-        supabase.from("hadiths").select("id, text, ref"),
-        supabase.from("videos").select("id, title, kind, subjects(name), youtube_links(name)"),
-        supabase.from("courses").select("id, title, description"),
+        fetchAllRows<any>(() => supabase.from("books").select("id, title, subject")),
+        fetchAllRows<any>(() => supabase.from("youtube_links").select("id, name, subject, url")),
+        fetchAllRows<any>(() => supabase.from("announcements").select("id, title, content")),
+        fetchAllRows<any>(() => supabase.from("quran_verses").select("id, text, ref")),
+        fetchAllRows<any>(() => supabase.from("hadiths").select("id, text, ref")),
+        fetchAllRows<any>(() =>
+          supabase.from("videos").select("id, title, kind, subjects(name), youtube_links(name)"),
+        ),
+        fetchAllRows<any>(() => supabase.from("courses").select("id, title, description")),
       ]);
-      return {
-        books: books.data ?? [],
-        teachers: teachers.data ?? [],
-        anns: anns.data ?? [],
-        verses: verses.data ?? [],
-        hadiths: hadiths.data ?? [],
-        videos: (videos.data ?? []) as any[],
-        courses: courses.data ?? [],
-      };
+      return { books, teachers, anns, verses, hadiths, videos, courses };
     },
   });
 

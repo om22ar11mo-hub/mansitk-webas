@@ -20,7 +20,7 @@ async function assertAdmin(context: { supabase: any; userId: string }) {
 
 // حساب المالك الأساسي — الحساب اللي بيدير كل الأدمنز. مينفعش يتغيّر باسورده
 // أو صلاحياته من أدمن تاني.
-const SUPER_ADMIN_EMAIL = "om22ar11mo@gmail.com";
+const SUPER_ADMIN_EMAIL = (process.env["SUPER_ADMIN_EMAIL"] ?? "om22ar11mo@gmail.com").toLowerCase();
 
 async function isSuperAdminUser(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -94,7 +94,7 @@ export const listAdmins = createServerFn({ method: "POST" })
         name: profiles?.find((p) => p.id === id)?.name || "مشرف",
         email: list?.users?.find((u) => u.id === id)?.email ?? "",
       }))
-      .sort((a, b) => Number(b.email.toLowerCase() === "om22ar11mo@gmail.com") - Number(a.email.toLowerCase() === "om22ar11mo@gmail.com"));
+      .sort((a, b) => Number(b.email.toLowerCase() === SUPER_ADMIN_EMAIL) - Number(a.email.toLowerCase() === SUPER_ADMIN_EMAIL));
   });
 
 /** Removes the admin role from a user (cannot remove yourself). */

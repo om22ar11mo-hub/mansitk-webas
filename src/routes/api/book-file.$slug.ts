@@ -63,36 +63,16 @@ export const Route = createFileRoute("/api/book-file/$slug")({
           return new Response("الملف مش موجود", { status: 404 });
         }
 
-        const range = request.headers.get("range") || undefined;
-        const signed = await presignR2Url(row.file_url, { method: "GET", expiresInSeconds: 600 });
-
-        let upstream: Response;
-        try {
-          upstream = await fetch(signed, range ? { headers: { Range: range } } : undefined);
-        } catch {
-          return new Response("تعذر قراءة الملف", { status: 502 });
-        }
-        if (!upstream.ok && upstream.status !== 206) {
-          return new Response("تعذر قراءة الملف", { status: 502 });
-        }
-
         const wantsDownload = new URL(request.url).searchParams.get("dl") === "1";
         const filename = (row.file_url.split("/").pop() || "book.pdf").replace(/"/g, "");
 
-        const headers = new Headers();
-        // النوع بيتحدد من امتداد المفتاح المسجّل في الداتابيز، مش من رد التخزين.
-        headers.set("Content-Type", contentTypeFor(row.file_url));
-        headers.set("X-Content-Type-Options", "nosniff");
-        const len = upstream.headers.get("content-length");
-        if (len) headers.set("Content-Length", len);
-        const cr = upstream.headers.get("content-range");
-        if (cr) headers.set("Content-Range", cr);
-        headers.set("Accept-Ranges", "bytes");
-        headers.set(
-          "Content-Disposition",
-          `${wantsDownload ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(filename)}`,
-        );
-        headers.set("Cache-Control", "public, max-age=3600");
+        // بنحوّل الطلب على R2 بلينك موقّع عشر دقايق بدل ما نمرّر البايتات من
+        // الـWorker: بيوفّر حدود الطلبات، والـRange بيتعامل معاه R2 نفسه.
+        const signed = await presignR2Url(row.file_url, {
+          method: "GET",
+          expiresInSeconds: 600,
+          downloadName: wantsDownload ? filename : undefined,
+        });
 
         if (wantsDownload) {
           void supabaseAdmin
@@ -105,9 +85,13 @@ export const Route = createFileRoute("/api/book-file/$slug")({
             );
         }
 
-        return new Response(request.method === "HEAD" ? null : upstream.body, {
-          status: upstream.status,
-          headers,
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: signed,
+            "Cache-Control": "private, max-age=60",
+            "X-Content-Type-Options": "nosniff",
+          },
         });
       },
       HEAD: async ({ params }: { params: { slug: string } }) => {

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileText, Download, BookOpen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { countBookDownload } from "@/lib/book-stats";
 import { getPlatformFileUrl } from "@/lib/api/storage.functions";
 import { useAuth } from "@/hooks/use-auth";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { GRADES } from "@/lib/consts";
 import { TRACKS } from "@/lib/tracks";
 import {
@@ -51,6 +52,7 @@ export const Route = createFileRoute("/_authenticated/library")({
 });
 
 function Library() {
+  const { profile } = useAuth();
   const [q, setQ] = useState("");
   const [grade, setGrade] = useState("all");
   const [bookType, setBookType] = useState("all");
@@ -64,14 +66,16 @@ function Library() {
   const { data, isLoading } = useQuery({
     queryKey: ["books"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("books")
-        .select("*")
-        .order("view_count", { ascending: false })
-        .order("download_count", { ascending: false })
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+      return fetchAllRows<any>(() =>
+        supabase
+          .from("books")
+          .select(
+            "id, title, subject, grade, term, material_type, note, slug, pages, view_count, download_count, book_type, section, subject_id, created_at",
+          )
+          .order("view_count", { ascending: false })
+          .order("download_count", { ascending: false })
+          .order("created_at", { ascending: false }),
+      );
     },
   });
 
@@ -86,6 +90,17 @@ function Library() {
       return rows;
     },
   });
+  // الفلاتر الافتراضية من بروفايل الطالب: الصف والمسار ونوع الشهادة.
+  // بتتطبق مرة واحدة أول ما البروفايل يوصل، وبعدها المستخدم حر.
+  const defaultsApplied = useRef(false);
+  useEffect(() => {
+    if (defaultsApplied.current || !profile) return;
+    defaultsApplied.current = true;
+    if (profile.grade) setGrade(profile.grade);
+    if (profile.track) setBookType(profile.track);
+    if (profile.study_path) setSection(profile.study_path);
+  }, [profile]);
+
   // أي تغيير في فلتر أو بحث يرجّع العرض التدريجي لأول صفحة
   useEffect(() => {
     setShown(PAGE_SIZE);

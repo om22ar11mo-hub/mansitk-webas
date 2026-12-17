@@ -26,14 +26,14 @@ export const getPlatformFileUrl = createServerFn({ method: "POST" })
     const key = data.key;
 
     const [book, material, video] = await Promise.all([
-      supabase.from("books").select("id").eq("file_url", key).maybeSingle(),
-      supabase.from("materials").select("id").eq("file_url", key).maybeSingle(),
+      supabase.from("books").select("id").eq("file_url", key).limit(1),
+      supabase.from("materials").select("id").eq("file_url", key).limit(1),
       supabase
         .from("videos")
         .select("id")
         .eq("url", key)
         .eq("kind", "file")
-        .maybeSingle(),
+        .limit(1),
     ]);
 
     const known = Boolean(book.data || material.data || video.data);

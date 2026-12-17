@@ -18,7 +18,7 @@ export const DEVELOPERS = [
   { name: "علاء عبد الحميد", phone: "01023680365" },
 ];
 
-export const SUPER_ADMIN_EMAIL = "om22ar11mo@gmail.com";
+export const SUPER_ADMIN_EMAIL = (import.meta.env.VITE_SUPER_ADMIN_EMAIL ?? "om22ar11mo@gmail.com").toLowerCase();
 
 /** رقم واتساب الإدارة لاستقبال طلبات الاستعادة والتواصل السريع (عمر عبدالحكيم). */
 export const SUPPORT_WHATSAPP = "201009610022";

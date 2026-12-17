@@ -1012,7 +1012,7 @@ function Admin() {
                         if (!confirm(`حذف حساب ${s.name} نهائيًا؟`)) return;
                         setBusy(true);
                         try {
-                          if (s.email?.toLowerCase() === SUPER_ADMIN_EMAIL) { toast.error("ده الأدمن الرئيسي يا كلب 🐕 محدش ليه الشرف يحذفه"); return; }
+                          if (s.email?.toLowerCase() === SUPER_ADMIN_EMAIL) { toast.error("ده الأدمن الرئيسي — مينفعش يتحذف"); return; }
                           await callDeleteUser({ data: { userId: s.id } });
                           await logActivity(user?.id, "حذف حساب طالب", s.name);
                           toast.success("تم حذف الحساب");

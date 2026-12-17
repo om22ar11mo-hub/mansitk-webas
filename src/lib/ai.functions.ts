@@ -35,8 +35,8 @@ export const askAiAssistant = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    const geminiKey = process.env["GEMINI_API_KEY"] || process.env["VITE_GEMINI_API_KEY"];
-    const groqKey = process.env["GROQ_API_KEY"] || process.env["VITE_GROQ_API_KEY"];
+    const geminiKey = process.env["GEMINI_API_KEY"];
+    const groqKey = process.env["GROQ_API_KEY"];
 
     const message = data.message.trim();
     const images = data.imagesBase64 || [];
@@ -61,6 +61,24 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const customDirective = directiveRes.data?.detail
       ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
       : "";
+
+    // حد يومي لاستخدام المساعد الذكي لكل طالب (نافذة 24 ساعة متحركة).
+    // العدد بيتقرا من جدول activity اللي أصلاً بيسجّل كل سؤال.
+    const dailyLimit = Number(process.env["AI_DAILY_LIMIT"] ?? 60);
+    if (Number.isFinite(dailyLimit) && dailyLimit > 0) {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { count } = await supabase
+        .from("activity")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("event", "ai_chat")
+        .gte("created_at", since);
+      if ((count ?? 0) >= dailyLimit) {
+        throw new Error(
+          `وصلت للحد اليومي لاستخدام المساعد الذكي (${dailyLimit} سؤال في اليوم). جرّب تاني بعد شوية.`,
+        );
+      }
+    }
 
     // تسجيل استخدام الـ AI في قاعدة البيانات فوراً لتظهر الرسالة في لوحة الإدارة
     try {
