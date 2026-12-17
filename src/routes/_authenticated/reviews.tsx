@@ -1,14 +1,15 @@
 // صفحة المراجعات: كروت فيديو مع فلترة بالصف والمادة والمسار والترم (زي فلاتر المكتبة).
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { PlayCircle, Youtube } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { PlayCircle, Search, Star, X, Youtube } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { GRADES } from "@/lib/consts";
 import { TRACKS } from "@/lib/tracks";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -42,6 +43,8 @@ function ReviewsPage() {
   const [term, setTerm] = useState("all");
   const [system, setSystem] = useState("all");
   const [year, setYear] = useState("all");
+  const [teacherId, setTeacherId] = useState("all");
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["reviews"],
@@ -49,7 +52,7 @@ function ReviewsPage() {
       const [videosResult, subjectsResult] = await Promise.all([
         supabase
           .from("videos")
-          .select("id, title, kind, url, grade, section, term, subject_id, system, year, review_type, note, created_at, subjects(name), youtube_links(name, subject)")
+          .select("id, title, kind, url, grade, section, term, subject_id, system, year, review_type, note, created_at, teacher_id, subjects(name), youtube_links(id, name, subject, icon_url)")
           .order("created_at", { ascending: false }),
         supabase.from("subjects").select("id, name").order("name"),
       ]);
@@ -65,7 +68,9 @@ function ReviewsPage() {
   const videos = useMemo(() => {
     return (data?.videos ?? []).filter((v: any) => {
       const sName = subjectName(v.subject_id) || v.youtube_links?.subject || "";
-      if (q.trim() && !`${v.title} ${sName}`.includes(q.trim())) return false;
+      const tName = v.youtube_links?.name ?? "";
+      if (q.trim() && !`${v.title} ${sName} ${tName}`.includes(q.trim())) return false;
+      if (teacherId !== "all" && v.teacher_id !== teacherId) return false;
       if (grade !== "all" && v.grade !== grade && v.grade !== null) return false;
       if (subjectId !== "all" && v.subject_id !== subjectId) return false;
       if (section !== "all" && v.section !== section && v.section !== COMMON_SECTION) return false;
@@ -76,7 +81,22 @@ function ReviewsPage() {
       } else if (year !== "all" && v.year !== year) return false;
       return true;
     });
-  }, [data, q, grade, subjectId, section, term, system, year]);
+  }, [data, q, grade, subjectId, section, term, system, year, teacherId]);
+
+  // أشهر المدرسين: أكتر اللي عندهم مراجعات على المنصة فعلًا
+  const topTeachers = useMemo(() => {
+    const acc = new Map<string, { id: string; name: string; subject: string; icon_url: string | null; count: number }>();
+    for (const v of (data?.videos ?? []) as any[]) {
+      const t = v.youtube_links;
+      if (!t?.id || !v.teacher_id) continue;
+      const cur = acc.get(t.id);
+      if (cur) cur.count += 1;
+      else acc.set(t.id, { id: t.id, name: t.name ?? "", subject: t.subject ?? "", icon_url: t.icon_url ?? null, count: 1 });
+    }
+    return [...acc.values()].sort((a, b) => b.count - a.count).slice(0, 20);
+  }, [data]);
+
+  const selectedTeacher = topTeachers.find((t) => t.id === teacherId) ?? null;
 
   const [shown, setShown] = useState(60);
   const visible = videos.slice(0, shown);
@@ -88,20 +108,73 @@ function ReviewsPage() {
     term !== "all" ||
     system !== "all" ||
     year !== "all" ||
+    teacherId !== "all" ||
     !!q.trim();
 
   return (
     <AppShell>
-      <SectionTitle icon="🎬" title="المراجعات" />
+      <SectionTitle icon="🎬" title="المراجعات" hint={`${videos.length} مراجعة`} />
 
-      <Input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="ابحث باسم المراجعة أو المادة..."
-        className="mb-3"
-      />
+      <div className="relative mb-3">
+        <Search className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="ابحث باسم المراجعة أو المادة أو المدرس..."
+          className="h-11 rounded-2xl bg-card pr-10 shadow-card"
+        />
+        {q && (
+          <button
+            type="button"
+            aria-label="مسح البحث"
+            onClick={() => setQ("")}
+            className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted"
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
 
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {topTeachers.length > 0 && (
+        <div className="mb-4">
+          <SectionTitle icon="⭐" title="المدرسين الأشهر" hint={`${topTeachers.length} مدرس`} />
+          <div className="flex snap-x gap-2 overflow-x-auto pb-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {topTeachers.map((t) => {
+              const active = teacherId === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setTeacherId(active ? "all" : t.id);
+                    setShown(60);
+                    requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                  }}
+                  className={cn(
+                    "w-[108px] shrink-0 snap-start rounded-2xl bg-card p-3 text-center shadow-card transition",
+                    active ? "ring-2 ring-primary" : "hover:-translate-y-0.5",
+                  )}
+                >
+                  <span className="mx-auto flex size-14 items-center justify-center overflow-hidden rounded-full border-2 border-primary/20 bg-primary/10 text-lg font-extrabold text-primary">
+                    {t.icon_url ? (
+                      <img src={t.icon_url} alt={t.name} loading="lazy" className="size-full object-cover" />
+                    ) : (
+                      (t.name?.[0] ?? "؟")
+                    )}
+                  </span>
+                  <p className="mt-2 line-clamp-2 text-[11px] font-bold leading-tight">{t.name}</p>
+                  <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{t.subject}</p>
+                  <span className="mt-1.5 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                    {t.count} مراجعة
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Select value={grade} onValueChange={setGrade}>
           <SelectTrigger>
             <SelectValue placeholder="الصف" />
@@ -199,6 +272,7 @@ function ReviewsPage() {
                 setTerm("all");
                 setSystem("all");
                 setYear("all");
+                setTeacherId("all");
                 setQ("");
               }}
             >
@@ -209,8 +283,20 @@ function ReviewsPage() {
           <EmptyState text="لسه مفيش مراجعات" />
         )
       ) : (
-        <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">{videos.length} مراجعة</p>
+        <div className="space-y-3" ref={listRef}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">{videos.length} مراجعة</p>
+            {selectedTeacher && (
+              <button
+                type="button"
+                onClick={() => setTeacherId("all")}
+                className="flex items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1 text-[11px] font-bold text-primary"
+              >
+                {selectedTeacher.name}
+                <X className="size-3" />
+              </button>
+            )}
+          </div>
           {visible.map((v: any) => {
             const sName = subjectName(v.subject_id) || v.youtube_links?.subject || "";
             const meta = [sName, v.grade, v.system, v.section, v.term, v.year].filter(Boolean).join(" · ");

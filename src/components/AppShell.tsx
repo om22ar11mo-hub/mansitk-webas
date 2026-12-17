@@ -10,6 +10,7 @@ import {
   LogOut,
   NotebookPen,
   Sparkles,
+  Film,
   Bot,
   X,
 } from "lucide-react";
@@ -30,9 +31,10 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { to: "/", label: "الرئيسية", icon: Home },
   { to: "/library", label: "المكتبة", icon: BookOpen },
+  { to: "/reviews", label: "مراجعات", icon: Film },
   { to: "/chat", label: "الدردشة", icon: MessagesSquare },
   { to: "/support", label: "الدعم", icon: Headphones },
-  { to: "/notes", label: "ملاحظاتي", icon: NotebookPen },
+  { to: "/notes", label: "ملاحظات", icon: NotebookPen },
   { to: "/account", label: "حسابي", icon: User },
 ] as const;
 
@@ -135,7 +137,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link
                   to={tab.to}
                   className={cn(
-                    "flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 px-1 text-[10px] sm:text-xs font-bold transition-all",
+                    "flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 px-0.5 text-[9px] sm:text-xs font-bold transition-all",
                     active
                       ? "text-primary bg-primary/10 shadow-xs"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
