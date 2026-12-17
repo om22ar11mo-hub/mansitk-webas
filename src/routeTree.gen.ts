@@ -29,6 +29,7 @@ import { Route as AuthenticatedQuranRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedSearchRouteImport } from './routes/_authenticated/search'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
+import { Route as ApiAiUploadRouteImport } from './routes/api/ai-upload'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_authenticated/courses.$courseId'
 import { Route as AuthenticatedReadBookIdRouteImport } from './routes/_authenticated/read.$bookId'
@@ -137,6 +138,11 @@ const ApiAiStreamRoute = ApiAiStreamRouteImport.update({
   path: '/api/ai-stream',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiUploadRoute = ApiAiUploadRouteImport.update({
+  id: '/api/ai-upload',
+  path: '/api/ai-upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const Char91DotmcpChar93InvokeToolToolRoute =
   Char91DotmcpChar93InvokeToolToolRouteImport.update({
     id: '/.mcp/invoke-tool/$tool',
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof AuthenticatedSearchRoute
   '/support': typeof AuthenticatedSupportRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
+  '/api/ai-upload': typeof ApiAiUploadRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
@@ -212,6 +219,7 @@ export interface FileRoutesByTo {
   '/search': typeof AuthenticatedSearchRoute
   '/support': typeof AuthenticatedSupportRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
+  '/api/ai-upload': typeof ApiAiUploadRoute
   '/': typeof AuthenticatedIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
@@ -240,6 +248,7 @@ export interface FileRoutesById {
   '/_authenticated/search': typeof AuthenticatedSearchRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
+  '/api/ai-upload': typeof ApiAiUploadRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
@@ -269,6 +278,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/support'
     | '/api/ai-stream'
+    | '/api/ai-upload'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
@@ -294,6 +304,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/support'
     | '/api/ai-stream'
+    | '/api/ai-upload'
     | '/'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
@@ -321,6 +332,7 @@ export interface FileRouteTypes {
     | '/_authenticated/search'
     | '/_authenticated/support'
     | '/api/ai-stream'
+    | '/api/ai-upload'
     | '/_authenticated/'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/courses/$courseId'
@@ -337,6 +349,7 @@ export interface RootRouteChildren {
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiAiStreamRoute: typeof ApiAiStreamRoute
+  ApiAiUploadRoute: typeof ApiAiUploadRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
 }
 
@@ -482,6 +495,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ai-upload': {
+      id: '/api/ai-upload'
+      path: '/api/ai-upload'
+      fullPath: '/api/ai-upload'
+      preLoaderRoute: typeof ApiAiUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.mcp/invoke-tool/$tool': {
       id: '/.mcp/invoke-tool/$tool'
       path: '/.mcp/invoke-tool/$tool'
@@ -572,6 +592,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiAiStreamRoute: ApiAiStreamRoute,
+  ApiAiUploadRoute: ApiAiUploadRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
 }
 export const routeTree = rootRouteImport
