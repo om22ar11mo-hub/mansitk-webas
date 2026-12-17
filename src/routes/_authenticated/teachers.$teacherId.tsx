@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, ExternalLink, FileText, PlayCircle } from "lucide-react";
+import { BookOpen, ChevronLeft, ExternalLink, FileText, PlayCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -70,7 +70,13 @@ function TeacherDetail() {
         </div>
       )}
 
-      {videos.length > 0 && <><SectionTitle icon="▶️" title="فيديوهات منفردة" /><div className="mb-7 space-y-2">{videos.map((video) => <div key={video.id} className="flex items-center gap-3 rounded-xl bg-card p-3"><PlayCircle className="text-primary" /><span className="text-sm font-bold">{video.title}</span></div>)}</div></>}
+      {videos.length > 0 && <><SectionTitle icon="▶️" title="فيديوهات منفردة" /><div className="mb-7 space-y-2">{videos.map((video) => (
+        <Link key={video.id} to="/videos/$videoId" params={{ videoId: video.id }} className="flex items-center gap-3 rounded-xl bg-card p-3 transition hover:bg-surface-2">
+          <PlayCircle className="shrink-0 text-primary" />
+          <span className="min-w-0 flex-1 text-sm font-bold leading-tight [overflow-wrap:anywhere]" dir="auto">{video.title}</span>
+          <ChevronLeft className="size-4 shrink-0 text-muted-foreground" />
+        </Link>
+      ))}</div></>}
       {materials.length > 0 && <><SectionTitle icon="📎" title="ملفات المدرس" /><div className="space-y-2">{materials.map((material) => <MaterialLink key={material.id} path={material.file_url} href={material.external_file_url} title={material.title} />)}</div></>}
     </AppShell>
   );
