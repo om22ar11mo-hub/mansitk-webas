@@ -135,6 +135,7 @@ export type Database = {
           grade: string | null
           id: string
           material_type: string
+          note: string | null
           section: string | null
           subject: string
           subject_id: string | null
@@ -151,6 +152,7 @@ export type Database = {
           grade?: string | null
           id?: string
           material_type?: string
+          note?: string | null
           section?: string | null
           subject: string
           subject_id?: string | null
@@ -167,6 +169,7 @@ export type Database = {
           grade?: string | null
           id?: string
           material_type?: string
+          note?: string | null
           section?: string | null
           subject?: string
           subject_id?: string | null

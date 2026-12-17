@@ -27,7 +27,13 @@ const COMMON_SECTION = "كل المسارات";
 const SECTIONS = [COMMON_SECTION, ...TRACKS.flatMap((t) => t.paths.map((p) => p.name))];
 const TERMS = ["الترم الأول", "الترم الثاني", "العام الدراسي كامل"] as const;
 // نوع الملف: كتاب دراسي، ولا مواد مساعدة من الوزارة
-const MATERIAL_TYPES = ["كتاب", "تقييمات الوزارة", "مواصفات امتحانية", "تقييمات أسبوعية"] as const;
+const MATERIAL_TYPES = [
+  "كتاب",
+  "تقييمات الوزارة",
+  "حلول التقييمات",
+  "مواصفات امتحانية",
+  "تقييمات أسبوعية",
+] as const;
 
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
@@ -105,7 +111,7 @@ function Library() {
 
   const books = (data ?? []).filter((b) => {
     const sName = subjectName(b.subject_id) || b.subject || "";
-    if (q.trim() && !`${b.title} ${b.subject} ${sName} ${b.material_type ?? ""}`.includes(q.trim())) return false;
+    if (q.trim() && !`${b.title} ${b.subject} ${sName} ${b.material_type ?? ""} ${b.note ?? ""}`.includes(q.trim())) return false;
     if (materialType !== "all" && (b.material_type ?? "كتاب") !== materialType) return false;
     if (bookType !== "all" && b.book_type !== bookType) return false;
     // الكتب المشتركة بين كل المسارات بتفضل ظاهرة مع أي مسار
@@ -255,11 +261,20 @@ function Library() {
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-bold">{b.title}</p>
                     {b.material_type && b.material_type !== "كتاب" && (
-                      <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold text-primary">
+                      <span
+                        className={
+                          b.material_type === "حلول التقييمات"
+                            ? "rounded-full bg-success/20 px-2 py-0.5 text-[11px] font-bold text-success"
+                            : "rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold text-primary"
+                        }
+                      >
                         {b.material_type}
                       </span>
                     )}
                   </div>
+                  {b.note && (
+                    <p className="mt-1 text-[11px] font-bold text-warning">⚠️ {b.note}</p>
+                  )}
                   <p className="text-xs text-muted-foreground">
                     {[subjectName(b.subject_id) || b.subject, b.grade, b.section, b.term]
                       .filter(Boolean)
