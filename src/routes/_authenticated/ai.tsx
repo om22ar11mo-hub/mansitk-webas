@@ -93,8 +93,9 @@ function parseMessageBlocks(text: string): MsgBlock[] {
       flush();
       continue;
     }
-    if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
-      const cells = trimmed.slice(1, -1).split("|").map((c) => c.trim()).filter(Boolean);
+    // سطر جدول حتى لو من غير | في الأول والآخر
+    if ((trimmed.match(/\|/g) || []).length >= 2 || (trimmed.startsWith("|") && trimmed.endsWith("|"))) {
+      const cells = trimmed.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim()).filter(Boolean);
       if (cells.length) {
         const last = blocks[blocks.length - 1];
         if (last && last.kind === "ul") last.items.push(cells.join(" — "));
