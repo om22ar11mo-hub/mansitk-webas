@@ -47,14 +47,6 @@ function Library() {
   const [subjectId, setSubjectId] = useState("all");
   const [term, setTerm] = useState("all");
 
-  // فلتر افتراضي بصف الطالب ونظامه اللي اختارهم في بياناته
-  useEffect(() => {
-    if (profile?.grade) setGrade(profile.grade);
-  }, [profile?.grade]);
-  useEffect(() => {
-    const t = (profile?.track || "").trim();
-    if (t === "الثانوية العامة" || t === "البكالوريا" || t === "الأزهر") setBookType(t);
-  }, [profile?.track]);
   const { data, isLoading } = useQuery({
     queryKey: ["books"],
     queryFn: async () => {
@@ -67,6 +59,20 @@ function Library() {
     },
   });
 
+  // فلتر افتراضي بصف الطالب ونظامه، بس لو القيمة معروفة وفيه كتب مطابقة فعلاً
+  // (عشان مكتبة لسه ما اتصنّفتش ما تطلعش فاضية للطالب)
+  useEffect(() => {
+    if (!data) return;
+    const g = (profile?.grade || "").trim();
+    if ((SECONDARY_GRADES as readonly string[]).includes(g)) {
+      if (data.some((b) => b.grade === g || b.grade === null)) setGrade(g);
+    }
+    const t = (profile?.track || "").trim();
+    if ((BOOK_TYPES as readonly string[]).includes(t)) {
+      if (data.some((b) => b.book_type === t)) setBookType(t);
+    }
+  }, [data, profile?.grade, profile?.track]);
+
   const { data: subjectRows } = useQuery({
     queryKey: ["subjects"],
     queryFn: async () => {
@@ -78,6 +84,22 @@ function Library() {
       return rows;
     },
   });
+  const hasActiveFilters =
+    grade !== "all" ||
+    bookType !== "all" ||
+    section !== "all" ||
+    subjectId !== "all" ||
+    term !== "all";
+
+  const resetFilters = () => {
+    setGrade("all");
+    setBookType("all");
+    setSection("all");
+    setSubjectId("all");
+    setTerm("all");
+    setQ("");
+  };
+
   const subjectName = (id: string | null) =>
     (subjectRows ?? []).find((s) => s.id === id)?.name ?? null;
 
@@ -194,7 +216,19 @@ function Library() {
       {isLoading ? (
         <p className="text-center text-sm text-muted-foreground">جاري التحميل...</p>
       ) : books.length === 0 ? (
-        <EmptyState text="لا توجد ملفات" />
+        hasActiveFilters ? (
+          <div className="rounded-2xl bg-card p-5 text-center shadow-card">
+            <p className="text-sm font-bold">مفيش كتب مطابقة للفلاتر دي</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              جرّب تشيل الفلاتر أو تعرض كل الكتب.
+            </p>
+            <Button className="mt-3" variant="secondary" onClick={resetFilters}>
+              اعرض كل الكتب
+            </Button>
+          </div>
+        ) : (
+          <EmptyState text="لا توجد ملفات" />
+        )
       ) : (
         <div className="space-y-3">
           {books.map((b) => (
