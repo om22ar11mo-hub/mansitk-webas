@@ -261,6 +261,10 @@ export type Database = {
           teacher_id: string
           title: string
           updated_at: string
+          grade: string | null
+          subject_id: string | null
+          section: string | null
+          term: string | null
         }
         Insert: {
           cover_url?: string | null
@@ -271,6 +275,10 @@ export type Database = {
           teacher_id: string
           title: string
           updated_at?: string
+          grade?: string | null
+          subject_id?: string | null
+          section?: string | null
+          term?: string | null
         }
         Update: {
           cover_url?: string | null
@@ -281,6 +289,10 @@ export type Database = {
           teacher_id?: string
           title?: string
           updated_at?: string
+          grade?: string | null
+          subject_id?: string | null
+          section?: string | null
+          term?: string | null
         }
         Relationships: [
           {
@@ -354,6 +366,7 @@ export type Database = {
           id: string
           teacher_id: string | null
           title: string
+          video_id: string | null
         }
         Insert: {
           course_id?: string | null
@@ -362,6 +375,7 @@ export type Database = {
           id?: string
           teacher_id?: string | null
           title: string
+          video_id?: string | null
         }
         Update: {
           course_id?: string | null
@@ -370,6 +384,7 @@ export type Database = {
           id?: string
           teacher_id?: string | null
           title?: string
+          video_id?: string | null
         }
         Relationships: [
           {
@@ -841,6 +856,10 @@ export type Database = {
           teacher_id: string | null
           title: string
           url: string
+          grade: string | null
+          subject_id: string | null
+          section: string | null
+          term: string | null
         }
         Insert: {
           created_at?: string
@@ -850,6 +869,10 @@ export type Database = {
           teacher_id?: string | null
           title: string
           url: string
+          grade?: string | null
+          subject_id?: string | null
+          section?: string | null
+          term?: string | null
         }
         Update: {
           created_at?: string
@@ -859,6 +882,10 @@ export type Database = {
           teacher_id?: string | null
           title?: string
           url?: string
+          grade?: string | null
+          subject_id?: string | null
+          section?: string | null
+          term?: string | null
         }
         Relationships: [
           {

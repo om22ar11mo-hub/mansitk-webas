@@ -45,12 +45,14 @@ function SearchPage() {
     queryKey: ["global-search"],
     staleTime: 60_000,
     queryFn: async () => {
-      const [books, teachers, anns, verses, hadiths] = await Promise.all([
+      const [books, teachers, anns, verses, hadiths, videos, courses] = await Promise.all([
         supabase.from("books").select("id, title, subject"),
         supabase.from("youtube_links").select("id, name, subject, url"),
         supabase.from("announcements").select("id, title, content"),
         supabase.from("quran_verses").select("id, text, ref"),
         supabase.from("hadiths").select("id, text, ref"),
+        supabase.from("videos").select("id, title, kind, subjects(name), youtube_links(name)"),
+        supabase.from("courses").select("id, title, description"),
       ]);
       return {
         books: books.data ?? [],
@@ -58,6 +60,8 @@ function SearchPage() {
         anns: anns.data ?? [],
         verses: verses.data ?? [],
         hadiths: hadiths.data ?? [],
+        videos: (videos.data ?? []) as any[],
+        courses: courses.data ?? [],
       };
     },
   });
@@ -70,7 +74,18 @@ function SearchPage() {
   const anns = (data?.anns ?? []).filter((a) => hit(a.title, a.content));
   const verses = (data?.verses ?? []).filter((v) => hit(v.text, v.ref));
   const hadiths = (data?.hadiths ?? []).filter((h) => hit(h.text, h.ref));
-  const total = books.length + teachers.length + anns.length + verses.length + hadiths.length;
+  const videos = (data?.videos ?? []).filter((v: any) =>
+    hit(v.title, v.subjects?.name, v.youtube_links?.name),
+  );
+  const courses = (data?.courses ?? []).filter((c) => hit(c.title, c.description));
+  const total =
+    books.length +
+    teachers.length +
+    anns.length +
+    verses.length +
+    hadiths.length +
+    videos.length +
+    courses.length;
 
   return (
     <AppShell>
@@ -117,6 +132,44 @@ function SearchPage() {
                     <p className="font-bold">{b.title}</p>
                     <p className="text-xs text-muted-foreground">{b.subject}</p>
                   </div>
+                </Link>
+              ))}
+            </section>
+          )}
+
+          {videos.length > 0 && (
+            <section className="space-y-2">
+              <h3 className="text-sm font-extrabold">🎬 المراجعات</h3>
+              {videos.map((v: any) => (
+                <Link
+                  key={v.id}
+                  to="/videos/$videoId"
+                  params={{ videoId: v.id }}
+                  className="block rounded-xl bg-card p-3 shadow-card"
+                >
+                  <p className="font-bold">{v.title}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {[v.subjects?.name, v.youtube_links?.name].filter(Boolean).join(" · ")}
+                  </p>
+                </Link>
+              ))}
+            </section>
+          )}
+
+          {courses.length > 0 && (
+            <section className="space-y-2">
+              <h3 className="text-sm font-extrabold">📚 الكورسات</h3>
+              {courses.map((c) => (
+                <Link
+                  key={c.id}
+                  to="/courses/$courseId"
+                  params={{ courseId: c.id }}
+                  className="block rounded-xl bg-card p-3 shadow-card"
+                >
+                  <p className="font-bold">{c.title}</p>
+                  {c.description && (
+                    <p className="line-clamp-2 text-xs text-muted-foreground">{c.description}</p>
+                  )}
                 </Link>
               ))}
             </section>

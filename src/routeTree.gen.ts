@@ -26,6 +26,7 @@ import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
 import { Route as AuthenticatedQuranRouteImport } from './routes/_authenticated/quran'
+import { Route as AuthenticatedReviewsRouteImport } from './routes/_authenticated/reviews'
 import { Route as AuthenticatedSearchRouteImport } from './routes/_authenticated/search'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
@@ -37,6 +38,7 @@ import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_auth
 import { Route as AuthenticatedReadBookIdRouteImport } from './routes/_authenticated/read.$bookId'
 import { Route as AuthenticatedTeachersIndexRouteImport } from './routes/_authenticated/teachers.index'
 import { Route as AuthenticatedTeachersTeacherIdRouteImport } from './routes/_authenticated/teachers.$teacherId'
+import { Route as AuthenticatedVideosVideoIdRouteImport } from './routes/_authenticated/videos.$videoId'
 import { Route as ApiBookFileSlugRouteImport } from './routes/api/book-file.$slug'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -126,6 +128,11 @@ const AuthenticatedQuranRoute = AuthenticatedQuranRouteImport.update({
   path: '/quran',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedReviewsRoute = AuthenticatedReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSearchRoute = AuthenticatedSearchRouteImport.update({
   id: '/search',
   path: '/search',
@@ -185,6 +192,12 @@ const AuthenticatedTeachersTeacherIdRoute =
     path: '/teachers/$teacherId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedVideosVideoIdRoute =
+  AuthenticatedVideosVideoIdRouteImport.update({
+    id: '/videos/$videoId',
+    path: '/videos/$videoId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiBookFileSlugRoute = ApiBookFileSlugRouteImport.update({
   id: '/api/book-file/$slug',
   path: '/api/book-file/$slug',
@@ -208,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/messages': typeof AuthenticatedMessagesRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/quran': typeof AuthenticatedQuranRoute
+  '/reviews': typeof AuthenticatedReviewsRoute
   '/search': typeof AuthenticatedSearchRoute
   '/support': typeof AuthenticatedSupportRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
@@ -218,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
+  '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/teachers/': typeof AuthenticatedTeachersIndexRoute
 }
@@ -237,6 +252,7 @@ export interface FileRoutesByTo {
   '/messages': typeof AuthenticatedMessagesRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/quran': typeof AuthenticatedQuranRoute
+  '/reviews': typeof AuthenticatedReviewsRoute
   '/search': typeof AuthenticatedSearchRoute
   '/support': typeof AuthenticatedSupportRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
@@ -248,6 +264,7 @@ export interface FileRoutesByTo {
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
+  '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/teachers': typeof AuthenticatedTeachersIndexRoute
 }
@@ -269,6 +286,7 @@ export interface FileRoutesById {
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
   '/_authenticated/quran': typeof AuthenticatedQuranRoute
+  '/_authenticated/reviews': typeof AuthenticatedReviewsRoute
   '/_authenticated/search': typeof AuthenticatedSearchRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
@@ -280,6 +298,7 @@ export interface FileRoutesById {
   '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/_authenticated/read/$bookId': typeof AuthenticatedReadBookIdRoute
   '/_authenticated/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
+  '/_authenticated/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/_authenticated/teachers/': typeof AuthenticatedTeachersIndexRoute
 }
@@ -302,6 +321,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/notes'
     | '/quran'
+    | '/reviews'
     | '/search'
     | '/support'
     | '/api/ai-stream'
@@ -312,6 +332,7 @@ export interface FileRouteTypes {
     | '/courses/$courseId'
     | '/read/$bookId'
     | '/teachers/$teacherId'
+    | '/videos/$videoId'
     | '/api/book-file/$slug'
     | '/teachers/'
   fileRoutesByTo: FileRoutesByTo
@@ -331,6 +352,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/notes'
     | '/quran'
+    | '/reviews'
     | '/search'
     | '/support'
     | '/api/ai-stream'
@@ -342,6 +364,7 @@ export interface FileRouteTypes {
     | '/courses/$courseId'
     | '/read/$bookId'
     | '/teachers/$teacherId'
+    | '/videos/$videoId'
     | '/api/book-file/$slug'
     | '/teachers'
   id:
@@ -362,6 +385,7 @@ export interface FileRouteTypes {
     | '/_authenticated/messages'
     | '/_authenticated/notes'
     | '/_authenticated/quran'
+    | '/_authenticated/reviews'
     | '/_authenticated/search'
     | '/_authenticated/support'
     | '/api/ai-stream'
@@ -373,6 +397,7 @@ export interface FileRouteTypes {
     | '/_authenticated/courses/$courseId'
     | '/_authenticated/read/$bookId'
     | '/_authenticated/teachers/$teacherId'
+    | '/_authenticated/videos/$videoId'
     | '/api/book-file/$slug'
     | '/_authenticated/teachers/'
   fileRoutesById: FileRoutesById
@@ -513,6 +538,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedQuranRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/reviews': {
+      id: '/_authenticated/reviews'
+      path: '/reviews'
+      fullPath: '/reviews'
+      preLoaderRoute: typeof AuthenticatedReviewsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/search': {
       id: '/_authenticated/search'
       path: '/search'
@@ -590,6 +622,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTeachersTeacherIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/videos/$videoId': {
+      id: '/_authenticated/videos/$videoId'
+      path: '/videos/$videoId'
+      fullPath: '/videos/$videoId'
+      preLoaderRoute: typeof AuthenticatedVideosVideoIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/book-file/$slug': {
       id: '/api/book-file/$slug'
       path: '/api/book-file/$slug'
@@ -611,12 +650,14 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedNotesRoute: typeof AuthenticatedNotesRoute
   AuthenticatedQuranRoute: typeof AuthenticatedQuranRoute
+  AuthenticatedReviewsRoute: typeof AuthenticatedReviewsRoute
   AuthenticatedSearchRoute: typeof AuthenticatedSearchRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedCoursesCourseIdRoute: typeof AuthenticatedCoursesCourseIdRoute
   AuthenticatedReadBookIdRoute: typeof AuthenticatedReadBookIdRoute
   AuthenticatedTeachersTeacherIdRoute: typeof AuthenticatedTeachersTeacherIdRoute
+  AuthenticatedVideosVideoIdRoute: typeof AuthenticatedVideosVideoIdRoute
   AuthenticatedTeachersIndexRoute: typeof AuthenticatedTeachersIndexRoute
 }
 
@@ -631,12 +672,14 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedNotesRoute: AuthenticatedNotesRoute,
   AuthenticatedQuranRoute: AuthenticatedQuranRoute,
+  AuthenticatedReviewsRoute: AuthenticatedReviewsRoute,
   AuthenticatedSearchRoute: AuthenticatedSearchRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedCoursesCourseIdRoute: AuthenticatedCoursesCourseIdRoute,
   AuthenticatedReadBookIdRoute: AuthenticatedReadBookIdRoute,
   AuthenticatedTeachersTeacherIdRoute: AuthenticatedTeachersTeacherIdRoute,
+  AuthenticatedVideosVideoIdRoute: AuthenticatedVideosVideoIdRoute,
   AuthenticatedTeachersIndexRoute: AuthenticatedTeachersIndexRoute,
 }
 

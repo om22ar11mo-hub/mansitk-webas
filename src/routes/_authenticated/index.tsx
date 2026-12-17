@@ -154,6 +154,17 @@ function Home() {
         </div>
       )}
 
+      <Link
+        to="/reviews"
+        className="mb-4 flex items-center justify-between rounded-2xl bg-card p-4 shadow-card"
+      >
+        <div>
+          <p className="font-extrabold">🎬 المراجعات</p>
+          <p className="text-xs text-muted-foreground">فيديوهات ومراجعات المدرسين مع ملفاتها</p>
+        </div>
+        <span className="text-sm font-bold text-primary">افتح</span>
+      </Link>
+
       <SectionTitle icon="🎬" title="قنوات المدرسين" />
       {(teachers ?? []).length === 0 ? (
         <EmptyState text="لا توجد قنوات بعد" />

@@ -1,0 +1,203 @@
+// صفحة المراجعات: كروت فيديو مع فلترة بالصف والمادة والمسار والترم (زي فلاتر المكتبة).
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { PlayCircle, Youtube } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { GRADES } from "@/lib/consts";
+import { TRACKS } from "@/lib/tracks";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const SECONDARY_GRADES = GRADES.slice(9);
+const COMMON_SECTION = "كل المسارات";
+const SECTIONS = [COMMON_SECTION, ...TRACKS.flatMap((t) => t.paths.map((p) => p.name))];
+const TERMS = ["الترم الأول", "الترم الثاني", "العام الدراسي كامل"] as const;
+
+export const Route = createFileRoute("/_authenticated/reviews")({
+  head: () => ({
+    meta: [
+      { title: "المراجعات | منصتك" },
+      { name: "description", content: "كل مراجعات وفيديوهات المدرسين مصنّفة بالصف والمادة والمسار والترم." },
+      { property: "og:title", content: "المراجعات | منصتك" },
+      { property: "og:description", content: "شاهد مراجعات المدرسين وملفاتها في مكان واحد." },
+    ],
+  }),
+  component: ReviewsPage,
+});
+
+function ReviewsPage() {
+  const [q, setQ] = useState("");
+  const [grade, setGrade] = useState("all");
+  const [subjectId, setSubjectId] = useState("all");
+  const [section, setSection] = useState("all");
+  const [term, setTerm] = useState("all");
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["reviews"],
+    queryFn: async () => {
+      const [videosResult, subjectsResult] = await Promise.all([
+        supabase
+          .from("videos")
+          .select("id, title, kind, url, grade, section, term, subject_id, created_at, subjects(name), youtube_links(name, subject)")
+          .order("created_at", { ascending: false }),
+        supabase.from("subjects").select("id, name").order("name"),
+      ]);
+      if (videosResult.error) throw videosResult.error;
+      if (subjectsResult.error) throw subjectsResult.error;
+      return { videos: videosResult.data ?? [], subjects: subjectsResult.data ?? [] };
+    },
+  });
+
+  const subjectName = (id: string | null) =>
+    (data?.subjects ?? []).find((s) => s.id === id)?.name ?? null;
+
+  const videos = useMemo(() => {
+    return (data?.videos ?? []).filter((v: any) => {
+      const sName = subjectName(v.subject_id) || v.youtube_links?.subject || "";
+      if (q.trim() && !`${v.title} ${sName}`.includes(q.trim())) return false;
+      if (grade !== "all" && v.grade !== grade && v.grade !== null) return false;
+      if (subjectId !== "all" && v.subject_id !== subjectId) return false;
+      if (section !== "all" && v.section !== section && v.section !== COMMON_SECTION) return false;
+      if (term !== "all" && v.term !== term) return false;
+      return true;
+    });
+  }, [data, q, grade, subjectId, section, term]);
+
+  const hasFilters = grade !== "all" || subjectId !== "all" || section !== "all" || term !== "all" || !!q.trim();
+
+  return (
+    <AppShell>
+      <SectionTitle icon="🎬" title="المراجعات" />
+
+      <Input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="ابحث باسم المراجعة أو المادة..."
+        className="mb-3"
+      />
+
+      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <Select value={grade} onValueChange={setGrade}>
+          <SelectTrigger>
+            <SelectValue placeholder="الصف" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الصفوف</SelectItem>
+            {SECONDARY_GRADES.map((g) => (
+              <SelectItem key={g} value={g}>
+                {g}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={subjectId} onValueChange={setSubjectId}>
+          <SelectTrigger>
+            <SelectValue placeholder="المادة" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل المواد</SelectItem>
+            {(data?.subjects ?? []).map((s) => (
+              <SelectItem key={s.id} value={s.id}>
+                {s.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={section} onValueChange={setSection}>
+          <SelectTrigger>
+            <SelectValue placeholder="الشعبة / المسار" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الشعب</SelectItem>
+            {SECTIONS.map((s) => (
+              <SelectItem key={s} value={s}>
+                {s}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={term} onValueChange={setTerm}>
+          <SelectTrigger>
+            <SelectValue placeholder="الترم" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الترمات</SelectItem>
+            {TERMS.map((t) => (
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {isLoading ? (
+        <p className="text-center text-sm text-muted-foreground">جاري التحميل...</p>
+      ) : videos.length === 0 ? (
+        hasFilters ? (
+          <div className="rounded-2xl bg-card p-5 text-center shadow-card">
+            <p className="text-sm font-bold">مفيش مراجعات مطابقة للفلاتر دي</p>
+            <Button
+              className="mt-3"
+              variant="secondary"
+              onClick={() => {
+                setGrade("all");
+                setSubjectId("all");
+                setSection("all");
+                setTerm("all");
+                setQ("");
+              }}
+            >
+              اعرض كل المراجعات
+            </Button>
+          </div>
+        ) : (
+          <EmptyState text="لسه مفيش مراجعات" />
+        )
+      ) : (
+        <div className="space-y-3">
+          {videos.map((v: any) => {
+            const sName = subjectName(v.subject_id) || v.youtube_links?.subject || "";
+            const meta = [sName, v.grade, v.section, v.term].filter(Boolean).join(" · ");
+            const isYoutube = v.kind === "youtube";
+            return (
+              <Link
+                key={v.id}
+                to="/videos/$videoId"
+                params={{ videoId: v.id }}
+                className="block rounded-2xl bg-card p-4 shadow-card"
+              >
+                <div className="flex items-start gap-3">
+                  {isYoutube ? (
+                    <Youtube className="mt-1 size-6 shrink-0 text-primary" />
+                  ) : (
+                    <PlayCircle className="mt-1 size-6 shrink-0 text-primary" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold">{v.title}</p>
+                    {v.youtube_links?.name && (
+                      <p className="text-[11px] font-bold text-primary">{v.youtube_links.name}</p>
+                    )}
+                    {meta && <p className="mt-1 text-xs text-muted-foreground">{meta}</p>}
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </AppShell>
+  );
+}

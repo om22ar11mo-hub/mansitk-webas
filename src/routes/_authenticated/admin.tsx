@@ -61,6 +61,10 @@ export const Route = createFileRoute("/_authenticated/admin")({
 
 function Admin() {
   const { isAdmin, loading, user, profile } = useAuth();
+  const subjectOptions = useQuery({
+    queryKey: ["admin", "subjects-for-videos"],
+    queryFn: async () => (await supabase.from("subjects").select("id, name").order("name")).data ?? [],
+  });
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -417,6 +421,10 @@ function Admin() {
   const [vFile, setVFile] = useState<File | null>(null);
   const [vCourses, setVCourses] = useState<string[]>([]);
   const [vDownload, setVDownload] = useState(false);
+  const [vGrade, setVGrade] = useState("none");
+  const [vSubject, setVSubject] = useState("none");
+  const [vSection, setVSection] = useState("none");
+  const [vTerm, setVTerm] = useState("none");
 
   async function addVideo() {
     if (!vTitle.trim() || !vTeacher) return toast.error("عنوان الفيديو والمدرس مطلوبين");
@@ -433,7 +441,17 @@ function Admin() {
       }
       const { data: inserted, error } = await supabase
         .from("videos")
-        .insert({ title: vTitle.trim(), kind: vKind, url, teacher_id: vTeacher, downloadable: vDownload })
+        .insert({
+          title: vTitle.trim(),
+          kind: vKind,
+          url,
+          teacher_id: vTeacher,
+          downloadable: vDownload,
+          grade: vGrade === "none" ? null : vGrade,
+          subject_id: vSubject === "none" ? null : vSubject,
+          section: vSection === "none" ? null : vSection,
+          term: vTerm === "none" ? null : vTerm,
+        })
         .select("id")
         .single();
       if (error) throw new Error(error.message);
@@ -446,6 +464,7 @@ function Admin() {
       }
       await logActivity(user?.id, "أضاف فيديو", vTitle.trim());
       setVTitle(""); setVUrl(""); setVFile(null); setVCourses([]);
+      setVGrade("none"); setVSubject("none"); setVSection("none"); setVTerm("none");
       toast.success("الفيديو اتضاف ✅");
       qc.invalidateQueries({ queryKey: ["admin", "videos"] });
     } catch (err) {
@@ -461,6 +480,7 @@ function Admin() {
   const [matFile, setMatFile] = useState<File | null>(null);
   const [matTeacher, setMatTeacher] = useState("");
   const [matCourse, setMatCourse] = useState("");
+  const [matVideo, setMatVideo] = useState("");
 
   async function addMaterial() {
     if (!matTitle.trim() || !matFile) return toast.error("اسم الملف والملف نفسه مطلوبين");
@@ -474,10 +494,11 @@ function Admin() {
         file_url: path,
         teacher_id: matTeacher || null,
         course_id: matCourse || null,
+        video_id: matVideo || null,
       });
       if (error) throw new Error(error.message);
       await logActivity(user?.id, "رفع ملف", matTitle.trim());
-      setMatTitle(""); setMatFile(null); setMatTeacher(""); setMatCourse("");
+      setMatTitle(""); setMatFile(null); setMatTeacher(""); setMatCourse(""); setMatVideo("");
       toast.success("الملف اترفع ✅");
       qc.invalidateQueries({ queryKey: ["admin", "materials"] });
     } catch (err) {
@@ -1468,6 +1489,45 @@ function Admin() {
                 ))}
               </SelectContent>
             </Select>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Select value={vGrade} onValueChange={setVGrade}>
+                <SelectTrigger><SelectValue placeholder="الصف (اختياري)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">من غير صف</SelectItem>
+                  {GRADES.slice(9).map((g) => (
+                    <SelectItem key={g} value={g}>{g}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={vSubject} onValueChange={setVSubject}>
+                <SelectTrigger><SelectValue placeholder="المادة (اختياري)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">من غير مادة</SelectItem>
+                  {(subjectOptions.data ?? []).map((sub) => (
+                    <SelectItem key={sub.id} value={sub.id}>{sub.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={vSection} onValueChange={setVSection}>
+                <SelectTrigger><SelectValue placeholder="المسار (اختياري)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">من غير مسار</SelectItem>
+                  <SelectItem value="كل المسارات">كل المسارات</SelectItem>
+                  {TRACKS.flatMap((t) => t.paths).map((path) => (
+                    <SelectItem key={path.name} value={path.name}>{path.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={vTerm} onValueChange={setVTerm}>
+                <SelectTrigger><SelectValue placeholder="الترم (اختياري)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">من غير ترم</SelectItem>
+                  <SelectItem value="الترم الأول">الترم الأول</SelectItem>
+                  <SelectItem value="الترم الثاني">الترم الثاني</SelectItem>
+                  <SelectItem value="العام الدراسي كامل">العام الدراسي كامل</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <div className="rounded-xl bg-surface p-3">
               <p className="mb-2 text-xs font-bold text-muted-foreground">
                 الكورسات اللي الفيديو يتحط فيها (تقدر تختار أكتر من واحد)
@@ -1547,6 +1607,14 @@ function Admin() {
               <SelectContent>
                 {(courses.data ?? []).map((c) => (
                   <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={matVideo} onValueChange={setMatVideo}>
+              <SelectTrigger><SelectValue placeholder="مرتبط بفيديو/مراجعة معينة (اختياري)" /></SelectTrigger>
+              <SelectContent>
+                {(videosList.data ?? []).map((v) => (
+                  <SelectItem key={v.id} value={v.id}>{v.title}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

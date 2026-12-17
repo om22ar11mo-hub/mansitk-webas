@@ -70,6 +70,9 @@ function CourseDetail() {
   const { course, materials } = courseQuery.data;
   const activeIndex = Math.max(0, videos.findIndex((video) => video.id === activeId));
   const activeVideo = videos[activeIndex];
+  // ملفات كل محاضرة على حدة، والباقي ملفات عامة للكورس
+  const videoMaterials = materials.filter((m) => activeVideo && m.video_id === activeVideo.id);
+  const courseMaterials = materials.filter((m) => !m.video_id);
 
   return (
     <AppShell>
@@ -90,6 +93,16 @@ function CourseDetail() {
               </Button>
             )}
           </div>
+          {videoMaterials.length > 0 && (
+            <div className="mt-4">
+              <SectionTitle icon="📎" title="ملفات المحاضرة" />
+              <div className="space-y-2">
+                {videoMaterials.map((material) => (
+                  <MaterialLink key={material.id} path={material.file_url} title={material.title} />
+                ))}
+              </div>
+            </div>
+          )}
         </>
       ) : (
         <EmptyState text="لسه مفيش محاضرات في الكورس ده، استنانا شوية 😅" />
@@ -111,10 +124,10 @@ function CourseDetail() {
           </div>
         </div>
       )}
-      {materials.length > 0 && (
+      {courseMaterials.length > 0 && (
         <div className="mt-7">
           <SectionTitle icon="📎" title="ملفات الكورس" />
-          <div className="space-y-2">{materials.map((material) => <MaterialLink key={material.id} path={material.file_url} title={material.title} />)}</div>
+          <div className="space-y-2">{courseMaterials.map((material) => <MaterialLink key={material.id} path={material.file_url} title={material.title} />)}</div>
         </div>
       )}
       <CourseQuizzes courseId={courseId} />
