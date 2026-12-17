@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { presignR2Url } from "../r2.server";
+import { deleteR2Object, presignR2Url } from "../r2.server";
 
 // Platform files (books, course videos, course materials) live in the Cloudflare
 // R2 bucket, not in Supabase Storage. These server functions hand the browser a
@@ -69,4 +69,25 @@ export const getPlatformUploadUrl = createServerFn({ method: "POST" })
     return {
       url: await presignR2Url(data.key, { method: "PUT", expiresInSeconds: 900 }),
     };
+  });
+
+// Delete: admins only. Used when an admin removes a book, material or video so
+// the object does not stay orphaned in the bucket.
+export const deletePlatformFile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(keySchema.omit({ downloadName: true, expiresInSeconds: true }))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: roleCheck, error } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .eq("role", "admin")
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+    if (!roleCheck) throw new Error("غير مصرح لك بحذف الملفات");
+
+    return deleteR2Object(data.key);
   });
