@@ -2,6 +2,364 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+/**
+ * مساعد الإدارة الذكي.
+ *
+ * قاعدة الخصوصية: اللي بيتبعت للموديل الخارجي مع كل سؤال هو إحصائيات مجمّعة بس.
+ * أرقام التليفونات ونصوص رسائل الطلاب وتفاصيل طالب معيّن مابتخرجش غير لما المدير
+ * يطلبها صريح، وساعتها الموديل بينادي دالة (tool call) بترجّع الجزء ده وقتها بس.
+ */
+
+const PHONE_RE = /(?:\+?20|0)?1[0-2]\d{8}/;
+
+export type AdminContextRows = {
+  students: Array<{ id: string; name: string | null; grade: string | null; city: string | null; created_at: string | null }>;
+  books: Array<{ title: string | null; subject: string | null; download_count: number | null }>;
+  courses: Array<{ title: string | null }>;
+  activities: Array<{ user_id: string | null; event: string | null; detail: string | null; created_at: string | null }>;
+  dms: Array<{ student_id: string | null; from_admin: boolean | null; text: string | null; read_at: string | null; created_at: string | null }>;
+};
+
+function topCounts(values: Array<string | null | undefined>, limit = 8) {
+  const m = new Map<string, number>();
+  for (const v of values) {
+    const k = (v || "").trim() || "غير محدد";
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
+}
+
+/** إحصائيات مجمّعة فقط: مفيش أرقام تليفونات ولا نصوص رسائل ولا أسماء. */
+export function buildAggregateContext(rows: AdminContextRows): string {
+  const { students, books, courses, activities, dms } = rows;
+  const unread = dms.filter((m) => !m.from_admin && !m.read_at);
+  const aiUsage = activities.filter((a) => a.event === "ai_chat" || a.event === "ai_image");
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const newThisWeek = students.filter((s) => s.created_at && Date.parse(s.created_at) > weekAgo).length;
+
+  const grades = topCounts(students.map((s) => s.grade), 12)
+    .map(([k, v]) => `  - ${k}: ${v}`)
+    .join("\n");
+  const cities = topCounts(students.map((s) => s.city), 10)
+    .map(([k, v]) => `  - ${k}: ${v}`)
+    .join("\n");
+  const subjects = topCounts(books.map((b) => b.subject), 10)
+    .map(([k, v]) => `  - ${k}: ${v}`)
+    .join("\n");
+  const topBooks = [...books]
+    .sort((a, b) => (b.download_count ?? 0) - (a.download_count ?? 0))
+    .slice(0, 5)
+    .map((b) => `  - ${b.title || "بدون عنوان"}: ${b.download_count ?? 0} تحميل`)
+    .join("\n");
+
+  return `إحصائيات مجمّعة لمنصة "منصتك" (مفيش هنا أرقام تليفونات ولا نصوص رسائل ولا أسماء طلاب):
+- إجمالي الطلاب: ${students.length}
+- طلاب جداد آخر 7 أيام: ${newThisWeek}
+- توزيع الطلاب على الصفوف:
+${grades || "  - لا يوجد"}
+- توزيع الطلاب على المحافظات (أعلى ${Math.min(10, cities.split("\n").length)}):
+${cities || "  - لا يوجد"}
+- إجمالي الكتب: ${books.length} — توزيع المواد:
+${subjects || "  - لا يوجد"}
+- أكثر الكتب تحميلًا:
+${topBooks || "  - لا يوجد"}
+- إجمالي الكورسات: ${courses.length}
+- رسائل طلاب واردة غير مقروءة: ${unread.length} (من غير نصوص)
+- عمليات استخدام الذكاء الاصطناعي المسجلة (آخر سجل): ${aiUsage.length}`;
+}
+
+/** فحص أمان: هل النص اللي هيتبعت للموديل فيه أرقام تليفونات؟ */
+export function contextAudit(context: string) {
+  const phones = context.match(new RegExp(PHONE_RE.source, "g")) ?? [];
+  return { chars: context.length, phones: phones.length };
+}
+
+const TOOL_SPECS = [
+  {
+    name: "search_students",
+    description:
+      "ترجّع بيانات طلاب (الاسم، رقم التليفون، الصف، المحافظة، تاريخ التسجيل). لو المدير طلب أرقام من غير ما يسمّي حد، ناديها من غير query وهترجّع آخر الطلاب المسجلين. استخدمها فقط لما المدير يطلب أرقام تليفونات أو تفاصيل طالب معيّن أو مجموعة طلاب.",
+    props: { query: "string", limit: "integer" },
+    required: [],
+  },
+  {
+    name: "recent_messages",
+    description:
+      "ترجّع نص رسائل الطلاب الواردة (الاسم + نص الرسالة). استخدمها فقط لما المدير يطلب نصوص رسائل أو يسأل عن شكوى/رسالة معيّنة.",
+    props: { limit: "integer", unreadOnly: "boolean" },
+    required: [],
+  },
+  {
+    name: "student_activity",
+    description:
+      "ترجّع آخر نشاط واستخدام الذكاء الاصطناعي لطالب معيّن بالاسم. استخدمها فقط لما المدير يسأل عن نشاط طالب بعينه.",
+    props: { query: "string", limit: "integer" },
+    required: ["query"],
+  },
+] as const;
+
+type SupabaseLike = {
+  from: (table: string) => any;
+};
+
+async function runTool(
+  supabase: SupabaseLike,
+  name: string,
+  args: Record<string, unknown>
+): Promise<unknown> {
+  const limit = Math.min(Number(args["limit"]) || 20, 50);
+
+  if (name === "search_students") {
+    const query = String(args["query"] || "").trim();
+    const digits = query.replace(/\D/g, "");
+    let q = supabase
+      .from("profiles")
+      .select("id, name, phone, grade, city, created_at")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (query) {
+      q = digits.length >= 4 ? q.ilike("phone", `%${digits}%`) : q.ilike("name", `%${query}%`);
+    }
+    const { data, error } = await q;
+    if (error) return { error: error.message };
+    return {
+      students: (data ?? []).map((s: any) => ({
+        name: s.name,
+        phone: s.phone,
+        grade: s.grade,
+        city: s.city,
+        joined: s.created_at?.slice(0, 10),
+      })),
+    };
+  }
+
+  if (name === "recent_messages") {
+    const unreadOnly = args["unreadOnly"] === true;
+    let q = supabase
+      .from("direct_messages")
+      .select("student_id, text, read_at, from_admin, created_at")
+      .eq("from_admin", false)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (unreadOnly) q = q.is("read_at", null);
+    const { data, error } = await q;
+    if (error) return { error: error.message };
+    const rows = data ?? [];
+    const ids = [...new Set(rows.map((r: any) => r.student_id).filter(Boolean))];
+    const names = new Map<string, string>();
+    if (ids.length) {
+      const { data: people } = await supabase.from("profiles").select("id, name").in("id", ids);
+      for (const p of people ?? []) names.set(p.id, p.name || "طالب");
+    }
+    return {
+      messages: rows.map((r: any) => ({
+        student: names.get(r.student_id) || "طالب",
+        text: r.text,
+        read: Boolean(r.read_at),
+        at: r.created_at?.slice(0, 16),
+      })),
+    };
+  }
+
+  if (name === "student_activity") {
+    const query = String(args["query"] || "").trim();
+    const { data: people, error } = await supabase
+      .from("profiles")
+      .select("id, name")
+      .ilike("name", `%${query}%`)
+      .limit(5);
+    if (error) return { error: error.message };
+    const ids = (people ?? []).map((p: any) => p.id);
+    if (!ids.length) return { activity: [], note: "مفيش طالب بالاسم ده" };
+    const { data: acts } = await supabase
+      .from("activity")
+      .select("user_id, event, detail, created_at")
+      .in("user_id", ids)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    return {
+      activity: (acts ?? []).map((a: any) => ({
+        student: people?.find((p: any) => p.id === a.user_id)?.name || "طالب",
+        event: a.event,
+        detail: a.detail,
+        at: a.created_at?.slice(0, 16),
+      })),
+    };
+  }
+
+  return { error: "أداة غير معروفة" };
+}
+
+function systemPrompt(aggregate: string) {
+  return `أنت المساعد الإداري الذكي لمنصة "منصتك"، وتتحدث مع مدير المنصة عمر مصطفى.
+معاك في كل سؤال إحصائيات مجمّعة بس. أرقام تليفونات الطلاب ونصوص رسائلهم وتفاصيل طالب معيّن مش معاك.
+لو المدير طلب أرقام تليفونات، أو تفاصيل طالب/مجموعة طلاب بالاسم، أو نص رسالة، أو نشاط طالب معيّن: نادي الأداة المناسبة وخُد البيانات وقتها، وبعدها ابعت اللي طلبه بالظبط.
+لو السؤال عام (أعداد، توزيعات، إحصائيات) جاوب من الأرقام المجمّعة اللي تحت، ومتناديش أي أداة.
+لو الأداة رجّعت إن مفيش نتيجة، قول كده بصراحة ومتخمّنش.
+ممنوع منعاً باتاً استخدام النجوم (**) نهائياً في النصوص.
+اكتب بلغة مصرية ودودة ومباشرة دون لف أو دوران.
+
+${aggregate}`;
+}
+
+function sanitize(t: string) {
+  return t.replace(/\*{1,3}/g, "").replace(/#{1,6}\s?/g, "").trim();
+}
+
+type ChatMsg = { role: string; content: string };
+
+/** نداء Groq بأدوات، مع دورة تنفيذ أدوات واحدة على الأكثر لكل سؤال. */
+async function askGroq(
+  key: string,
+  prompt: string,
+  history: ChatMsg[],
+  message: string,
+  supabase: SupabaseLike
+): Promise<{ reply: string; toolsUsed: string[] } | null> {
+  const tools = TOOL_SPECS.map((t) => ({
+    type: "function",
+    function: {
+      name: t.name,
+      description: t.description,
+      parameters: {
+        type: "object",
+        properties: Object.fromEntries(
+          Object.entries(t.props).map(([k, v]) => [k, { type: v }])
+        ),
+        required: t.required,
+      },
+    },
+  }));
+
+  const messages: any[] = [
+    { role: "system", content: prompt },
+    ...history.slice(-6),
+    { role: "user", content: message },
+  ];
+  const toolsUsed: string[] = [];
+
+  for (let round = 0; round < 3; round++) {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "openai/gpt-oss-120b",
+        messages,
+        tools,
+        tool_choice: "auto",
+        temperature: 0.4,
+      }),
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const choice = json?.choices?.[0]?.message;
+    const calls = choice?.tool_calls ?? [];
+    if (calls.length) {
+      messages.push(choice);
+      for (const call of calls) {
+        const name = call?.function?.name;
+        let args: Record<string, unknown> = {};
+        try {
+          args = JSON.parse(call?.function?.arguments || "{}");
+        } catch {
+          args = {};
+        }
+        const out = await runTool(supabase, name, args);
+        toolsUsed.push(name);
+        messages.push({
+          role: "tool",
+          tool_call_id: call.id,
+          content: JSON.stringify(out).slice(0, 8000),
+        });
+      }
+      continue;
+    }
+    if (typeof choice?.content === "string" && choice.content.trim()) {
+      return { reply: sanitize(choice.content), toolsUsed };
+    }
+    return null;
+  }
+  return null;
+}
+
+/** نداء Gemini بنفس الأدوات. */
+async function askGemini(
+  key: string,
+  prompt: string,
+  message: string,
+  supabase: SupabaseLike
+): Promise<{ reply: string; toolsUsed: string[] } | null> {
+  const declarations = TOOL_SPECS.map((t) => ({
+    name: t.name,
+    description: t.description,
+    parameters: {
+      type: "OBJECT",
+      properties: Object.fromEntries(
+        Object.entries(t.props).map(([k, v]) => [k, { type: v === "integer" ? "INTEGER" : v === "boolean" ? "BOOLEAN" : "STRING" }])
+      ),
+      required: t.required,
+    },
+  }));
+
+  const models = ["gemini-3-flash-preview", "gemini-flash-lite-latest"];
+  const toolsUsed: string[] = [];
+
+  for (const model of models) {
+    const contents: any[] = [{ role: "user", parts: [{ text: message }] }];
+    try {
+      for (let round = 0; round < 3; round++) {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: prompt }] },
+              contents,
+              tools: [{ functionDeclarations: declarations }],
+            }),
+          }
+        );
+        if (!res.ok) break;
+        const json = await res.json();
+        const parts = json?.candidates?.[0]?.content?.parts ?? [];
+        const calls = parts.filter((p: any) => p.functionCall);
+        if (calls.length) {
+          contents.push({ role: "model", parts: calls });
+          for (const part of calls) {
+            const name = part.functionCall.name;
+            const args = part.functionCall.args ?? {};
+            const out = await runTool(supabase, name, args);
+            toolsUsed.push(name);
+            contents.push({
+              role: "user",
+              parts: [
+                {
+                  functionResponse: {
+                    name,
+                    response: { result: JSON.parse(JSON.stringify(out).slice(0, 8000)) },
+                  },
+                },
+              ],
+            });
+          }
+          continue;
+        }
+        const text = parts
+          .map((p: any) => p.text)
+          .filter(Boolean)
+          .join("\n")
+          .trim();
+        if (text) return { reply: sanitize(text), toolsUsed };
+        break;
+      }
+    } catch (err) {
+      console.warn(`Gemini admin error with ${model}:`, err);
+    }
+  }
+  return null;
+}
+
 export const askAdminAiAssistant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -19,7 +377,6 @@ export const askAdminAiAssistant = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    // التحقق من صلاحيات الأدمن
     const { data: roleCheck } = await supabase
       .from("user_roles")
       .select("role")
@@ -34,108 +391,73 @@ export const askAdminAiAssistant = createServerFn({ method: "POST" })
 
     const message = data.message.trim();
 
-    // جلب كافة بيانات المنصة الحية دفعة واحدة
+    // الإحصائيات المجمّعة بس — من غير هواتف ولا نصوص رسائل.
     const [profilesRes, booksRes, coursesRes, activityRes, dmsRes] = await Promise.all([
-      supabase.from("profiles").select("id, name, phone, grade, city, created_at").limit(200),
-      supabase.from("books").select("id, title, subject, view_count, download_count").limit(100),
-      supabase.from("courses").select("id, title").limit(50),
-      supabase.from("activity").select("user_id, event, detail, created_at").order("created_at", { ascending: false }).limit(60),
-      supabase.from("direct_messages").select("id, student_id, from_admin, text, read_at, created_at").order("created_at", { ascending: false }).limit(40),
+      supabase.from("profiles").select("id, name, grade, city, created_at").limit(2000),
+      supabase.from("books").select("title, subject, download_count").limit(2000),
+      supabase.from("courses").select("title").limit(200),
+      supabase
+        .from("activity")
+        .select("user_id, event, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200),
+      supabase
+        .from("direct_messages")
+        .select("student_id, from_admin, read_at, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200),
     ]);
 
-    const students = profilesRes.data || [];
-    const books = booksRes.data || [];
-    const activities = activityRes.data || [];
-    const dms = dmsRes.data || [];
+    const staffRes = await supabase
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "admin");
+    const staffIds = new Set((staffRes.data ?? []).map((r: any) => r.user_id));
+    const studentProfiles = ((profilesRes.data ?? []) as Array<Record<string, any>>).filter(
+      (p) => !staffIds.has(p["id"])
+    );
 
-    const studentMap = new Map(students.map((s) => [s.id, s.name || "طالب"]));
-    const unreadDms = dms.filter((m) => !m.from_admin && !m.read_at);
-    const aiUsageActivities = activities.filter((a) => a.event === "ai_chat" || a.event === "ai_image");
+    const rows: AdminContextRows = {
+      students: studentProfiles as AdminContextRows["students"],
+      books: (booksRes.data ?? []) as AdminContextRows["books"],
+      courses: (coursesRes.data ?? []) as AdminContextRows["courses"],
+      activities: (activityRes.data ?? []) as AdminContextRows["activities"],
+      dms: (dmsRes.data ?? []) as AdminContextRows["dms"],
+    };
 
-    const platformContext = `
-بيانات منصة "منصتك" الحالية:
-- عدد الطلاب الكلي: ${students.length} طالب.
-- قائمة الطلاب الأخيرة:
-${students.slice(0, 50).map((s) => `* ${s.name || "بدون اسم"} | هاتف: ${s.phone || "لا يوجد"} | الصف: ${s.grade || "غير محدد"} | المحافظة: ${s.city || "غير محدد"}`).join("\n")}
+    const aggregate = buildAggregateContext(rows);
+    const audit = contextAudit(aggregate);
+    const prompt = systemPrompt(aggregate);
 
-- عدد الكتب: ${books.length} كتاب.
-${books.slice(0, 30).map((b) => `* كتاب: ${b.title} (${b.subject || ""}) | تحميلات: ${b.download_count || 0}`).join("\n")}
+    const history = (data.history || []).map((h) => ({ role: h.role, content: h.content }));
 
-- رسائل الطلاب الواردة الجديدة (غير مقروءة: ${unreadDms.length}):
-${unreadDms.map((m) => `* من ${studentMap.get(m.student_id) || "طالب"}: "${m.text}"`).join("\n") || "لا توجد رسائل جديدة"}
-
-- نشاط استخدام الذكاء الاصطناعي الأخير (${aiUsageActivities.length} عمليات):
-${aiUsageActivities.slice(0, 25).map((a) => `* [${a.created_at?.slice(0, 16)}] ${studentMap.get(a.user_id || "") || "مستخدم"}: ${a.detail || a.event}`).join("\n") || "لا توجد عمليات مسجلة حديثاً"}
-`;
-
-    const SYSTEM_PROMPT = `أنت المساعد الإداري الذكي لمنصة "منصتك"، وتتحدث مع مدير المنصة عمر مصطفى.
-لديك إمكانية الوصول الكامل لبيانات الطلاب، الكتب، الرسائل، واستخدامات الذكاء الاصطناعي في المنصة أدناه.
-أجب بدقة بالغة عن اللي المدير بيسأل عنه بالظبط.
-لو السؤال عام (إحصائيات، أعداد، توزيعات) ابعت أرقام مجمّعة من غير أرقام تليفونات ولا نصوص رسائل.
-ولو المدير طلب صراحة أرقام تليفونات أو تفاصيل طالب معيّن، ابعتله اللي طلبه بالظبط من البيانات اللي تحت.
-ممنوع منعاً باتاً استخدام النجوم (**) نهائياً في النصوص.
-اكتب بلغة مصرية ودودة ومباشرة دون لف أو دوران.
-
-${platformContext}`;
-
-    const sanitize = (t: string) => t.replace(/\*{1,3}/g, "").replace(/#{1,6}\s?/g, "").trim();
-
-    // 1) تجربة Groq السريع بنموذج فعال
+    let result: { reply: string; toolsUsed: string[] } | null = null;
     if (groqKey) {
       try {
-        const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${groqKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: "openai/gpt-oss-120b",
-            messages: [
-              { role: "system", content: SYSTEM_PROMPT },
-              ...(data.history || []).slice(-6).map((h) => ({ role: h.role, content: h.content })),
-              { role: "user", content: message },
-            ],
-            temperature: 0.5,
-          }),
-        });
-
-        if (groqRes.ok) {
-          const json = await groqRes.json();
-          const reply = json?.choices?.[0]?.message?.content;
-          if (reply) return { reply: sanitize(reply) };
-        }
+        result = await askGroq(groqKey, prompt, history, message, supabase);
       } catch (err) {
         console.warn("Groq admin error:", err);
       }
     }
-
-    // 2) تجربة Google Gemini بالنماذج النشطة حالياً
-    if (geminiKey) {
-      const activeGeminiModels = ["gemini-3-flash-preview", "gemini-flash-lite-latest"];
-      for (const model of activeGeminiModels) {
-        try {
-          const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-                contents: [{ role: "user", parts: [{ text: message }] }],
-              }),
-            }
-          );
-
-          if (res.ok) {
-            const json = await res.json();
-            const reply = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (reply) return { reply: sanitize(reply) };
-          }
-        } catch (err) {
-          console.warn(`Gemini admin error with ${model}:`, err);
-        }
+    if (!result && geminiKey) {
+      try {
+        result = await askGemini(geminiKey, prompt, message, supabase);
+      } catch (err) {
+        console.warn("Gemini admin error:", err);
       }
     }
 
+    // سجل تشخيصي بأعداد بس (مفيش بيانات) — بيتقرأ من logs الـworker.
+    console.log(
+      "[admin-ai] context audit",
+      JSON.stringify({ ...audit, toolsUsed: result?.toolsUsed ?? [] })
+    );
+
     return {
-      reply: "يا عمر، تم استلام طلبك ولكن حدث ضغط في استجابة مزود الذكاء الاصطناعي. أعد المحاولة وسأوافيك فوراً ببيانات المنصة.",
+      reply:
+        result?.reply ??
+        "يا عمر، تم استلام طلبك ولكن حدث ضغط في استجابة مزود الذكاء الاصطناعي. أعد المحاولة وسأوافيك فوراً ببيانات المنصة.",
+      usedTools: result?.toolsUsed ?? [],
+      contextPhones: audit.phones,
     };
   });
