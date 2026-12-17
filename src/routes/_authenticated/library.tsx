@@ -11,7 +11,7 @@ import { countBookDownload } from "@/lib/book-stats";
 import { getPlatformFileUrl } from "@/lib/api/storage.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { fetchAllRows } from "@/lib/fetch-all";
-import { GRADES } from "@/lib/consts";
+import { BOOK_TYPES, GRADES } from "@/lib/consts";
 import { TRACKS } from "@/lib/tracks";
 import {
   Select,
@@ -21,8 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const BOOK_TYPES = ["الثانوية العامة", "البكالوريا", "الأزهر", "عام"] as const;
-const SECONDARY_GRADES = GRADES.slice(9);
+const SECONDARY_GRADES = GRADES;
 // الشعب/المسارات جوه كل نظام دراسي (من lib/tracks.ts)
 const COMMON_SECTION = "كل المسارات";
 const SECTIONS = [COMMON_SECTION, ...TRACKS.flatMap((t) => t.paths.map((p) => p.name))];

@@ -13,7 +13,7 @@
   //
   // The values below are public (the publishable key ships to browsers anyway).
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "mansitk",
+  "name": "www",
   // Publish to the account's workers.dev subdomain: mansitk.mansitk.workers.dev
   "workers_dev": true,
   "main": "./.output/server/index.mjs",

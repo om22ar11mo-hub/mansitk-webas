@@ -30,15 +30,16 @@ import {
   clearChat,
 } from "@/lib/admin.functions";
 import { logActivity } from "@/lib/activity";
-import { GRADES, SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL } from "@/lib/consts";
+import { GRADES, SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL, bookTypesForGrade } from "@/lib/consts";
 import { passwordError } from "@/lib/password";
 import { uploadWithProgress, safeFileName } from "@/lib/upload";
 import { deletePlatformFile } from "@/lib/api/storage.functions";
 
 import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip } from "lucide-react";
-import { TRACKS, trackLabel } from "@/lib/tracks";
+import { TRACKS, trackLabel, tracksForGrade, sectionsForType } from "@/lib/tracks";
 import { AdminQuizzes, AdminDirectMessages, AdminProgress, AdminAiUsage, AdminAiAssistantBox } from "@/components/AdminExtras";
+import { AdminReviews, BooksStats } from "@/components/AdminReviews";
 
 
 
@@ -266,7 +267,7 @@ function Admin() {
   const [subject, setSubject] = useState("");
   const [taxBook, setTaxBook] = useState<string | null>(null);
   const [bookGrade, setBookGrade] = useState("none");
-  const [bookType, setBookType] = useState("عام");
+  const [bookType, setBookType] = useState("البكالوريا");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -642,6 +643,7 @@ function Admin() {
         <div className="-mx-4 mb-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <TabsList className="inline-flex w-max gap-1 bg-surface text-xs">
             <TabsTrigger value="books" className="shrink-0 px-3">الكتب</TabsTrigger>
+            <TabsTrigger value="reviews" className="shrink-0 px-3">المراجعات</TabsTrigger>
             <TabsTrigger value="ai-convos" className="shrink-0 px-3">محادثات المساعد</TabsTrigger>
             <TabsTrigger value="students" className="shrink-0 px-3">الطلاب</TabsTrigger>
             {isSuperAdmin && (
@@ -680,18 +682,26 @@ function Admin() {
         </TabsContent>
 
         <TabsContent value="books" className="space-y-4">
+          <BooksStats books={books.data ?? []} />
           <form onSubmit={uploadBook} className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
             <h3 className="font-extrabold">📤 رفع كتاب PDF</h3>
             <Input placeholder="اسم الكتاب" value={title} onChange={(e) => setTitle(e.target.value)} />
             <Input placeholder="المادة" value={subject} onChange={(e) => setSubject(e.target.value)} />
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Select value={bookGrade} onValueChange={setBookGrade}>
+              <Select
+                value={bookGrade}
+                onValueChange={(g) => {
+                  setBookGrade(g);
+                  const allowed = bookTypesForGrade(g === "none" ? null : g);
+                  if (!allowed.includes(bookType)) setBookType(allowed[0]);
+                }}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="الصف" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">من غير صف محدد</SelectItem>
-                  {GRADES.slice(9).map((g) => (
+                  {GRADES.map((g) => (
                     <SelectItem key={g} value={g}>
                       {g}
                     </SelectItem>
@@ -703,7 +713,7 @@ function Admin() {
                   <SelectValue placeholder="النوع" />
                 </SelectTrigger>
                 <SelectContent>
-                  {["عام", "بكالوريا", "أزهر"].map((t) => (
+                  {bookTypesForGrade(bookGrade === "none" ? null : bookGrade).map((t) => (
                     <SelectItem key={t} value={t}>
                       {t}
                     </SelectItem>
@@ -832,6 +842,10 @@ function Admin() {
         </TabsContent>
 
         {/* STUDENTS */}
+        <TabsContent value="reviews" className="space-y-4">
+          <AdminReviews />
+        </TabsContent>
+
         <TabsContent value="students" className="space-y-2">
           <div className="relative">
             <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -1500,7 +1514,7 @@ function Admin() {
                 <SelectTrigger><SelectValue placeholder="الصف (اختياري)" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">من غير صف</SelectItem>
-                  {GRADES.slice(9).map((g) => (
+                  {GRADES.map((g) => (
                     <SelectItem key={g} value={g}>{g}</SelectItem>
                   ))}
                 </SelectContent>
@@ -2089,7 +2103,7 @@ function BookTaxonomyEditor({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">من غير صف</SelectItem>
-            {GRADES.slice(9).map((g) => (
+            {GRADES.map((g) => (
               <SelectItem key={g} value={g}>
                 {g}
               </SelectItem>
@@ -2102,7 +2116,12 @@ function BookTaxonomyEditor({
             <SelectValue placeholder="النظام" />
           </SelectTrigger>
           <SelectContent>
-            {["الثانوية العامة", "البكالوريا", "الأزهر", "عام"].map((t) => (
+            {Array.from(
+              new Set([
+                ...bookTypesForGrade(grade === "none" ? null : grade),
+                ...(bookType ? [bookType] : []),
+              ]),
+            ).map((t) => (
               <SelectItem key={t} value={t}>
                 {t}
               </SelectItem>
@@ -2116,7 +2135,7 @@ function BookTaxonomyEditor({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">من غير شعبة</SelectItem>
-            {TRACKS.flatMap((t) => t.paths.map((p) => p.name)).map((sec) => (
+            {sectionsForType(bookType).map((sec) => (
               <SelectItem key={sec} value={sec}>
                 {sec}
               </SelectItem>

@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { GRADES, phoneToEmail, SUPPORT_WHATSAPP } from "@/lib/consts";
-import { TRACKS, pathsOf, electivesOf } from "@/lib/tracks";
+import { tracksForGrade, pathsOf, electivesOf } from "@/lib/tracks";
 
 import { logActivity } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
@@ -337,7 +337,7 @@ function AuthPage() {
                   <SelectValue placeholder="النظام الدراسي (عام / أزهر / بكالوريا)" />
                 </SelectTrigger>
                 <SelectContent>
-                  {TRACKS.map((t) => (
+                  {tracksForGrade(grade).map((t) => (
                     <SelectItem key={t.name} value={t.name}>
                       {t.name}
                     </SelectItem>

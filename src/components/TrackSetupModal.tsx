@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { GRADES } from "@/lib/consts";
-import { TRACKS, pathsOf, electivesOf } from "@/lib/tracks";
+import { tracksForGrade, pathsOf, electivesOf } from "@/lib/tracks";
 import { GOVERNORATE_NAMES, citiesOf } from "@/lib/egypt";
 import { logActivity } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
@@ -158,7 +158,7 @@ export function TrackSetupModal() {
                 <SelectValue placeholder="النظام الدراسي (عام / أزهر / بكالوريا)" />
               </SelectTrigger>
               <SelectContent className="z-[80]">
-                {TRACKS.map((t) => (
+                {tracksForGrade(grade).map((t) => (
                   <SelectItem key={t.name} value={t.name}>
                     {t.name}
                   </SelectItem>

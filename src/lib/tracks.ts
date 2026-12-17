@@ -53,3 +53,18 @@ export function trackLabel(
 ) {
   return [track, path, elective].filter(Boolean).join(" • ") || "—";
 }
+
+/** الأنظمة المتاحة لكل صف (نفس قاعدة المكتبة: مفيش "الثانوية العامة" في أولى وتانية). */
+export function tracksForGrade(grade?: string | null): StudyTrack[] {
+  if (grade === "الصف الأول الثانوي" || grade === "الصف الثاني الثانوي") {
+    return TRACKS.filter((t) => t.name !== "الثانوية العامة");
+  }
+  return TRACKS;
+}
+
+/** المسارات المتاحة لنظام معيّن + "كل المسارات" (للفلاتر وتصنيف الكتب). */
+export function sectionsForType(track?: string | null): string[] {
+  const common = "كل المسارات";
+  const paths = TRACKS.find((t) => t.name === track)?.paths.map((p) => p.name);
+  return [common, ...(paths ?? TRACKS.flatMap((t) => t.paths.map((p) => p.name)))];
+}

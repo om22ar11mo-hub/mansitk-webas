@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const SECONDARY_GRADES = GRADES.slice(9);
+const SECONDARY_GRADES = GRADES;
 const COMMON_SECTION = "كل المسارات";
 const SECTIONS = [COMMON_SECTION, ...TRACKS.flatMap((t) => t.paths.map((p) => p.name))];
 const TERMS = ["الترم الأول", "الترم الثاني", "العام الدراسي كامل"] as const;
