@@ -11,6 +11,7 @@ import { countBookDownload } from "@/lib/book-stats";
 import { getPlatformFileUrl } from "@/lib/api/storage.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { GRADES } from "@/lib/consts";
+import { TRACKS } from "@/lib/tracks";
 import {
   Select,
   SelectContent,
@@ -19,8 +20,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const BOOK_TYPES = ["عام", "بكالوريا", "أزهر"] as const;
+const BOOK_TYPES = ["الثانوية العامة", "البكالوريا", "الأزهر", "عام"] as const;
 const SECONDARY_GRADES = GRADES.slice(9);
+// الشعب/المسارات جوه كل نظام دراسي (من lib/tracks.ts)
+const SECTIONS = TRACKS.flatMap((t) => t.paths.map((p) => p.name));
+const TERMS = ["الترم الأول", "الترم الثاني"] as const;
 
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
@@ -39,12 +43,18 @@ function Library() {
   const [q, setQ] = useState("");
   const [grade, setGrade] = useState("all");
   const [bookType, setBookType] = useState("all");
-  const [subject, setSubject] = useState("all");
+  const [section, setSection] = useState("all");
+  const [subjectId, setSubjectId] = useState("all");
+  const [term, setTerm] = useState("all");
 
-  // فلتر افتراضي بصف الطالب اللي اختاره في بياناته
+  // فلتر افتراضي بصف الطالب ونظامه اللي اختارهم في بياناته
   useEffect(() => {
     if (profile?.grade) setGrade(profile.grade);
   }, [profile?.grade]);
+  useEffect(() => {
+    const t = (profile?.track || "").trim();
+    if (t === "الثانوية العامة" || t === "البكالوريا" || t === "الأزهر") setBookType(t);
+  }, [profile?.track]);
   const { data, isLoading } = useQuery({
     queryKey: ["books"],
     queryFn: async () => {
@@ -57,12 +67,27 @@ function Library() {
     },
   });
 
-  const subjects = [...new Set((data ?? []).map((b) => b.subject).filter(Boolean))].sort();
+  const { data: subjectRows } = useQuery({
+    queryKey: ["subjects"],
+    queryFn: async () => {
+      const { data: rows, error } = await supabase
+        .from("subjects")
+        .select("id, name")
+        .order("name");
+      if (error) throw error;
+      return rows;
+    },
+  });
+  const subjectName = (id: string | null) =>
+    (subjectRows ?? []).find((s) => s.id === id)?.name ?? null;
 
   const books = (data ?? []).filter((b) => {
-    if (q.trim() && !`${b.title} ${b.subject}`.includes(q.trim())) return false;
+    const sName = subjectName(b.subject_id) || b.subject || "";
+    if (q.trim() && !`${b.title} ${b.subject} ${sName}`.includes(q.trim())) return false;
     if (bookType !== "all" && b.book_type !== bookType) return false;
-    if (subject !== "all" && b.subject !== subject) return false;
+    if (section !== "all" && b.section !== section) return false;
+    if (term !== "all" && b.term !== term) return false;
+    if (subjectId !== "all" && b.subject_id !== subjectId) return false;
     // الكتب اللي لسه من غير صف بتفضل ظاهرة مع أي صف عشان ما تختفيش
     if (grade !== "all" && b.grade !== grade && b.grade !== null) return false;
     return true;
@@ -95,7 +120,7 @@ function Library() {
         className="mb-3"
       />
 
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         <Select value={grade} onValueChange={setGrade}>
           <SelectTrigger>
             <SelectValue placeholder="الصف" />
@@ -124,15 +149,43 @@ function Library() {
           </SelectContent>
         </Select>
 
-        <Select value={subject} onValueChange={setSubject}>
+        <Select value={section} onValueChange={setSection}>
+          <SelectTrigger>
+            <SelectValue placeholder="الشعبة / المسار" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الشعب</SelectItem>
+            {SECTIONS.map((sec) => (
+              <SelectItem key={sec} value={sec}>
+                {sec}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={subjectId} onValueChange={setSubjectId}>
           <SelectTrigger>
             <SelectValue placeholder="المادة" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">كل المواد</SelectItem>
-            {subjects.map((sub) => (
-              <SelectItem key={sub} value={sub}>
-                {sub}
+            {(subjectRows ?? []).map((sub) => (
+              <SelectItem key={sub.id} value={sub.id}>
+                {sub.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={term} onValueChange={setTerm}>
+          <SelectTrigger>
+            <SelectValue placeholder="الترم" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الترمات</SelectItem>
+            {TERMS.map((t) => (
+              <SelectItem key={t} value={t}>
+                {t}
               </SelectItem>
             ))}
           </SelectContent>
@@ -151,9 +204,9 @@ function Library() {
                 <div className="flex-1">
                   <p className="font-bold">{b.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    {b.subject}
-                    {b.book_type && b.book_type !== "عام" ? ` · ${b.book_type}` : ""}
-                    {b.grade ? ` · ${b.grade}` : ""}
+                    {[subjectName(b.subject_id) || b.subject, b.grade, b.section, b.term]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 </div>
               </div>

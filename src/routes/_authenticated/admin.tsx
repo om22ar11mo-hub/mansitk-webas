@@ -37,7 +37,7 @@ import { deletePlatformFile } from "@/lib/api/storage.functions";
 
 import { humanDuration } from "@/lib/page-names";
 import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip } from "lucide-react";
-import { trackLabel } from "@/lib/tracks";
+import { TRACKS, trackLabel } from "@/lib/tracks";
 import { AdminQuizzes, AdminDirectMessages, AdminProgress, AdminAiUsage, AdminAiAssistantBox } from "@/components/AdminExtras";
 
 
@@ -260,6 +260,7 @@ function Admin() {
   // ---- book upload
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
+  const [taxBook, setTaxBook] = useState<string | null>(null);
   const [bookGrade, setBookGrade] = useState("none");
   const [bookType, setBookType] = useState("عام");
   const [file, setFile] = useState<File | null>(null);
@@ -737,6 +738,13 @@ function Admin() {
                     </Button>
                     <Button
                       size="sm"
+                      variant="outline"
+                      onClick={() => setTaxBook(taxBook === b.id ? null : b.id)}
+                    >
+                      {taxBook === b.id ? "إخفاء التصنيف" : "تصنيف"}
+                    </Button>
+                    <Button
+                      size="sm"
                       variant="destructive"
                       onClick={async () => {
                         if (!confirm(`حذف "${b.title}" نهائيًا؟`)) return;
@@ -758,6 +766,10 @@ function Admin() {
                     </Button>
                   </div>
                 </div>
+
+                {taxBook === b.id && (
+                  <BookTaxonomyEditor book={b} onSaved={() => qc.invalidateQueries({ queryKey: ["books"] })} />
+                )}
 
                 {openBookStats === b.id && (
                   <div className="mt-3 space-y-1 rounded-xl bg-surface p-3">
@@ -1927,6 +1939,144 @@ function AdminAiConversations() {
             )}
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+// تصنيف كتاب: الصف + النظام + الشعبة/المسار + المادة + الترم
+function BookTaxonomyEditor({
+  book,
+  onSaved,
+}: {
+  book: {
+    id: string;
+    grade: string | null;
+    book_type: string;
+    section: string | null;
+    subject_id: string | null;
+    term: string | null;
+    subject: string;
+  };
+  onSaved: () => void;
+}) {
+  const [grade, setGrade] = useState(book.grade ?? "none");
+  const [bookType, setBookType] = useState(book.book_type || "عام");
+  const [section, setSection] = useState(book.section ?? "none");
+  const [subjectName, setSubjectName] = useState("");
+  const [term, setTerm] = useState(book.term ?? "none");
+  const [busy, setBusy] = useState(false);
+
+  const { data: subjects } = useQuery({
+    queryKey: ["admin", "subjects"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("subjects").select("id, name").order("name");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  async function save() {
+    setBusy(true);
+    try {
+      const { error } = await supabase.rpc("set_book_taxonomy", {
+        p_book_id: book.id,
+        p_grade: grade === "none" ? "" : grade,
+        p_book_type: bookType,
+        p_section: section === "none" ? "" : section,
+        p_subject_name: subjectName.trim(),
+        p_term: term === "none" ? "" : term,
+      });
+      if (error) throw error;
+      toast.success("اتحفظ التصنيف");
+      onSaved();
+    } catch (err) {
+      toast.error(errorText(err, "تعذّر حفظ التصنيف"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-3 space-y-2 rounded-xl border border-border bg-muted/30 p-3">
+      <p className="text-xs font-bold">تصنيف الكتاب</p>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <Select value={grade} onValueChange={setGrade}>
+          <SelectTrigger>
+            <SelectValue placeholder="الصف" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">من غير صف</SelectItem>
+            {GRADES.slice(9).map((g) => (
+              <SelectItem key={g} value={g}>
+                {g}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={bookType} onValueChange={setBookType}>
+          <SelectTrigger>
+            <SelectValue placeholder="النظام" />
+          </SelectTrigger>
+          <SelectContent>
+            {["الثانوية العامة", "البكالوريا", "الأزهر", "عام"].map((t) => (
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={section} onValueChange={setSection}>
+          <SelectTrigger>
+            <SelectValue placeholder="الشعبة / المسار" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">من غير شعبة</SelectItem>
+            {TRACKS.flatMap((t) => t.paths.map((p) => p.name)).map((sec) => (
+              <SelectItem key={sec} value={sec}>
+                {sec}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={term} onValueChange={setTerm}>
+          <SelectTrigger>
+            <SelectValue placeholder="الترم" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">من غير ترم</SelectItem>
+            <SelectItem value="الترم الأول">الترم الأول</SelectItem>
+            <SelectItem value="الترم الثاني">الترم الثاني</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={subjectName || "__none"} onValueChange={(v) => setSubjectName(v === "__none" ? "" : v)}>
+          <SelectTrigger className="flex-1">
+            <SelectValue placeholder="المادة" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none">من غير تغيير</SelectItem>
+            {(subjects ?? []).map((s) => (
+              <SelectItem key={s.id} value={s.name}>
+                {s.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Input
+          className="flex-1"
+          placeholder="أو اكتب مادة جديدة"
+          value={subjectName}
+          onChange={(e) => setSubjectName(e.target.value)}
+        />
+        <Button size="sm" onClick={save} disabled={busy}>
+          {busy ? "جاري الحفظ…" : "حفظ التصنيف"}
+        </Button>
       </div>
     </div>
   );
