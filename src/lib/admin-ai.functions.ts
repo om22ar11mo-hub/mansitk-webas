@@ -29,8 +29,8 @@ export const askAdminAiAssistant = createServerFn({ method: "POST" })
 
     if (!roleCheck) throw new Error("غير مصرح لك بالوصول لمساعد الإدارة");
 
-    const geminiKey = process.env["GEMINI_API_KEY"] || process.env["VITE_GEMINI_API_KEY"];
-    const groqKey = process.env["GROQ_API_KEY"] || process.env["VITE_GROQ_API_KEY"];
+    const geminiKey = process.env["GEMINI_API_KEY"];
+    const groqKey = process.env["GROQ_API_KEY"];
 
     const message = data.message.trim();
 
@@ -70,7 +70,9 @@ ${aiUsageActivities.slice(0, 25).map((a) => `* [${a.created_at?.slice(0, 16)}] $
 
     const SYSTEM_PROMPT = `أنت المساعد الإداري الذكي لمنصة "منصتك"، وتتحدث مع مدير المنصة عمر مصطفى.
 لديك إمكانية الوصول الكامل لبيانات الطلاب، الكتب، الرسائل، واستخدامات الذكاء الاصطناعي في المنصة أدناه.
-أجب بدقة بالغة وبأرقام وأسماء وتفاصيل واضحة عن أي طالب أو نشاط أو رسائل واردة.
+أجب بدقة بالغة عن اللي المدير بيسأل عنه بالظبط.
+لو السؤال عام (إحصائيات، أعداد، توزيعات) ابعت أرقام مجمّعة من غير أرقام تليفونات ولا نصوص رسائل.
+ولو المدير طلب صراحة أرقام تليفونات أو تفاصيل طالب معيّن، ابعتله اللي طلبه بالظبط من البيانات اللي تحت.
 ممنوع منعاً باتاً استخدام النجوم (**) نهائياً في النصوص.
 اكتب بلغة مصرية ودودة ومباشرة دون لف أو دوران.
 
