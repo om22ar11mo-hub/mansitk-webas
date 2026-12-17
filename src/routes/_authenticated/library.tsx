@@ -23,7 +23,8 @@ import {
 const BOOK_TYPES = ["الثانوية العامة", "البكالوريا", "الأزهر", "عام"] as const;
 const SECONDARY_GRADES = GRADES.slice(9);
 // الشعب/المسارات جوه كل نظام دراسي (من lib/tracks.ts)
-const SECTIONS = TRACKS.flatMap((t) => t.paths.map((p) => p.name));
+const COMMON_SECTION = "كل المسارات";
+const SECTIONS = [COMMON_SECTION, ...TRACKS.flatMap((t) => t.paths.map((p) => p.name))];
 const TERMS = ["الترم الأول", "الترم الثاني"] as const;
 
 export const Route = createFileRoute("/_authenticated/library")({
@@ -39,13 +40,14 @@ export const Route = createFileRoute("/_authenticated/library")({
 });
 
 function Library() {
-  const { profile } = useAuth();
   const [q, setQ] = useState("");
   const [grade, setGrade] = useState("all");
   const [bookType, setBookType] = useState("all");
   const [section, setSection] = useState("all");
   const [subjectId, setSubjectId] = useState("all");
   const [term, setTerm] = useState("all");
+  const PAGE_SIZE = 30;
+  const [shown, setShown] = useState(PAGE_SIZE);
 
   const { data, isLoading } = useQuery({
     queryKey: ["books"],
@@ -53,25 +55,13 @@ function Library() {
       const { data, error } = await supabase
         .from("books")
         .select("*")
+        .order("view_count", { ascending: false })
+        .order("download_count", { ascending: false })
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
     },
   });
-
-  // فلتر افتراضي بصف الطالب ونظامه، بس لو القيمة معروفة وفيه كتب مطابقة فعلاً
-  // (عشان مكتبة لسه ما اتصنّفتش ما تطلعش فاضية للطالب)
-  useEffect(() => {
-    if (!data) return;
-    const g = (profile?.grade || "").trim();
-    if ((SECONDARY_GRADES as readonly string[]).includes(g)) {
-      if (data.some((b) => b.grade === g || b.grade === null)) setGrade(g);
-    }
-    const t = (profile?.track || "").trim();
-    if ((BOOK_TYPES as readonly string[]).includes(t)) {
-      if (data.some((b) => b.book_type === t)) setBookType(t);
-    }
-  }, [data, profile?.grade, profile?.track]);
 
   const { data: subjectRows } = useQuery({
     queryKey: ["subjects"],
@@ -84,6 +74,11 @@ function Library() {
       return rows;
     },
   });
+  // أي تغيير في فلتر أو بحث يرجّع العرض التدريجي لأول صفحة
+  useEffect(() => {
+    setShown(PAGE_SIZE);
+  }, [q, grade, bookType, section, subjectId, term]);
+
   const hasActiveFilters =
     grade !== "all" ||
     bookType !== "all" ||
@@ -107,7 +102,8 @@ function Library() {
     const sName = subjectName(b.subject_id) || b.subject || "";
     if (q.trim() && !`${b.title} ${b.subject} ${sName}`.includes(q.trim())) return false;
     if (bookType !== "all" && b.book_type !== bookType) return false;
-    if (section !== "all" && b.section !== section) return false;
+    // الكتب المشتركة بين كل المسارات بتفضل ظاهرة مع أي مسار
+    if (section !== "all" && b.section !== section && b.section !== COMMON_SECTION) return false;
     if (term !== "all" && b.term !== term) return false;
     if (subjectId !== "all" && b.subject_id !== subjectId) return false;
     // الكتب اللي لسه من غير صف بتفضل ظاهرة مع أي صف عشان ما تختفيش
@@ -231,7 +227,7 @@ function Library() {
         )
       ) : (
         <div className="space-y-3">
-          {books.map((b) => (
+          {books.slice(0, shown).map((b) => (
             <div key={b.id} className="rounded-2xl bg-card p-4 shadow-card">
               <div className="flex items-start gap-3">
                 <FileText className="mt-1 size-6 text-primary" />
@@ -256,6 +252,15 @@ function Library() {
               </div>
             </div>
           ))}
+          {books.length > shown && (
+            <Button
+              variant="secondary"
+              className="w-full"
+              onClick={() => setShown((n) => n + PAGE_SIZE)}
+            >
+              اعرض المزيد ({books.length - shown} كتاب فاضل)
+            </Button>
+          )}
         </div>
       )}
     </AppShell>

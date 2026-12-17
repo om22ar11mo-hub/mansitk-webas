@@ -98,19 +98,32 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       });
 
       if (!hasBook && queryWords.length > 0) {
+        // تذكرة حقيقية في الدعم بدل رسالة وهمية "هيتبعت للإدارة"
+        const ticketSubject = `طلب كتاب: ${queryWords.join(" ")}`.slice(0, 120);
         try {
-          await supabase.from("direct_messages").insert({
-            student_id: userId,
-            sender_id: userId,
-            from_admin: false,
-            text: `📢 [طلب كتاب غير متوفر]: الطالب "${studentName}" طلب كتاب أو مذكرة: "${message}"، وهو غير متوفر بالمنصة.`,
-          });
+          const { data: openTicket } = await supabase
+            .from("support_tickets")
+            .select("id")
+            .eq("user_id", userId)
+            .eq("status", "open")
+            .eq("subject", ticketSubject)
+            .maybeSingle();
+          if (!openTicket?.id) {
+            await supabase.from("support_tickets").insert({
+              user_id: userId,
+              student_name: studentName,
+              subject: ticketSubject,
+              message,
+              status: "open",
+            });
+          }
         } catch (e) {
-          console.warn("Could not log missing book:", e);
+          console.warn("Could not create support ticket:", e);
         }
 
         return {
-          reply: "الكتاب غير متوفر حالياً على المنصة، وقمنا بإرسال طلب لإدارة المنصة لتوفيره لك في أقرب وقت 🫡",
+          reply:
+            "الكتاب ده مش متوفر على المنصة دلوقتي، وسجّلت طلبك في الدعم باسمك — الإدارة هتشوفه في تبويب الدعم 🫡",
         };
       }
     }

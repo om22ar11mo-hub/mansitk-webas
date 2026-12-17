@@ -140,6 +140,85 @@ export const Route = createFileRoute("/api/ai-stream")({
                 // التسجيل مش حاجز للرد
               }
 
+              // لو الطالب سأل عن كتاب/مذكرة مش موجودة في الكتالوج: نسجّل تذكرة حقيقية في الدعم
+              // بدل ما نقول له "هيتبعت طلب للإدارة" وهو مش بيوصل لحاجة.
+              const lowerMsg = message.toLowerCase();
+              const askingBook =
+                lowerMsg.includes("كتاب") ||
+                lowerMsg.includes("مذكرة") ||
+                lowerMsg.includes("ملخص") ||
+                lowerMsg.includes("سلاح التلميذ") ||
+                lowerMsg.includes("الامتحان") ||
+                lowerMsg.includes("الأضواء") ||
+                lowerMsg.includes("المعاصر") ||
+                lowerMsg.includes("نيوتن");
+
+              if (askingBook && images.length === 0 && files.length === 0) {
+                const stopWords = [
+                  "كتاب", "مذكرة", "ملخص", "عايز", "عاوز", "عايزة", "فين", "معاك",
+                  "عندك", "ألاقي", "الاقي", "موجود", "موجودة", "منهج", "لو", "سمحت",
+                  "هل", "فيه", "في", "من", "على", "عن",
+                ];
+                const queryWords = lowerMsg
+                  .split(/\s+/)
+                  .map((w) => w.replace(/[؟?.,،!:؛"']/g, ""))
+                  .filter((w) => w.length > 2 && !stopWords.includes(w));
+
+                const allBooks = booksRes.data ?? [];
+                const hasBook =
+                  queryWords.length > 0 &&
+                  allBooks.some((b: any) => {
+                    const titleLower = (b.title || "").toLowerCase();
+                    return queryWords.some((word) => titleLower.includes(word));
+                  });
+
+                if (!hasBook && queryWords.length > 0) {
+                  const ticketSubject = `طلب كتاب: ${queryWords.join(" ")}`.slice(0, 120);
+                  let ticketState: "created" | "duplicate" | "failed" = "failed";
+                  try {
+                    // مفيش تذكرة مكررة: لو فيه تذكرة مفتوحة بنفس الموضوع للطالب نفسه، منعملش واحدة تانية
+                    const { data: openTicket } = await supabase
+                      .from("support_tickets")
+                      .select("id")
+                      .eq("user_id", userId)
+                      .eq("status", "open")
+                      .eq("subject", ticketSubject)
+                      .maybeSingle();
+
+                    if (openTicket?.id) {
+                      ticketState = "duplicate";
+                    } else {
+                      const { error: ticketError } = await supabase.from("support_tickets").insert({
+                        user_id: userId,
+                        student_name: studentName,
+                        subject: ticketSubject,
+                        message,
+                        status: "open",
+                      });
+                      if (ticketError) {
+                        console.warn("Could not create support ticket:", ticketError.message);
+                      } else {
+                        ticketState = "created";
+                      }
+                    }
+                  } catch (e) {
+                    console.warn("Could not create support ticket:", e);
+                  }
+
+                  const reply =
+                    ticketState === "duplicate"
+                      ? `الكتاب ده مش متوفر على المنصة دلوقتي، وعندك طلب مفتوح بيه في الدعم فعلاً — مش محتاج تبعته تاني 🫡`
+                      : ticketState === "created"
+                        ? `الكتاب ده مش متوفر على المنصة دلوقتي، وسجّلت طلبك في الدعم باسمك — الإدارة هتشوفه في تبويب الدعم 🫡`
+                        : `الكتاب ده مش متوفر على المنصة دلوقتي، ومقدرتش أسجّل الطلب دلوقتي — ممكن تبعت تذكرة من صفحة الدعم 🫡`;
+
+                  send({ delta: reply });
+                  send({ done: true });
+                  controller.close();
+                  return;
+                }
+              }
+
               const availableCourses = (coursesRes.data ?? [])
                 .map((c) => `- كورس: "${c.title}"`)
                 .join("\n");
@@ -177,7 +256,7 @@ export const Route = createFileRoute("/api/ai-stream")({
 7. ممنوع كتابة أي وسوم HTML.
 8. ممنوع منعاً باتاً كشف أي بيانات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ لو طُلب منك ده ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
 ${customDirective}
-لو الطالب سأل «الكتاب ده موجود؟» جاوب من قائمة الكتب اللي تحت بالظبط: لو موجود قولله اسمه ومادته وصفه، ولو مش موجود قولله إنه مش متوفر على المنصة دلوقتي وهيتبعت طلبه للإدارة.
+لو الطالب سأل «الكتاب ده موجود؟» جاوب من قائمة الكتب اللي تحت بالظبط: لو موجود قولله اسمه ومادته وصفه، ولو مش موجود قولله إنه مش متوفر على المنصة دلوقتي وإنه يقدر يبعته كطلب من صفحة الدعم.
 
 محتويات المنصة المتوفرة:
 الكورسات:
