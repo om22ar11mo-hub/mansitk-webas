@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Search, FileText } from "lucide-react";
 import { useUnreadDMs } from "@/hooks/use-direct-messages";
 
-const COVER = "https://mansitk-webas.lovable.app/cover.jpg";
+const COVER = "https://www.mansitk.workers.dev/cover.jpg";
 
 export const Route = createFileRoute("/_authenticated/")({
   head: () => ({

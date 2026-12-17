@@ -98,10 +98,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "منصتك | www.mansitk.workers.dev" },
       { property: "og:description", content: "منصة تعليمية متكاملة للطلاب: مذكرات، كورس وفيديوهات، ومساعد ذكي لحل المسائل." },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://mansitk-webas.lovable.app" },
+      { property: "og:url", content: "https://www.mansitk.workers.dev" },
+      { property: "og:site_name", content: "منصتك" },
       { name: "twitter:card", content: "summary_large_image" },
     ],  
     links: [
+      { rel: "canonical", href: "https://www.mansitk.workers.dev" },
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },

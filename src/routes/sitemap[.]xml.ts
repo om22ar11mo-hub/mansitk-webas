@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-const BASE_URL = "https://mansitk-webas.lovable.app";
+const BASE_URL = "https://www.mansitk.workers.dev";
 
 interface SitemapEntry {
   path: string;
