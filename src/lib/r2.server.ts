@@ -106,3 +106,15 @@ export async function presignR2Url(key: string, options: PresignOptions = {}) {
 
   return signed.url;
 }
+
+// Deletes one object. Used by the AI chat when a student removes a file they
+// attached, so the bucket does not keep growing with abandoned uploads.
+export async function deleteR2Object(key: string) {
+  const config = getR2Config();
+  const objectUrl = `${config.endpoint}/${config.bucket}/${encodeObjectKey(key)}`;
+  const res = await getAwsClient(config).fetch(objectUrl, { method: "DELETE" });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`تعذّر حذف الملف (${res.status})`);
+  }
+  return { deleted: true };
+}

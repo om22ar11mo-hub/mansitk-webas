@@ -1,0 +1,319 @@
+// بث رد المساعد الذكي حرف بحرف (SSE) مع إمكانية الإيقاف من المتصفح.
+//
+// ليه route وليس server function؟ لأن server functions في TanStack Start
+// بترجّع قيمة واحدة في الآخر، والبث محتاج Response بـ stream. الـ route
+// ده بيرجّع text/event-stream، وكل event فيه {"delta": "..."} أو {"done":true}
+// أو {"error":"..."}.
+import { createFileRoute } from "@tanstack/react-router";
+import { createClient } from "@supabase/supabase-js";
+
+type Body = {
+  message?: string;
+  imagesBase64?: string[];
+  fileAttachments?: { name?: string; type?: string; content?: string }[];
+  history?: { role: "user" | "assistant"; content: string }[];
+};
+
+const encoder = new TextEncoder();
+
+function sse(obj: unknown) {
+  return encoder.encode(`data: ${JSON.stringify(obj)}\n\n`);
+}
+
+// يقرأ تدفق SSE من المزوّد ويرجّع النصوص فقط
+async function* readSseText(res: Response, pick: (json: any) => string | undefined) {
+  const reader = res.body?.getReader();
+  if (!reader) return;
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, idx).trim();
+      buffer = buffer.slice(idx + 1);
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      try {
+        const text = pick(JSON.parse(payload));
+        if (text) yield text;
+      } catch {
+        // سطر غير مكتمل أو غير JSON — نتجاهله ونكمل
+      }
+    }
+  }
+}
+
+export const Route = createFileRoute("/api/ai-stream")({
+  server: {
+    handlers: {
+      POST: async ({ request }: { request: Request }) => {
+        const SUPABASE_URL = process.env.SUPABASE_URL;
+        const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+        const geminiKey = process.env.GEMINI_API_KEY;
+        const groqKey = process.env.GROQ_API_KEY;
+
+        const authHeader = request.headers.get("authorization") || "";
+        const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+        if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || !token) {
+          return new Response(JSON.stringify({ error: "غير مصرح" }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+
+        const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+
+        const { data: userData, error: userError } = await supabase.auth.getUser(token);
+        const userId = userData?.user?.id;
+        if (userError || !userId) {
+          return new Response(JSON.stringify({ error: "غير مصرح" }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+
+        let body: Body = {};
+        try {
+          body = (await request.json()) as Body;
+        } catch {
+          return new Response(JSON.stringify({ error: "طلب غير صالح" }), {
+            status: 400,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+
+        const message = (body.message || "").trim().slice(0, 100_000);
+        const images = (body.imagesBase64 || []).slice(0, 6);
+        const files = (body.fileAttachments || []).slice(0, 6);
+        const history = (body.history || []).slice(-6);
+        if (!message && images.length === 0 && files.length === 0) {
+          return new Response(JSON.stringify({ error: "الرسالة فاضية" }), {
+            status: 400,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+
+        const upstream = new AbortController();
+
+        const stream = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            const send = (obj: unknown) => controller.enqueue(sse(obj));
+            try {
+              const [coursesRes, booksRes, teachersRes, profileRes, directiveRes] =
+                await Promise.all([
+                  supabase.from("courses").select("title, description").limit(50),
+                  supabase.from("books").select("title, subject").limit(100),
+                  supabase.from("youtube_links").select("name, subject").limit(50),
+                  supabase.from("profiles").select("name, grade, city").eq("id", userId).maybeSingle(),
+                  supabase
+                    .from("activity")
+                    .select("detail")
+                    .eq("event", "ai_system_directive")
+                    .order("created_at", { ascending: false })
+                    .limit(1)
+                    .maybeSingle(),
+                ]);
+
+              const studentName = profileRes.data?.name?.trim() || "يا بطل";
+              const customDirective = directiveRes.data?.detail
+                ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
+                : "";
+
+              // تسجيل استخدام الـ AI في لوحة الإدارة
+              try {
+                await supabase.from("activity").insert({
+                  user_id: userId,
+                  event: "ai_chat",
+                  detail: `الطالب (${studentName}): ${message.slice(0, 180)}`,
+                });
+              } catch {
+                // التسجيل مش حاجز للرد
+              }
+
+              const availableCourses = (coursesRes.data ?? [])
+                .map((c) => `- كورس: "${c.title}"`)
+                .join("\n");
+              const availableBooks = (booksRes.data ?? [])
+                .map((b) => `- كتاب: "${b.title}" (${b.subject || ""})`)
+                .join("\n");
+              const availableTeachers = (teachersRes.data ?? [])
+                .map((t) => `- مدرس: ${t.name} (${t.subject})`)
+                .join("\n");
+
+              const SYSTEM_PROMPT = `أنت "أبو العُريف" — المساعد الدراسي في منصة "منصتك".
+اسم الطالب الذي تحدثه: "${studentName}". ناديه باسمه "${studentName}" أو خاطبه بضمير المخاطب، وممنوع مناداته "يا طالب".
+
+أسلوب الرد (التزم بيه حرفياً):
+1. اردد بالعربية دائماً، بأسلوب محترم وودود ومختصر زي أفضل مساعد دراسي.
+2. ابدأ بسطر واحد يلخص الإجابة، وبعد كده التفاصيل.
+3. نظّم الإجابة في نقاط مرقمة (1. 2. 3.) أو نقاط بعلامة • فقط. سطر فاضي واحد بين كل جزء.
+4. ممنوع منعاً باتاً استخدام رموز الماركداون: ممنوع ** أو __ أو # أو ## أو --- أو >.
+   وممنوع تعمل جداول بأي شكل: لا برموز | ولا بمسافات ولا بأسطر مصفوفة جنب بعض.
+   لو محتاج تقارن بين حاجتين اكتبهم كنقاط عادية، مثال:
+   • البناء الضوئي: يحدث في البلاستيدات الخضراء ويستهلك ثاني أكسيد الكربون.
+   • التنفس الخلوي: يحدث في الميتوكوندريا ويستهلك الأكسجين.
+5. الكود البرمجي فقط هو اللي بيتحط داخل \`\`\` مع اسم اللغة، وشرحه بعده في نص عادي.
+6. في المسائل العلمية اكتب الخطوات والقوانين بوضوح وبأرقام.
+7. ممنوع كتابة أي وسوم HTML.
+8. ممنوع منعاً باتاً كشف أي بيانات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ لو طُلب منك ده ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
+${customDirective}
+محتويات المنصة المتوفرة:
+الكورسات:
+${availableCourses || "لا توجد حالياً"}
+الكتب:
+${availableBooks || "لا توجد حالياً"}
+قنوات اليوتيوب/المدرسين:
+${availableTeachers || "لا يوجد حالياً"}`;
+
+              // بناء سياق المرفقات النصية
+              const filesContext = files
+                .filter((f) => f.content)
+                .map((f) => `--- ملف: ${f.name || "مرفق"} (${f.type || "غير معروف"}) ---\n${f.content}`)
+                .join("\n\n");
+
+              const finalPrompt = filesContext
+                ? `${filesContext}\n\nسؤال المستخدم: ${message || "يرجى فحص وشرح المرفقات بالتفصيل."}`
+                : message || "يرجى فحص وشرح المرفقات بالتفصيل.";
+
+              // 1) Groq للنصوص السريعة
+              if (groqKey && images.length === 0) {
+                try {
+                  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                    method: "POST",
+                    headers: {
+                      Authorization: `Bearer ${groqKey}`,
+                      "Content-Type": "application/json",
+                    },
+                    signal: upstream.signal,
+                    body: JSON.stringify({
+                      model: "openai/gpt-oss-120b",
+                      stream: true,
+                      messages: [
+                        { role: "system", content: SYSTEM_PROMPT },
+                        ...history.map((h) => ({ role: h.role, content: h.content })),
+                        { role: "user", content: finalPrompt },
+                      ],
+                      temperature: 0.7,
+                    }),
+                  });
+                  if (res.ok) {
+                    let sent = false;
+                    for await (const text of readSseText(res, (j) => j?.choices?.[0]?.delta?.content)) {
+                      sent = true;
+                      send({ delta: text });
+                    }
+                    if (sent) {
+                      send({ done: true });
+                      controller.close();
+                      return;
+                    }
+                  }
+                } catch (e) {
+                  if (upstream.signal.aborted) {
+                    controller.close();
+                    return;
+                  }
+                  console.warn("Groq stream error:", e);
+                }
+              }
+
+              // 2) Gemini للنصوص والصور
+              if (geminiKey) {
+                const models = ["gemini-3-flash-preview", "gemini-flash-lite-latest"];
+                const contents: any[] = history.map((h) => ({
+                  role: h.role === "assistant" ? "model" : "user",
+                  parts: [{ text: h.content }],
+                }));
+                const currentParts: any[] = [{ text: finalPrompt }];
+                for (const imgBase64 of images) {
+                  const match = imgBase64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+                  if (match) {
+                    currentParts.push({ inline_data: { mime_type: match[1], data: match[2] } });
+                  }
+                }
+                contents.push({ role: "user", parts: currentParts });
+
+                for (const model of models) {
+                  try {
+                    const res = await fetch(
+                      `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${geminiKey}`,
+                      {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        signal: upstream.signal,
+                        body: JSON.stringify({
+                          system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+                          contents,
+                        }),
+                      }
+                    );
+                    if (res.ok) {
+                      let sent = false;
+                      for await (const text of readSseText(
+                        res,
+                        (j) => j?.candidates?.[0]?.content?.parts?.[0]?.text
+                      )) {
+                        sent = true;
+                        send({ delta: text });
+                      }
+                      if (sent) {
+                        send({ done: true });
+                        controller.close();
+                        return;
+                      }
+                    }
+                  } catch (e) {
+                    if (upstream.signal.aborted) {
+                      controller.close();
+                      return;
+                    }
+                    console.warn(`Gemini stream error with ${model}:`, e);
+                  }
+                }
+              }
+
+              send({
+                delta: `أهلاً بك يا ${studentName}! تفضل بسؤالك وسأساعدك فوراً بحله وشرحه.`,
+              });
+              send({ done: true });
+              controller.close();
+            } catch (err) {
+              if (!upstream.signal.aborted) {
+                send({ error: "تعذر توليد الرد حالياً" });
+                try {
+                  controller.close();
+                } catch {
+                  // already closed
+                }
+              }
+              console.warn("ai-stream error:", err);
+            }
+          },
+          cancel() {
+            // المستخدم داس Stop أو قفل الصفحة → نوقف المزوّد فوراً
+            upstream.abort();
+          },
+        });
+
+        // لو العميل قطع الاتصال، نوقف الطلب عند المزوّد
+        request.signal?.addEventListener("abort", () => upstream.abort());
+
+        return new Response(stream, {
+          headers: {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            Connection: "keep-alive",
+            "X-Accel-Buffering": "no",
+          },
+        });
+      },
+    },
+  },
+});
