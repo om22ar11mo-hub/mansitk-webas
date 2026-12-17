@@ -18,12 +18,27 @@ async function assertAdmin(context: { supabase: any; userId: string }) {
   if (error || !data) throw new Error("Forbidden");
 }
 
+// حساب المالك الأساسي — الحساب اللي بيدير كل الأدمنز. مينفعش يتغيّر باسورده
+// أو صلاحياته من أدمن تاني.
+const SUPER_ADMIN_EMAIL = "om22ar11mo@gmail.com";
+
+async function isSuperAdminUser(userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
+  return (data?.user?.email ?? "").toLowerCase() === SUPER_ADMIN_EMAIL;
+}
+
+async function assertSuperAdmin(context: { supabase: any; userId: string }) {
+  await assertAdmin(context);
+  if (!(await isSuperAdminUser(context.userId))) throw new Error("Forbidden — super admin only");
+}
+
 /** Grants admin role to an existing account, or creates the account then grants it. */
 export const addAdmin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => addAdminSchema.parse(data))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const email = data.email.toLowerCase();
@@ -87,13 +102,10 @@ export const removeAdmin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ userId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context);
+    await assertSuperAdmin(context);
     if (data.userId === context.userId) throw new Error("لا يمكنك إزالة نفسك");
+    if (await isSuperAdminUser(data.userId)) throw new Error("SUPER_ADMIN_PROTECTED");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    {
-      const { data: t } = await supabaseAdmin.auth.admin.getUserById(data.userId);
-      if ((t?.user?.email ?? "").toLowerCase() === "om22ar11mo@gmail.com") throw new Error("SUPER_ADMIN_PROTECTED");
-    }
     const { error } = await supabaseAdmin
       .from("user_roles")
       .delete()
@@ -150,6 +162,10 @@ export const setUserPassword = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    // باسورد الـsuper admin مينفعش يتغيّر إلا منه هو شخصيًا.
+    if (await isSuperAdminUser(data.userId)) {
+      if (data.userId !== context.userId) throw new Error("SUPER_ADMIN_PROTECTED");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
       password: data.password,
@@ -166,11 +182,8 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     if (data.userId === context.userId) throw new Error("لا يمكنك حذف حسابك");
+    if (await isSuperAdminUser(data.userId)) throw new Error("SUPER_ADMIN_PROTECTED");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    {
-      const { data: t } = await supabaseAdmin.auth.admin.getUserById(data.userId);
-      if ((t?.user?.email ?? "").toLowerCase() === "om22ar11mo@gmail.com") throw new Error("SUPER_ADMIN_PROTECTED");
-    }
     await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId);
     await supabaseAdmin.from("profiles").delete().eq("id", data.userId);
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
