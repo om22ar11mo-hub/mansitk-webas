@@ -98,7 +98,7 @@ function CourseDetail() {
               <SectionTitle icon="📎" title="ملفات المحاضرة" />
               <div className="space-y-2">
                 {videoMaterials.map((material) => (
-                  <MaterialLink key={material.id} path={material.file_url} title={material.title} />
+                  <MaterialLink key={material.id} path={material.file_url} href={material.external_file_url} title={material.title} />
                 ))}
               </div>
             </div>
@@ -127,7 +127,7 @@ function CourseDetail() {
       {courseMaterials.length > 0 && (
         <div className="mt-7">
           <SectionTitle icon="📎" title="ملفات الكورس" />
-          <div className="space-y-2">{courseMaterials.map((material) => <MaterialLink key={material.id} path={material.file_url} title={material.title} />)}</div>
+          <div className="space-y-2">{courseMaterials.map((material) => <MaterialLink key={material.id} path={material.file_url} href={material.external_file_url} title={material.title} />)}</div>
         </div>
       )}
       <CourseQuizzes courseId={courseId} />

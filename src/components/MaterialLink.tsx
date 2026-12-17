@@ -7,19 +7,31 @@ import { PdfViewer } from "@/components/PdfViewer";
 import { useAuth } from "@/hooks/use-auth";
 import { logActivity } from "@/lib/activity";
 
-export function MaterialLink({ path, title }: { path: string; title: string }) {
+// ملف على R2 (path) أو لينك خارجي (href) — الاتنين بيظهروا بنفس الشكل
+export function MaterialLink({
+  path,
+  title,
+  href,
+}: {
+  path?: string | null;
+  title: string;
+  href?: string | null;
+}) {
   const [reading, setReading] = useState(false);
   const { user } = useAuth();
-  const isPdf = /\.pdf($|\?)/i.test(path);
+  const external = href || null;
+  const isPdf = !external && /\.pdf($|\?)/i.test(path || "");
   const link = useQuery({
     queryKey: ["material-url", path],
-    queryFn: () => signedUrl(path, 60 * 60 * 6, title),
+    queryFn: () => signedUrl(path as string, 60 * 60 * 6, title),
+    enabled: !!path && !external,
   });
   const view = useQuery({
     queryKey: ["material-view", path],
-    queryFn: () => signedUrl(path, 60 * 60 * 6),
-    enabled: reading,
+    queryFn: () => signedUrl(path as string, 60 * 60 * 6),
+    enabled: reading && !!path && !external,
   });
+  const target = external ?? link.data ?? undefined;
 
   return (
     <>
@@ -31,8 +43,13 @@ export function MaterialLink({ path, title }: { path: string; title: string }) {
             <BookOpen />اقرأ
           </Button>
         )}
-        <Button asChild size="icon" variant="secondary" disabled={!link.data} aria-label={`تحميل ${title}`}>
-          <a href={link.data ?? undefined} target="_blank" rel="noreferrer" onClick={() => void logActivity(user?.id, "material_download", title)}>
+        <Button asChild size="icon" variant="secondary" disabled={!target} aria-label={`تحميل ${title}`}>
+          <a
+            href={target}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => void logActivity(user?.id, "material_download", title)}
+          >
             <Download />
           </a>
         </Button>

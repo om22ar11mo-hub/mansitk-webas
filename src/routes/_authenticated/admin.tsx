@@ -478,27 +478,33 @@ function Admin() {
   // ---- material form
   const [matTitle, setMatTitle] = useState("");
   const [matFile, setMatFile] = useState<File | null>(null);
+  const [matLink, setMatLink] = useState("");
   const [matTeacher, setMatTeacher] = useState("");
   const [matCourse, setMatCourse] = useState("");
   const [matVideo, setMatVideo] = useState("");
 
   async function addMaterial() {
-    if (!matTitle.trim() || !matFile) return toast.error("اسم الملف والملف نفسه مطلوبين");
+    const link = matLink.trim();
+    if (!matTitle.trim() || (!matFile && !link)) return toast.error("اسم الملف + ملف أو لينك خارجي مطلوبين");
     setBusy(true);
     setProgress(0);
     try {
-      const path = `materials/${safeFileName(matFile.name)}`;
-      await uploadWithProgress("books", path, matFile, setProgress);
+      let path: string | null = null;
+      if (matFile) {
+        path = `materials/${safeFileName(matFile.name)}`;
+        await uploadWithProgress("books", path, matFile, setProgress);
+      }
       const { error } = await supabase.from("materials").insert({
         title: matTitle.trim(),
         file_url: path,
+        external_file_url: link || null,
         teacher_id: matTeacher || null,
         course_id: matCourse || null,
         video_id: matVideo || null,
       });
       if (error) throw new Error(error.message);
       await logActivity(user?.id, "رفع ملف", matTitle.trim());
-      setMatTitle(""); setMatFile(null); setMatTeacher(""); setMatCourse(""); setMatVideo("");
+      setMatTitle(""); setMatFile(null); setMatLink(""); setMatTeacher(""); setMatCourse(""); setMatVideo("");
       toast.success("الملف اترفع ✅");
       qc.invalidateQueries({ queryKey: ["admin", "materials"] });
     } catch (err) {
@@ -1594,6 +1600,12 @@ function Admin() {
             <h3 className="font-extrabold">📎 رفع ملف (PDF أو غيره)</h3>
             <Input placeholder="اسم الملف" value={matTitle} onChange={(e) => setMatTitle(e.target.value)} />
             <Input type="file" onChange={(e) => setMatFile(e.target.files?.[0] ?? null)} />
+            <Input
+              placeholder="أو لينك ملف خارجي (درايف/ميديا فاير) — اختياري"
+              value={matLink}
+              onChange={(e) => setMatLink(e.target.value)}
+              dir="ltr"
+            />
             <Select value={matTeacher} onValueChange={setMatTeacher}>
               <SelectTrigger><SelectValue placeholder="مرتبط بمدرس (اختياري)" /></SelectTrigger>
               <SelectContent>
@@ -1618,7 +1630,7 @@ function Admin() {
                 ))}
               </SelectContent>
             </Select>
-            <Button className="w-full" disabled={busy} onClick={addMaterial}>رفع الملف</Button>
+            <Button className="w-full" disabled={busy} onClick={addMaterial}>إضافة الملف</Button>
           </div>
 
           <div className="space-y-2">

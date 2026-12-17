@@ -53,7 +53,7 @@ function TeacherDetail() {
           <h2 className="text-xl font-extrabold">{teacher.name}</h2>
           <p className="text-sm text-muted-foreground">{teacher.subject}</p>
           <Button asChild size="sm" className="mt-3">
-            <a href={teacher.url} target="_blank" rel="noreferrer"><ExternalLink />فتح القناة</a>
+            {teacher.url && <a href={teacher.url} target="_blank" rel="noreferrer"><ExternalLink />فتح القناة</a>}
           </Button>
         </div>
       </div>
@@ -71,7 +71,7 @@ function TeacherDetail() {
       )}
 
       {videos.length > 0 && <><SectionTitle icon="▶️" title="فيديوهات منفردة" /><div className="mb-7 space-y-2">{videos.map((video) => <div key={video.id} className="flex items-center gap-3 rounded-xl bg-card p-3"><PlayCircle className="text-primary" /><span className="text-sm font-bold">{video.title}</span></div>)}</div></>}
-      {materials.length > 0 && <><SectionTitle icon="📎" title="ملفات المدرس" /><div className="space-y-2">{materials.map((material) => <MaterialLink key={material.id} path={material.file_url} title={material.title} />)}</div></>}
+      {materials.length > 0 && <><SectionTitle icon="📎" title="ملفات المدرس" /><div className="space-y-2">{materials.map((material) => <MaterialLink key={material.id} path={material.file_url} href={material.external_file_url} title={material.title} />)}</div></>}
     </AppShell>
   );
 }

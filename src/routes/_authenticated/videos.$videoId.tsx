@@ -116,7 +116,7 @@ function VideoPage() {
           <SectionTitle icon="📎" title="ملفات المراجعة" />
           <div className="space-y-2">
             {materials.map((m) => (
-              <MaterialLink key={m.id} path={m.file_url} title={m.title} />
+              <MaterialLink key={m.id} path={m.file_url} href={m.external_file_url} title={m.title} />
             ))}
           </div>
         </div>

@@ -362,7 +362,8 @@ export type Database = {
         Row: {
           course_id: string | null
           created_at: string
-          file_url: string
+          external_file_url: string | null
+          file_url: string | null
           id: string
           teacher_id: string | null
           title: string
@@ -371,7 +372,8 @@ export type Database = {
         Insert: {
           course_id?: string | null
           created_at?: string
-          file_url: string
+          external_file_url?: string | null
+          file_url?: string | null
           id?: string
           teacher_id?: string | null
           title: string
@@ -380,7 +382,8 @@ export type Database = {
         Update: {
           course_id?: string | null
           created_at?: string
-          file_url?: string
+          external_file_url?: string | null
+          file_url?: string | null
           id?: string
           teacher_id?: string | null
           title?: string
@@ -917,7 +920,7 @@ export type Database = {
           id: string
           name: string
           subject: string
-          url: string
+          url: string | null
         }
         Insert: {
           created_at?: string
@@ -926,7 +929,7 @@ export type Database = {
           id?: string
           name: string
           subject: string
-          url: string
+          url: string | null
         }
         Update: {
           created_at?: string
@@ -935,7 +938,7 @@ export type Database = {
           id?: string
           name?: string
           subject?: string
-          url?: string
+          url?: string | null
         }
         Relationships: []
       }

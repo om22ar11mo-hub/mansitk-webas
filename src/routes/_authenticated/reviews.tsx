@@ -71,7 +71,9 @@ function ReviewsPage() {
       if (section !== "all" && v.section !== section && v.section !== COMMON_SECTION) return false;
       if (term !== "all" && v.term !== term) return false;
       if (system !== "all" && v.system !== system) return false;
-      if (year !== "all" && v.year !== year) return false;
+      if (year === "أقدم") {
+        if (!v.year || v.year >= "2026/2027") return false;
+      } else if (year !== "all" && v.year !== year) return false;
       return true;
     });
   }, [data, q, grade, subjectId, section, term, system, year]);
@@ -148,6 +150,7 @@ function ReviewsPage() {
             <SelectItem value="البكالوريا">البكالوريا</SelectItem>
             <SelectItem value="الأزهر">الأزهر</SelectItem>
             <SelectItem value="الثانوية العامة">الثانوية العامة</SelectItem>
+            <SelectItem value="غير محدد">غير محدد</SelectItem>
           </SelectContent>
         </Select>
 

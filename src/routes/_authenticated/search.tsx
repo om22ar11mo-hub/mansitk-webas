@@ -188,7 +188,7 @@ function SearchPage() {
                     <p className="text-xs text-muted-foreground">{t.subject}</p>
                   </div>
                   <Button asChild size="sm" variant="destructive">
-                    <a href={t.url} target="_blank" rel="noreferrer">
+                    <a href={t.url ?? undefined} target="_blank" rel="noreferrer">
                       القناة
                     </a>
                   </Button>

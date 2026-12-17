@@ -73,7 +73,7 @@ function Teachers() {
                 </Button>
                 <Button asChild size="sm" variant="destructive">
                   <a
-                    href={t.url}
+                    href={t.url ?? undefined}
                     target="_blank"
                     rel="noreferrer"
                     onClick={() => void logActivity(user?.id, "فتح قناة مدرس", `${t.name} — ${t.subject}`)}
