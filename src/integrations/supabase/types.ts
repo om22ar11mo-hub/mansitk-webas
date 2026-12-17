@@ -860,6 +860,10 @@ export type Database = {
           subject_id: string | null
           section: string | null
           term: string | null
+          system: string | null
+          year: string | null
+          review_type: string | null
+          note: string | null
         }
         Insert: {
           created_at?: string
@@ -873,6 +877,10 @@ export type Database = {
           subject_id?: string | null
           section?: string | null
           term?: string | null
+          system?: string | null
+          year?: string | null
+          review_type?: string | null
+          note?: string | null
         }
         Update: {
           created_at?: string
@@ -886,6 +894,10 @@ export type Database = {
           subject_id?: string | null
           section?: string | null
           term?: string | null
+          system?: string | null
+          year?: string | null
+          review_type?: string | null
+          note?: string | null
         }
         Relationships: [
           {

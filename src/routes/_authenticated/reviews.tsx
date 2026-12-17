@@ -40,6 +40,8 @@ function ReviewsPage() {
   const [subjectId, setSubjectId] = useState("all");
   const [section, setSection] = useState("all");
   const [term, setTerm] = useState("all");
+  const [system, setSystem] = useState("all");
+  const [year, setYear] = useState("all");
 
   const { data, isLoading } = useQuery({
     queryKey: ["reviews"],
@@ -47,7 +49,7 @@ function ReviewsPage() {
       const [videosResult, subjectsResult] = await Promise.all([
         supabase
           .from("videos")
-          .select("id, title, kind, url, grade, section, term, subject_id, created_at, subjects(name), youtube_links(name, subject)")
+          .select("id, title, kind, url, grade, section, term, subject_id, system, year, review_type, note, created_at, subjects(name), youtube_links(name, subject)")
           .order("created_at", { ascending: false }),
         supabase.from("subjects").select("id, name").order("name"),
       ]);
@@ -68,11 +70,20 @@ function ReviewsPage() {
       if (subjectId !== "all" && v.subject_id !== subjectId) return false;
       if (section !== "all" && v.section !== section && v.section !== COMMON_SECTION) return false;
       if (term !== "all" && v.term !== term) return false;
+      if (system !== "all" && v.system !== system) return false;
+      if (year !== "all" && v.year !== year) return false;
       return true;
     });
-  }, [data, q, grade, subjectId, section, term]);
+  }, [data, q, grade, subjectId, section, term, system, year]);
 
-  const hasFilters = grade !== "all" || subjectId !== "all" || section !== "all" || term !== "all" || !!q.trim();
+  const hasFilters =
+    grade !== "all" ||
+    subjectId !== "all" ||
+    section !== "all" ||
+    term !== "all" ||
+    system !== "all" ||
+    year !== "all" ||
+    !!q.trim();
 
   return (
     <AppShell>
@@ -128,6 +139,29 @@ function ReviewsPage() {
           </SelectContent>
         </Select>
 
+        <Select value={system} onValueChange={setSystem}>
+          <SelectTrigger>
+            <SelectValue placeholder="النظام" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الأنظمة</SelectItem>
+            <SelectItem value="البكالوريا">البكالوريا</SelectItem>
+            <SelectItem value="الأزهر">الأزهر</SelectItem>
+            <SelectItem value="الثانوية العامة">الثانوية العامة</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select value={year} onValueChange={setYear}>
+          <SelectTrigger>
+            <SelectValue placeholder="السنة" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل السنوات</SelectItem>
+            <SelectItem value="2026/2027">2026/2027</SelectItem>
+            <SelectItem value="أقدم">سنوات أقدم</SelectItem>
+          </SelectContent>
+        </Select>
+
         <Select value={term} onValueChange={setTerm}>
           <SelectTrigger>
             <SelectValue placeholder="الترم" />
@@ -157,6 +191,8 @@ function ReviewsPage() {
                 setSubjectId("all");
                 setSection("all");
                 setTerm("all");
+                setSystem("all");
+                setYear("all");
                 setQ("");
               }}
             >
@@ -170,7 +206,7 @@ function ReviewsPage() {
         <div className="space-y-3">
           {videos.map((v: any) => {
             const sName = subjectName(v.subject_id) || v.youtube_links?.subject || "";
-            const meta = [sName, v.grade, v.section, v.term].filter(Boolean).join(" · ");
+            const meta = [sName, v.grade, v.system, v.section, v.term, v.year].filter(Boolean).join(" · ");
             const isYoutube = v.kind === "youtube";
             return (
               <Link
@@ -191,6 +227,16 @@ function ReviewsPage() {
                       <p className="text-[11px] font-bold text-primary">{v.youtube_links.name}</p>
                     )}
                     {meta && <p className="mt-1 text-xs text-muted-foreground">{meta}</p>}
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {v.review_type && (
+                        <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold text-primary">
+                          {v.review_type}
+                        </span>
+                      )}
+                      {v.note && (
+                        <span className="text-[11px] font-bold text-warning">⚠️ {v.note}</span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </Link>

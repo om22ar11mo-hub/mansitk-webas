@@ -55,7 +55,14 @@ function VideoPage() {
   if (!page.data?.video) return <AppShell><EmptyState text="المراجعة دي مش موجودة" /></AppShell>;
 
   const { video, materials } = page.data as { video: any; materials: any[] };
-  const meta = [video.subjects?.name || video.youtube_links?.subject, video.grade, video.section, video.term]
+  const meta = [
+    video.subjects?.name || video.youtube_links?.subject,
+    video.grade,
+    video.system,
+    video.section,
+    video.term,
+    video.year,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -67,6 +74,14 @@ function VideoPage() {
         )}
         <h2 className="text-xl font-extrabold">{video.title}</h2>
         {meta && <p className="mt-1 text-xs text-muted-foreground">{meta}</p>}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {video.review_type && (
+            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold text-primary">
+              {video.review_type}
+            </span>
+          )}
+          {video.note && <span className="text-[11px] font-bold text-warning">⚠️ {video.note}</span>}
+        </div>
       </div>
 
       {playUrl ? (
