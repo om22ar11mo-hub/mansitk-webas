@@ -26,6 +26,8 @@ const SECONDARY_GRADES = GRADES.slice(9);
 const COMMON_SECTION = "كل المسارات";
 const SECTIONS = [COMMON_SECTION, ...TRACKS.flatMap((t) => t.paths.map((p) => p.name))];
 const TERMS = ["الترم الأول", "الترم الثاني", "العام الدراسي كامل"] as const;
+// نوع الملف: كتاب دراسي، ولا مواد مساعدة من الوزارة
+const MATERIAL_TYPES = ["كتاب", "تقييمات الوزارة", "مواصفات امتحانية", "تقييمات أسبوعية"] as const;
 
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
@@ -46,6 +48,7 @@ function Library() {
   const [section, setSection] = useState("all");
   const [subjectId, setSubjectId] = useState("all");
   const [term, setTerm] = useState("all");
+  const [materialType, setMaterialType] = useState("all");
   const PAGE_SIZE = 30;
   const [shown, setShown] = useState(PAGE_SIZE);
 
@@ -77,14 +80,15 @@ function Library() {
   // أي تغيير في فلتر أو بحث يرجّع العرض التدريجي لأول صفحة
   useEffect(() => {
     setShown(PAGE_SIZE);
-  }, [q, grade, bookType, section, subjectId, term]);
+  }, [q, grade, bookType, section, subjectId, term, materialType]);
 
   const hasActiveFilters =
     grade !== "all" ||
     bookType !== "all" ||
     section !== "all" ||
     subjectId !== "all" ||
-    term !== "all";
+    term !== "all" ||
+    materialType !== "all";
 
   const resetFilters = () => {
     setGrade("all");
@@ -92,6 +96,7 @@ function Library() {
     setSection("all");
     setSubjectId("all");
     setTerm("all");
+    setMaterialType("all");
     setQ("");
   };
 
@@ -100,7 +105,8 @@ function Library() {
 
   const books = (data ?? []).filter((b) => {
     const sName = subjectName(b.subject_id) || b.subject || "";
-    if (q.trim() && !`${b.title} ${b.subject} ${sName}`.includes(q.trim())) return false;
+    if (q.trim() && !`${b.title} ${b.subject} ${sName} ${b.material_type ?? ""}`.includes(q.trim())) return false;
+    if (materialType !== "all" && (b.material_type ?? "كتاب") !== materialType) return false;
     if (bookType !== "all" && b.book_type !== bookType) return false;
     // الكتب المشتركة بين كل المسارات بتفضل ظاهرة مع أي مسار
     if (section !== "all" && b.section !== section && b.section !== COMMON_SECTION) return false;
@@ -208,6 +214,20 @@ function Library() {
             ))}
           </SelectContent>
         </Select>
+
+        <Select value={materialType} onValueChange={setMaterialType}>
+          <SelectTrigger>
+            <SelectValue placeholder="نوع الملف" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الملفات</SelectItem>
+            {MATERIAL_TYPES.map((m) => (
+              <SelectItem key={m} value={m}>
+                {m}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       {isLoading ? (
         <p className="text-center text-sm text-muted-foreground">جاري التحميل...</p>
@@ -232,7 +252,14 @@ function Library() {
               <div className="flex items-start gap-3">
                 <FileText className="mt-1 size-6 text-primary" />
                 <div className="flex-1">
-                  <p className="font-bold">{b.title}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-bold">{b.title}</p>
+                    {b.material_type && b.material_type !== "كتاب" && (
+                      <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold text-primary">
+                        {b.material_type}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {[subjectName(b.subject_id) || b.subject, b.grade, b.section, b.term]
                       .filter(Boolean)

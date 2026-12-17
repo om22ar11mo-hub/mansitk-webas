@@ -134,6 +134,7 @@ export type Database = {
           file_url: string
           grade: string | null
           id: string
+          material_type: string
           section: string | null
           subject: string
           subject_id: string | null
@@ -149,6 +150,7 @@ export type Database = {
           file_url: string
           grade?: string | null
           id?: string
+          material_type?: string
           section?: string | null
           subject: string
           subject_id?: string | null
@@ -164,6 +166,7 @@ export type Database = {
           file_url?: string
           grade?: string | null
           id?: string
+          material_type?: string
           section?: string | null
           subject?: string
           subject_id?: string | null
