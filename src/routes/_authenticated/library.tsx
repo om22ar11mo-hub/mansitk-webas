@@ -25,7 +25,7 @@ const SECONDARY_GRADES = GRADES.slice(9);
 // الشعب/المسارات جوه كل نظام دراسي (من lib/tracks.ts)
 const COMMON_SECTION = "كل المسارات";
 const SECTIONS = [COMMON_SECTION, ...TRACKS.flatMap((t) => t.paths.map((p) => p.name))];
-const TERMS = ["الترم الأول", "الترم الثاني"] as const;
+const TERMS = ["الترم الأول", "الترم الثاني", "العام الدراسي كامل"] as const;
 
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
