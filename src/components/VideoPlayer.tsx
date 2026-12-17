@@ -136,7 +136,7 @@ export function VideoPlayer({
       className={`relative w-full select-none overflow-hidden bg-black ${full ? "h-full" : "aspect-video rounded-2xl"}`}
     >
       {media}
-      {watermark && (
+      {watermark && k !== "youtube" && (
         <span
           className="pointer-events-none absolute z-10 rounded px-2 py-0.5 text-sm font-extrabold text-sky-300/70 [text-shadow:0_0_4px_rgba(220,38,38,0.6)] transition-all duration-1000"
           style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
