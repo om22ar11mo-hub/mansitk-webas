@@ -62,21 +62,20 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
       : "";
 
-    // حد يومي لاستخدام المساعد الذكي لكل طالب (نافذة 24 ساعة متحركة).
-    // العدد بيتقرا من جدول activity اللي أصلاً بيسجّل كل سؤال.
-    const dailyLimit = Number(process.env["AI_DAILY_LIMIT"] ?? 60);
-    if (Number.isFinite(dailyLimit) && dailyLimit > 0) {
-      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const { count } = await supabase
-        .from("activity")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userId)
-        .eq("event", "ai_chat")
-        .gte("created_at", since);
-      if ((count ?? 0) >= dailyLimit) {
-        throw new Error(
-          `وصلت للحد اليومي لاستخدام المساعد الذكي (${dailyLimit} سؤال في اليوم). جرّب تاني بعد شوية.`,
-        );
+    // حماية من السبام الآلي بس — مفيش حد يومي للطالب.
+    // لو آخر سؤال كان أقل من ٣ ثواني، بنرفض الطلب السريع المتكرر.
+    const { data: lastAsk } = await supabase
+      .from("activity")
+      .select("created_at")
+      .eq("user_id", userId)
+      .eq("event", "ai_chat")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (lastAsk?.created_at) {
+      const gap = Date.now() - new Date(lastAsk.created_at).getTime();
+      if (gap >= 0 && gap < 3000) {
+        throw new Error("استنى لحظة قبل ما تبعت سؤال تاني 🙏");
       }
     }
 
