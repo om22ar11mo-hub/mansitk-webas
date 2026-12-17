@@ -1,4 +1,5 @@
 import { AwsClient } from "aws4fetch";
+import { assertSafeObjectKey } from "./r2-keys";
 
 // Cloudflare R2 (S3-compatible) helper for the platform files: books, course
 // videos and course materials. Server-only file: never import it from client
@@ -80,6 +81,7 @@ function contentDisposition(fileName: string) {
 // Returns a time-limited URL for one object in the platform bucket. Nothing in
 // the bucket is public: reads and writes both go through these signed URLs.
 export async function presignR2Url(key: string, options: PresignOptions = {}) {
+  assertSafeObjectKey(key);
   const config = getR2Config();
   const method = options.method ?? "GET";
   const expiresInSeconds = options.expiresInSeconds ?? 3600;
@@ -110,6 +112,7 @@ export async function presignR2Url(key: string, options: PresignOptions = {}) {
 // Deletes one object. Used by the AI chat when a student removes a file they
 // attached, so the bucket does not keep growing with abandoned uploads.
 export async function deleteR2Object(key: string) {
+  assertSafeObjectKey(key);
   const config = getR2Config();
   const objectUrl = `${config.endpoint}/${config.bucket}/${encodeObjectKey(key)}`;
   const res = await getAwsClient(config).fetch(objectUrl, { method: "DELETE" });

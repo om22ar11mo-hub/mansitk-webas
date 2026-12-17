@@ -4,6 +4,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { AwsClient } from "aws4fetch";
+import { assertOwnAiKey } from "@/lib/r2-keys";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 
@@ -36,7 +37,9 @@ export const Route = createFileRoute("/api/ai-upload")({
         const { data: userData } = await supabase.auth.getUser(token);
         const userId = userData?.user?.id;
         if (!userId) return Response.json({ error: "غير مصرح" }, { status: 401 });
-        if (!key.startsWith(`ai/${userId}/`)) {
+        try {
+          assertOwnAiKey(key, userId);
+        } catch {
           return Response.json({ error: "مسار غير مسموح" }, { status: 403 });
         }
 
@@ -62,7 +65,18 @@ export const Route = createFileRoute("/api/ai-upload")({
           region: "auto",
         });
 
-        const contentType = request.headers.get("content-type") || "application/octet-stream";
+        // النوع مش بيتاخد من المستخدم زي ما هو: قايمة مسموحة بس، وأي حاجة
+        // تانية بتتخزن كـapplication/octet-stream عشان ما تتنفذش في المتصفح.
+        const ALLOWED_TYPES = new Set([
+          "application/pdf",
+          "image/jpeg",
+          "image/png",
+          "image/webp",
+          "image/gif",
+          "text/plain",
+        ]);
+        const requested = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        const contentType = ALLOWED_TYPES.has(requested) ? requested : "application/octet-stream";
         const res = await aws.fetch(url, {
           method: "PUT",
           headers: { "Content-Type": contentType },

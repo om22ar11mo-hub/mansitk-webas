@@ -2,6 +2,7 @@
 // (ai/<userId>/...) بدل ما تتحول base64 في المتصفح. كده الملف بيبقى له لينك
 // مؤقت يتفتح بأي برنامج، ويتحذف من البكت لو الطالب مسحه.
 import { createServerFn } from "@tanstack/react-start";
+import { assertOwnAiKey } from "@/lib/r2-keys";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -12,9 +13,7 @@ const keySchema = z.object({
 });
 
 function assertOwnKey(key: string, userId: string) {
-  if (!key.startsWith(`ai/${userId}/`)) {
-    throw new Error("الملف مش بتاعك");
-  }
+  assertOwnAiKey(key, userId);
 }
 
 export const getAiUploadUrl = createServerFn({ method: "POST" })
