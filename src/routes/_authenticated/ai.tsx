@@ -59,6 +59,139 @@ interface ChatSession {
 
 const STORAGE_KEY = "mansitk_ai_chat_sessions_v6";
 
+
+type MsgBlock =
+  | { kind: "p"; text: string }
+  | { kind: "ul"; items: string[] }
+  | { kind: "ol"; items: string[] }
+  | { kind: "h"; text: string };
+
+/** يحوّل نص الرد لعناصر عرض منظمة (نقاط، ترقيم، عناوين) بدل ما الرموز تظهر خام. */
+function parseMessageBlocks(text: string): MsgBlock[] {
+  const blocks: MsgBlock[] = [];
+  let buffer: string[] = [];
+
+  const flush = () => {
+    const joined = buffer.join("\n").trim();
+    if (joined) blocks.push({ kind: "p", text: joined });
+    buffer = [];
+  };
+
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.replace(/\s+$/, "");
+    const trimmed = line.trim();
+    if (!trimmed) {
+      flush();
+      continue;
+    }
+    if (/^-{3,}$/.test(trimmed)) {
+      flush();
+      continue;
+    }
+    // لو الموديل بعت جدول برموز | رغم التعليمات، يتحول لنقاط عادية
+    if (trimmed.includes("|") && /^[|\s:\-]+$/.test(trimmed)) {
+      flush();
+      continue;
+    }
+    if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+      const cells = trimmed.slice(1, -1).split("|").map((c) => c.trim()).filter(Boolean);
+      if (cells.length) {
+        const last = blocks[blocks.length - 1];
+        if (last && last.kind === "ul") last.items.push(cells.join(" — "));
+        else blocks.push({ kind: "ul", items: [cells.join(" — ")] });
+      }
+      continue;
+    }
+    const heading = trimmed.match(/^#{1,6}\s*(.+)$/);
+    if (heading) {
+      flush();
+      blocks.push({ kind: "h", text: heading[1] });
+      continue;
+    }
+    const bullet = trimmed.match(/^[•\-*]\s+(.+)$/);
+    if (bullet) {
+      flush();
+      const last = blocks[blocks.length - 1];
+      if (last && last.kind === "ul") last.items.push(bullet[1]);
+      else blocks.push({ kind: "ul", items: [bullet[1]] });
+      continue;
+    }
+    const numbered = trimmed.match(/^\d+[.)]\s+(.+)$/);
+    if (numbered) {
+      flush();
+      const last = blocks[blocks.length - 1];
+      if (last && last.kind === "ol") last.items.push(numbered[1]);
+      else blocks.push({ kind: "ol", items: [numbered[1]] });
+      continue;
+    }
+    buffer.push(line);
+  }
+  flush();
+  return blocks;
+}
+
+/** تنسيق بسيط داخل السطر: **عريض** و `كود`. */
+function renderInline(text: string) {
+  const pieces = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
+  return pieces.map((piece, index) => {
+    if (piece.startsWith("**") && piece.endsWith("**") && piece.length > 4) {
+      return (
+        <strong key={index} className="font-bold">
+          {piece.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (piece.startsWith("`") && piece.endsWith("`") && piece.length > 2) {
+      return (
+        <code key={index} dir="ltr" className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em]">
+          {piece.slice(1, -1)}
+        </code>
+      );
+    }
+    return <span key={index}>{piece}</span>;
+  });
+}
+
+function MessageText({ text }: { text: string }) {
+  const blocks = parseMessageBlocks(text);
+  return (
+    <div className="space-y-2">
+      {blocks.map((block, index) => {
+        if (block.kind === "ul") {
+          return (
+            <ul key={index} className="list-disc space-y-1 ps-5 marker:text-primary/70">
+              {block.items.map((item, i) => (
+                <li key={i}>{renderInline(item)}</li>
+              ))}
+            </ul>
+          );
+        }
+        if (block.kind === "ol") {
+          return (
+            <ol key={index} className="list-decimal space-y-1 ps-5 marker:text-primary/70">
+              {block.items.map((item, i) => (
+                <li key={i}>{renderInline(item)}</li>
+              ))}
+            </ol>
+          );
+        }
+        if (block.kind === "h") {
+          return (
+            <p key={index} className="font-bold text-primary">
+              {renderInline(block.text)}
+            </p>
+          );
+        }
+        return (
+          <p key={index} className="whitespace-pre-wrap leading-relaxed">
+            {renderInline(block.text)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 function FormattedMessageContent({ text }: { text: string }) {
   const parts = text.split(/(```[\s\S]*?```)/g);
 
@@ -100,11 +233,7 @@ function FormattedMessageContent({ text }: { text: string }) {
           );
         }
 
-        return (
-          <p key={index} className="whitespace-pre-wrap leading-relaxed">
-            {part}
-          </p>
-        );
+        return <MessageText key={index} text={part} />;
       })}
     </div>
   );
@@ -570,9 +699,19 @@ function AiChatPage() {
                 <div className="size-8 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
                   <Bot className="size-4" />
                 </div>
-                <div className="bg-card border border-border rounded-2xl p-3.5 shadow-xs flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className="size-2 rounded-full bg-primary animate-ping" />
-                  أبو العُريف يحلل طلبك خطوة بخطوة...
+                <div className="bg-card border border-border rounded-2xl px-4 py-3 shadow-xs">
+                  <div className="flex items-center gap-3">
+                    <span className="flex items-end gap-1" aria-hidden="true">
+                      {[0, 1, 2].map((i) => (
+                        <span
+                          key={i}
+                          className="size-1.5 rounded-full bg-primary/60 animate-bounce"
+                          style={{ animationDelay: `${i * 160}ms`, animationDuration: "1.2s" }}
+                        />
+                      ))}
+                    </span>
+                    <span className="text-xs text-muted-foreground">أبو العُريف بيرتّب أفكاره…</span>
+                  </div>
                 </div>
               </div>
             )}
