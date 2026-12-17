@@ -1979,12 +1979,14 @@ function BookTaxonomyEditor({
   async function save() {
     setBusy(true);
     try {
+      // المادة بتتبعت بس لو المستخدم اختار/كتب حاجة، عشان ما نمسحش ربطها بالغلط
+      const chosenSubject = subjectName.trim();
       const { error } = await supabase.rpc("set_book_taxonomy", {
         p_book_id: book.id,
         p_grade: grade === "none" ? "" : grade,
         p_book_type: bookType,
         p_section: section === "none" ? "" : section,
-        p_subject_name: subjectName.trim(),
+        ...(chosenSubject ? { p_subject_name: chosenSubject } : {}),
         p_term: term === "none" ? "" : term,
       });
       if (error) throw error;
