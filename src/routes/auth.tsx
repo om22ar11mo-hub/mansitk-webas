@@ -229,7 +229,7 @@ function AuthPage() {
       <header className="bg-header-gradient px-4 py-6 text-center shadow-card">
         <h1 className="text-2xl font-extrabold text-primary-foreground">منصتك</h1>
         <p className="mt-1 text-sm text-primary-foreground/80" dir="ltr">
-          mansitk.mansitk.workers.dev
+          www.mansitk.workers.dev
         </p>
       </header>
 
