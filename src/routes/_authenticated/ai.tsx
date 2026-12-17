@@ -740,6 +740,18 @@ function AiChatPage() {
     }
   };
 
+  // شيل مرفق لسه ما اتبعتش: نمسحه من R2 كمان عشان البكت ما يتلوثش
+  const removePendingFile = async (att: FileItem) => {
+    setAttachedFiles((prev) => prev.filter((x) => x.id !== att.id));
+    if (att.key) {
+      try {
+        await callAiDeleteFile({ data: { key: att.key } });
+      } catch {
+        console.warn("pending attachment delete failed");
+      }
+    }
+  };
+
   const deleteAttachment = async (messageId: string, att: FileItem) => {
     setMessages((prev) =>
       prev.map((m) =>
@@ -1003,7 +1015,7 @@ function AiChatPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setAttachedFiles((prev) => prev.filter((x) => x.id !== f.id))}
+                      onClick={() => removePendingFile(f)}
                       className="text-muted-foreground hover:text-destructive ml-0.5"
                       title="شيل المرفق"
                     >
