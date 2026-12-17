@@ -131,6 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <ul className="mx-auto flex max-w-3xl items-center justify-between px-1.5 py-1">
           {TABS.map((tab) => {
             const active = location.pathname === tab.to;
+            const featured = tab.to === "/reviews";
             const Icon = tab.icon;
             return (
               <li key={tab.to} className="flex-1 min-w-0 text-center">
@@ -138,12 +139,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                   to={tab.to}
                   className={cn(
                     "flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 px-0.5 text-[9px] sm:text-xs font-bold transition-all",
-                    active
-                      ? "text-primary bg-primary/10 shadow-xs"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
+                    featured
+                      ? active
+                        ? "bg-primary text-primary-foreground shadow-card"
+                        : "bg-primary/15 text-primary ring-1 ring-primary/30 hover:bg-primary/25"
+                      : active
+                        ? "text-primary bg-primary/10 shadow-xs"
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
                   )}
                 >
-                  <Icon className={cn("size-4.5 sm:size-5 shrink-0", active && "text-primary scale-105")} />
+                  <Icon className={cn("size-4.5 sm:size-5 shrink-0", active && !featured && "text-primary scale-105")} />
                   <span className="truncate w-full text-center leading-tight">{tab.label}</span>
                 </Link>
               </li>
