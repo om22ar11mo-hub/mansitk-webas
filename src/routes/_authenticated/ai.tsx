@@ -24,7 +24,7 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { askAiAssistant } from "@/lib/ai.functions";
-import { getAiUploadUrl, getAiFileUrl, deleteAiFile } from "@/lib/ai-files.functions";
+import { getAiFileUrl, deleteAiFile } from "@/lib/ai-files.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -270,7 +270,6 @@ function AiChatPage() {
   const messagesRef = useRef<ChatMessage[]>([]);
 
   const callAi = useServerFn(askAiAssistant);
-  const callAiUploadUrl = useServerFn(getAiUploadUrl);
   const callAiFileUrl = useServerFn(getAiFileUrl);
   const callAiDeleteFile = useServerFn(deleteAiFile);
 
@@ -415,10 +414,17 @@ function AiChatPage() {
       const key = `ai/${user?.id || "anon"}/${Date.now()}-${Math.random()
         .toString(36)
         .slice(2, 8)}-${displayName.replace(/[^\w\u0600-\u06FF.\- ]+/g, "_")}`;
-      const { url } = await callAiUploadUrl({ data: { key } });
-      const put = await fetch(url, {
-        method: "PUT",
-        headers: { "Content-Type": file.type || "application/octet-stream" },
+      // الرفع بيمر على الـ Worker مش من المتصفح لـ R2 مباشرة (CORS بيسمح
+      // بـ GET/HEAD بس من دومين الموقع، والـ PUT كان بيقع)
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      const put = await fetch("/api/ai-upload", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": file.type || "application/octet-stream",
+          "x-file-key": key,
+        },
         body: file,
       });
       if (!put.ok) throw new Error(String(put.status));
