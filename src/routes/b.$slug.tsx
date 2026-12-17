@@ -8,8 +8,13 @@ const OG_IMAGE = `${SITE}/cover.jpg`;
 
 export const Route = createFileRoute("/b/$slug")({
   loader: async ({ params }) => {
-    const book = await getPublicBook({ data: { slug: params.slug } });
-    return { book };
+    try {
+      const book = await getPublicBook({ data: { slug: params.slug } });
+      return { book };
+    } catch (e) {
+      console.error("public book loader failed", e);
+      return { book: null };
+    }
   },
   head: ({ loaderData, params }) => {
     const b = (loaderData as { book: any } | undefined)?.book;

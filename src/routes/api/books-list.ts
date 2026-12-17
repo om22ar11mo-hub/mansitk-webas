@@ -7,6 +7,7 @@ export const Route = createFileRoute("/api/books-list")({
   server: {
     handlers: {
       GET: async () => {
+        try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const rows: any[] = [];
         const pageSize = 1000;
@@ -36,6 +37,10 @@ export const Route = createFileRoute("/api/books-list")({
         }));
 
         return Response.json({ count: books.length, books });
+        } catch (e: any) {
+          console.error("books-list failed", e);
+          return Response.json({ error: String(e?.message ?? e) }, { status: 500 });
+        }
       },
     },
   },
