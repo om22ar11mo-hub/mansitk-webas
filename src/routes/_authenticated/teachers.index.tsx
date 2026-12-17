@@ -61,8 +61,8 @@ function Teachers() {
                   )}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold">{t.name}</p>
-                  <p className="text-xs text-muted-foreground">{t.subject}</p>
+                  <p className="line-clamp-2 font-bold leading-tight [overflow-wrap:anywhere]" dir="auto">{t.name}</p>
+                  <p className="truncate text-xs text-muted-foreground" dir="auto">{t.subject}</p>
                 </div>
               </Link>
               <div className="mt-3 grid grid-cols-2 gap-2">

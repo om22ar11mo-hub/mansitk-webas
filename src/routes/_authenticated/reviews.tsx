@@ -162,7 +162,7 @@ function ReviewsPage() {
                       (t.name?.[0] ?? "؟")
                     )}
                   </span>
-                  <p className="mt-2 line-clamp-2 text-[11px] font-bold leading-tight">{t.name}</p>
+                  <p className="mt-2 line-clamp-2 text-[11px] font-bold leading-tight [overflow-wrap:anywhere]" dir="auto">{t.name}</p>
                   <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{t.subject}</p>
                   <span className="mt-1.5 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
                     {t.count} مراجعة
