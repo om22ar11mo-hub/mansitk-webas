@@ -109,7 +109,7 @@ export const Route = createFileRoute("/api/ai-stream")({
               const [coursesRes, booksRes, teachersRes, profileRes, directiveRes] =
                 await Promise.all([
                   supabase.from("courses").select("title, description").limit(50),
-                  supabase.from("books").select("title, subject").limit(100),
+                  supabase.from("books").select("title, subject, grade, book_type").limit(200),
                   supabase.from("youtube_links").select("name, subject").limit(50),
                   supabase.from("profiles").select("name, grade, city").eq("id", userId).maybeSingle(),
                   supabase
@@ -141,7 +141,12 @@ export const Route = createFileRoute("/api/ai-stream")({
                 .map((c) => `- كورس: "${c.title}"`)
                 .join("\n");
               const availableBooks = (booksRes.data ?? [])
-                .map((b) => `- كتاب: "${b.title}" (${b.subject || ""})`)
+                .map(
+                  (b: any) =>
+                    `- كتاب: "${b.title}" | المادة: ${b.subject || "غير محددة"} | الصف: ${
+                      b.grade || "غير محدد"
+                    } | النوع: ${b.book_type || "عام"}`
+                )
                 .join("\n");
               const availableTeachers = (teachersRes.data ?? [])
                 .map((t) => `- مدرس: ${t.name} (${t.subject})`)

@@ -30,7 +30,7 @@ import {
   clearChat,
 } from "@/lib/admin.functions";
 import { logActivity } from "@/lib/activity";
-import { SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL } from "@/lib/consts";
+import { GRADES, SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL } from "@/lib/consts";
 import { passwordError } from "@/lib/password";
 import { uploadWithProgress, safeFileName } from "@/lib/upload";
 import { deletePlatformFile } from "@/lib/api/storage.functions";
@@ -260,6 +260,8 @@ function Admin() {
   // ---- book upload
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
+  const [bookGrade, setBookGrade] = useState("none");
+  const [bookType, setBookType] = useState("عام");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -281,6 +283,8 @@ function Admin() {
         subject: subject.trim(),
         file_url: path,
         created_by: user.id,
+        grade: bookGrade === "none" ? null : bookGrade,
+        book_type: bookType,
       });
       if (error) throw new Error(error.message);
 
@@ -288,6 +292,8 @@ function Admin() {
       setTitle("");
       setSubject("");
       setFile(null);
+      setBookGrade("none");
+      setBookType("عام");
       toast.success("تم رفع الكتاب ✅");
       qc.invalidateQueries({ queryKey: ["admin", "books"] });
       qc.invalidateQueries({ queryKey: ["books"] });
@@ -650,6 +656,33 @@ function Admin() {
             <h3 className="font-extrabold">📤 رفع كتاب PDF</h3>
             <Input placeholder="اسم الكتاب" value={title} onChange={(e) => setTitle(e.target.value)} />
             <Input placeholder="المادة" value={subject} onChange={(e) => setSubject(e.target.value)} />
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Select value={bookGrade} onValueChange={setBookGrade}>
+                <SelectTrigger>
+                  <SelectValue placeholder="الصف" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">من غير صف محدد</SelectItem>
+                  {GRADES.slice(9).map((g) => (
+                    <SelectItem key={g} value={g}>
+                      {g}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={bookType} onValueChange={setBookType}>
+                <SelectTrigger>
+                  <SelectValue placeholder="النوع" />
+                </SelectTrigger>
+                <SelectContent>
+                  {["عام", "بكالوريا", "أزهر"].map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
               <UploadCloud className="size-7" />
               {file ? file.name : "اسحب الملف هنا أو اضغط للاختيار"}

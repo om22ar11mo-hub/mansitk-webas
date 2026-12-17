@@ -127,30 +127,36 @@ export type Database = {
       }
       books: {
         Row: {
+          book_type: string
           created_at: string
           created_by: string
           download_count: number
           file_url: string
+          grade: string | null
           id: string
           subject: string
           title: string
           view_count: number
         }
         Insert: {
+          book_type?: string
           created_at?: string
           created_by?: string
           download_count?: number
           file_url: string
+          grade?: string | null
           id?: string
           subject: string
           title: string
           view_count?: number
         }
         Update: {
+          book_type?: string
           created_at?: string
           created_by?: string
           download_count?: number
           file_url?: string
+          grade?: string | null
           id?: string
           subject?: string
           title?: string
