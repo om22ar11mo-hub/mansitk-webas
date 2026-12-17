@@ -78,6 +78,9 @@ function ReviewsPage() {
     });
   }, [data, q, grade, subjectId, section, term, system, year]);
 
+  const [shown, setShown] = useState(60);
+  const visible = videos.slice(0, shown);
+
   const hasFilters =
     grade !== "all" ||
     subjectId !== "all" ||
@@ -207,7 +210,8 @@ function ReviewsPage() {
         )
       ) : (
         <div className="space-y-3">
-          {videos.map((v: any) => {
+          <p className="text-xs text-muted-foreground">{videos.length} مراجعة</p>
+          {visible.map((v: any) => {
             const sName = subjectName(v.subject_id) || v.youtube_links?.subject || "";
             const meta = [sName, v.grade, v.system, v.section, v.term, v.year].filter(Boolean).join(" · ");
             const isYoutube = v.kind === "youtube";
@@ -245,6 +249,11 @@ function ReviewsPage() {
               </Link>
             );
           })}
+          {videos.length > shown && (
+            <Button variant="secondary" className="w-full" onClick={() => setShown((n) => n + 60)}>
+              شوف كمان {Math.min(60, videos.length - shown)} من {videos.length - shown}
+            </Button>
+          )}
         </div>
       )}
     </AppShell>
