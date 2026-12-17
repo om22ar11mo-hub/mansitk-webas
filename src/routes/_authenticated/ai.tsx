@@ -64,7 +64,6 @@ interface ChatSession {
   messages: ChatMessage[];
 }
 
-const STORAGE_KEY = "mansitk_ai_chat_sessions_v6";
 
 
 type MsgBlock =
@@ -282,45 +281,93 @@ function AiChatPage() {
     return `أهلاً ${studentName}، أنا رفيقك «أبو العُريف».\nتستطيع أن تسألني عن أي سؤال أو مسألة في الرياضيات، الفيزياء، الكيمياء، أو البرمجة. كما يمكنك رفع أي صورة، ملف PDF، أو فيديو وسألخصه لك وأشرحه معك خطوة بخطوة وحلله لك.`;
   };
 
-  const startNewChat = (customName?: string) => {
-    const newId = Date.now().toString();
-    const effectiveName = customName || profile?.name;
-    const welcomeMsg: ChatMessage = {
-      id: "welcome-" + newId,
-      sender: "ai",
-      text: getPersonalizedWelcome(effectiveName),
-      time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
-    };
+  const timeNow = () =>
+    new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
 
-    const newSession: ChatSession = {
-      id: newId,
-      title: "محادثة جديدة",
-      date: new Date().toLocaleDateString("ar-EG"),
-      messages: [welcomeMsg],
-    };
+  const welcomeMessage = (id: string): ChatMessage => ({
+    id: `welcome-${id}`,
+    sender: "ai",
+    text: getPersonalizedWelcome(profile?.name),
+    time: timeNow(),
+  });
 
-    setSessions((prev) => [newSession, ...prev]);
-    setActiveSessionId(newId);
-    setMessages([welcomeMsg]);
+  // محادثة جديدة = مسودة لحد أول رسالة، عشان ما نعملش صفوف فاضية في الداتابيز
+  const startNewChat = () => {
+    setActiveSessionId("");
+    setMessages([welcomeMessage("draft")]);
+    messagesRef.current = [welcomeMessage("draft")];
     setShowHistory(false);
   };
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed: ChatSession[] = JSON.parse(saved);
-        if (parsed.length > 0) {
-          setSessions(parsed);
-          setActiveSessionId(parsed[0].id);
-          setMessages(parsed[0].messages);
-          return;
-        }
-      }
-    } catch (e) {
-      console.error(e);
+  const loadConversations = async (selectId?: string) => {
+    const { data, error } = await supabase
+      .from("ai_conversations")
+      .select("id, title, updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(50);
+    if (error) {
+      console.error("load conversations:", error);
+      return;
     }
-    startNewChat();
+    const list: ChatSession[] = (data ?? []).map((c: any) => ({
+      id: c.id,
+      title: c.title,
+      date: new Date(c.updated_at).toLocaleDateString("ar-EG"),
+      messages: [],
+    }));
+    setSessions(list);
+    const target = selectId || list[0]?.id;
+    if (target) await openConversation(target);
+    else startNewChat();
+  };
+
+  const refreshSidebar = async () => {
+    const { data } = await supabase
+      .from("ai_conversations")
+      .select("id, title, updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(50);
+    if (!data) return;
+    setSessions(
+      data.map((c: any) => ({
+        id: c.id,
+        title: c.title,
+        date: new Date(c.updated_at).toLocaleDateString("ar-EG"),
+        messages: [],
+      }))
+    );
+  };
+
+  const openConversation = async (id: string) => {
+    setActiveSessionId(id);
+    setShowHistory(false);
+    const { data, error } = await supabase
+      .from("ai_messages")
+      .select("id, role, content, attachments, created_at")
+      .eq("conversation_id", id)
+      .order("created_at");
+    if (error) {
+      console.error("load messages:", error);
+      return;
+    }
+    const msgs: ChatMessage[] = (data ?? []).map((m: any) => ({
+      id: m.id,
+      sender: m.role === "user" ? "user" : "ai",
+      text: m.content || "",
+      attachments:
+        Array.isArray(m.attachments) && m.attachments.length > 0 ? m.attachments : undefined,
+      time: new Date(m.created_at).toLocaleTimeString("ar-EG", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    }));
+    const shown = msgs.length > 0 ? msgs : [welcomeMessage(id)];
+    setMessages(shown);
+    messagesRef.current = shown;
+  };
+
+  useEffect(() => {
+    void loadConversations();
   }, []);
 
   // تحديث الترحيب فور تحميل اسم المستخدم الفعلي من البروفايل
@@ -333,43 +380,23 @@ function AiChatPage() {
     );
   }, [profile?.name]);
 
-  useEffect(() => {
-    if (!activeSessionId || messages.length === 0) return;
-    setSessions((prev) => {
-      const updated = prev.map((s) => {
-        if (s.id === activeSessionId) {
-          const firstUserMsg = messages.find((m) => m.sender === "user");
-          const title = firstUserMsg ? firstUserMsg.text.slice(0, 30) : s.title;
-          return { ...s, title, messages };
-        }
-        return s;
-      });
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
-  }, [messages, activeSessionId]);
+
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  const deleteSession = (id: string, e: React.MouseEvent) => {
+  const deleteSession = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    const filtered = sessions.filter((s) => s.id !== id);
-    setSessions(filtered);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
-    } catch {}
-    if (activeSessionId === id) {
-      if (filtered.length > 0) {
-        setActiveSessionId(filtered[0].id);
-        setMessages(filtered[0].messages);
-      } else {
-        startNewChat();
-      }
+    if (!confirm("حذف المحادثة نهائيًا؟")) return;
+    const { error } = await supabase.from("ai_conversations").delete().eq("id", id);
+    if (error) {
+      toast.error("تعذّر حذف المحادثة");
+      return;
     }
+    toast.success("اتحذفت المحادثة");
+    if (activeSessionId === id) startNewChat();
+    void loadConversations(activeSessionId === id ? undefined : activeSessionId);
   };
 
   // استخراج نصوص PDF بطريقة متوافقة تماماً مع الـ Vite Build
@@ -601,6 +628,40 @@ function AiChatPage() {
 
     messagesRef.current = [...messagesRef.current, userMsg, aiMsg];
     setMessages(messagesRef.current);
+
+    // نحفظ المحادثة والرسالة في الداتابيز قبل ما نبدأ التوليد
+    let convId = activeSessionId;
+    try {
+      if (!convId) {
+        const { data: created } = await supabase
+          .from("ai_conversations")
+          .insert({
+            user_id: user!.id,
+            title: (text || files[0]?.name || "محادثة جديدة").slice(0, 60),
+          })
+          .select("id")
+          .single();
+        convId = created?.id ?? "";
+        if (convId) setActiveSessionId(convId);
+      }
+      if (convId) {
+        await supabase.from("ai_messages").insert({
+          conversation_id: convId,
+          role: "user",
+          content: text || "يرجى فحص وشرح المرفقات المرفقة بالتفصيل.",
+          attachments: files.map((f) => ({
+            id: f.id,
+            name: f.name,
+            type: f.type,
+            key: f.key,
+            size: f.size,
+          })),
+        });
+      }
+    } catch (e) {
+      console.warn("persist user message failed:", e);
+    }
+
     setLoading(true);
     setStreaming(true);
     streamingRef.current = true;
@@ -677,6 +738,26 @@ function AiChatPage() {
       setStreaming(false);
       streamingRef.current = false;
       abortRef.current = null;
+
+      if (convId) {
+        const finalText = (messagesRef.current.find((m) => m.id === aiId)?.text || "").trim();
+        if (finalText) {
+          try {
+            await supabase.from("ai_messages").insert({
+              conversation_id: convId,
+              role: "assistant",
+              content: finalText,
+            });
+            await supabase
+              .from("ai_conversations")
+              .update({ updated_at: new Date().toISOString() })
+              .eq("id", convId);
+          } catch (e) {
+            console.warn("persist assistant message failed:", e);
+          }
+        }
+        void refreshSidebar();
+      }
 
       const [next, ...rest] = queueRef.current;
       if (next) {
@@ -813,9 +894,7 @@ function AiChatPage() {
                 <div
                   key={s.id}
                   onClick={() => {
-                    setActiveSessionId(s.id);
-                    setMessages(s.messages);
-                    setShowHistory(false);
+                    void openConversation(s.id);
                   }}
                   className={`group flex items-center justify-between p-2.5 rounded-xl cursor-pointer text-xs transition-colors ${
                     s.id === activeSessionId ? "bg-primary/15 text-primary font-bold" : "hover:bg-muted"
