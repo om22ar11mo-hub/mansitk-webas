@@ -127,32 +127,47 @@ export type Database = {
       }
       books: {
         Row: {
+          book_type: string
           created_at: string
           created_by: string
           download_count: number
           file_url: string
+          grade: string | null
           id: string
+          section: string | null
           subject: string
+          subject_id: string | null
+          term: string | null
           title: string
           view_count: number
         }
         Insert: {
+          book_type?: string
           created_at?: string
           created_by?: string
           download_count?: number
           file_url: string
+          grade?: string | null
           id?: string
+          section?: string | null
           subject: string
+          subject_id?: string | null
+          term?: string | null
           title: string
           view_count?: number
         }
         Update: {
+          book_type?: string
           created_at?: string
           created_by?: string
           download_count?: number
           file_url?: string
+          grade?: string | null
           id?: string
+          section?: string | null
           subject?: string
+          subject_id?: string | null
+          term?: string | null
           title?: string
           view_count?: number
         }
@@ -670,6 +685,24 @@ export type Database = {
         }
         Relationships: []
       }
+      subjects: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       ai_conversations: {
         Row: {
           created_at: string
@@ -857,6 +890,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      set_book_taxonomy: {
+        Args: {
+          p_book_id: string
+          p_grade?: string | null
+          p_book_type?: string | null
+          p_section?: string | null
+          p_subject_name?: string | null
+          p_term?: string | null
+        }
+        Returns: Database["public"]["Tables"]["books"]["Row"]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

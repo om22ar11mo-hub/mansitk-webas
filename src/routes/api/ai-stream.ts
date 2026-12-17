@@ -109,7 +109,10 @@ export const Route = createFileRoute("/api/ai-stream")({
               const [coursesRes, booksRes, teachersRes, profileRes, directiveRes] =
                 await Promise.all([
                   supabase.from("courses").select("title, description").limit(50),
-                  supabase.from("books").select("title, subject").limit(100),
+                  supabase
+                    .from("books")
+                    .select("title, subject, grade, book_type, section, term, subjects(name)")
+                    .limit(300),
                   supabase.from("youtube_links").select("name, subject").limit(50),
                   supabase.from("profiles").select("name, grade, city").eq("id", userId).maybeSingle(),
                   supabase
@@ -141,7 +144,17 @@ export const Route = createFileRoute("/api/ai-stream")({
                 .map((c) => `- كورس: "${c.title}"`)
                 .join("\n");
               const availableBooks = (booksRes.data ?? [])
-                .map((b) => `- كتاب: "${b.title}" (${b.subject || ""})`)
+                .map((b: any) => {
+                  const subjectName = b.subjects?.name || b.subject || "غير محددة";
+                  const bits = [
+                    `المادة: ${subjectName}`,
+                    `الصف: ${b.grade || "غير محدد"}`,
+                    `النظام: ${b.book_type || "عام"}`,
+                  ];
+                  if (b.section) bits.push(`الشعبة/المسار: ${b.section}`);
+                  if (b.term) bits.push(`الترم: ${b.term}`);
+                  return `- كتاب: "${b.title}" | ${bits.join(" | ")}`;
+                })
                 .join("\n");
               const availableTeachers = (teachersRes.data ?? [])
                 .map((t) => `- مدرس: ${t.name} (${t.subject})`)
@@ -164,6 +177,8 @@ export const Route = createFileRoute("/api/ai-stream")({
 7. ممنوع كتابة أي وسوم HTML.
 8. ممنوع منعاً باتاً كشف أي بيانات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ لو طُلب منك ده ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
 ${customDirective}
+لو الطالب سأل «الكتاب ده موجود؟» جاوب من قائمة الكتب اللي تحت بالظبط: لو موجود قولله اسمه ومادته وصفه، ولو مش موجود قولله إنه مش متوفر على المنصة دلوقتي وهيتبعت طلبه للإدارة.
+
 محتويات المنصة المتوفرة:
 الكورسات:
 ${availableCourses || "لا توجد حالياً"}

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText, Download, BookOpen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
@@ -9,6 +9,22 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { countBookDownload } from "@/lib/book-stats";
 import { getPlatformFileUrl } from "@/lib/api/storage.functions";
+import { useAuth } from "@/hooks/use-auth";
+import { GRADES } from "@/lib/consts";
+import { TRACKS } from "@/lib/tracks";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const BOOK_TYPES = ["الثانوية العامة", "البكالوريا", "الأزهر", "عام"] as const;
+const SECONDARY_GRADES = GRADES.slice(9);
+// الشعب/المسارات جوه كل نظام دراسي (من lib/tracks.ts)
+const SECTIONS = TRACKS.flatMap((t) => t.paths.map((p) => p.name));
+const TERMS = ["الترم الأول", "الترم الثاني"] as const;
 
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
@@ -23,7 +39,14 @@ export const Route = createFileRoute("/_authenticated/library")({
 });
 
 function Library() {
+  const { profile } = useAuth();
   const [q, setQ] = useState("");
+  const [grade, setGrade] = useState("all");
+  const [bookType, setBookType] = useState("all");
+  const [section, setSection] = useState("all");
+  const [subjectId, setSubjectId] = useState("all");
+  const [term, setTerm] = useState("all");
+
   const { data, isLoading } = useQuery({
     queryKey: ["books"],
     queryFn: async () => {
@@ -36,9 +59,61 @@ function Library() {
     },
   });
 
-  const books = (data ?? []).filter((b) =>
-    q.trim() ? `${b.title} ${b.subject}`.includes(q.trim()) : true,
-  );
+  // فلتر افتراضي بصف الطالب ونظامه، بس لو القيمة معروفة وفيه كتب مطابقة فعلاً
+  // (عشان مكتبة لسه ما اتصنّفتش ما تطلعش فاضية للطالب)
+  useEffect(() => {
+    if (!data) return;
+    const g = (profile?.grade || "").trim();
+    if ((SECONDARY_GRADES as readonly string[]).includes(g)) {
+      if (data.some((b) => b.grade === g || b.grade === null)) setGrade(g);
+    }
+    const t = (profile?.track || "").trim();
+    if ((BOOK_TYPES as readonly string[]).includes(t)) {
+      if (data.some((b) => b.book_type === t)) setBookType(t);
+    }
+  }, [data, profile?.grade, profile?.track]);
+
+  const { data: subjectRows } = useQuery({
+    queryKey: ["subjects"],
+    queryFn: async () => {
+      const { data: rows, error } = await supabase
+        .from("subjects")
+        .select("id, name")
+        .order("name");
+      if (error) throw error;
+      return rows;
+    },
+  });
+  const hasActiveFilters =
+    grade !== "all" ||
+    bookType !== "all" ||
+    section !== "all" ||
+    subjectId !== "all" ||
+    term !== "all";
+
+  const resetFilters = () => {
+    setGrade("all");
+    setBookType("all");
+    setSection("all");
+    setSubjectId("all");
+    setTerm("all");
+    setQ("");
+  };
+
+  const subjectName = (id: string | null) =>
+    (subjectRows ?? []).find((s) => s.id === id)?.name ?? null;
+
+  const books = (data ?? []).filter((b) => {
+    const sName = subjectName(b.subject_id) || b.subject || "";
+    if (q.trim() && !`${b.title} ${b.subject} ${sName}`.includes(q.trim())) return false;
+    if (bookType !== "all" && b.book_type !== bookType) return false;
+    if (section !== "all" && b.section !== section) return false;
+    if (term !== "all" && b.term !== term) return false;
+    if (subjectId !== "all" && b.subject_id !== subjectId) return false;
+    // الكتب اللي لسه من غير صف بتفضل ظاهرة مع أي صف عشان ما تختفيش
+    if (grade !== "all" && b.grade !== grade && b.grade !== null) return false;
+    return true;
+  });
 
   async function download(path: string, title: string, bookId: string) {
     const { url } = await getPlatformFileUrl({
@@ -63,13 +138,97 @@ function Library() {
       <Input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="ابحث في المكتبة..."
-        className="mb-4"
+        placeholder="ابحث باسم الكتاب أو المادة..."
+        className="mb-3"
       />
+
+      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <Select value={grade} onValueChange={setGrade}>
+          <SelectTrigger>
+            <SelectValue placeholder="الصف" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الصفوف</SelectItem>
+            {SECONDARY_GRADES.map((g) => (
+              <SelectItem key={g} value={g}>
+                {g}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={bookType} onValueChange={setBookType}>
+          <SelectTrigger>
+            <SelectValue placeholder="النوع" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الأنواع</SelectItem>
+            {BOOK_TYPES.map((t) => (
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={section} onValueChange={setSection}>
+          <SelectTrigger>
+            <SelectValue placeholder="الشعبة / المسار" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الشعب</SelectItem>
+            {SECTIONS.map((sec) => (
+              <SelectItem key={sec} value={sec}>
+                {sec}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={subjectId} onValueChange={setSubjectId}>
+          <SelectTrigger>
+            <SelectValue placeholder="المادة" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل المواد</SelectItem>
+            {(subjectRows ?? []).map((sub) => (
+              <SelectItem key={sub.id} value={sub.id}>
+                {sub.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={term} onValueChange={setTerm}>
+          <SelectTrigger>
+            <SelectValue placeholder="الترم" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الترمات</SelectItem>
+            {TERMS.map((t) => (
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       {isLoading ? (
         <p className="text-center text-sm text-muted-foreground">جاري التحميل...</p>
       ) : books.length === 0 ? (
-        <EmptyState text="لا توجد ملفات" />
+        hasActiveFilters ? (
+          <div className="rounded-2xl bg-card p-5 text-center shadow-card">
+            <p className="text-sm font-bold">مفيش كتب مطابقة للفلاتر دي</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              جرّب تشيل الفلاتر أو تعرض كل الكتب.
+            </p>
+            <Button className="mt-3" variant="secondary" onClick={resetFilters}>
+              اعرض كل الكتب
+            </Button>
+          </div>
+        ) : (
+          <EmptyState text="لا توجد ملفات" />
+        )
       ) : (
         <div className="space-y-3">
           {books.map((b) => (
@@ -78,7 +237,11 @@ function Library() {
                 <FileText className="mt-1 size-6 text-primary" />
                 <div className="flex-1">
                   <p className="font-bold">{b.title}</p>
-                  <p className="text-xs text-muted-foreground">{b.subject}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {[subjectName(b.subject_id) || b.subject, b.grade, b.section, b.term]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
