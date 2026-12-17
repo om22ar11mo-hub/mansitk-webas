@@ -1,0 +1,11 @@
+# Local values for `wrangler dev` / AI + R2 features during development.
+# Copy to .dev.vars (git-ignored) and fill in. Never commit .dev.vars.
+SUPABASE_URL="https://smpgmphafkkaowdjwagn.supabase.co"
+SUPABASE_PUBLISHABLE_KEY="sb_publishable_..."
+SUPABASE_SERVICE_ROLE_KEY="sb_secret_..."
+R2_ACCOUNT_ID="18a354c84ee1c93b82c69124ca52faa0"
+R2_ACCESS_KEY_ID="..."
+R2_SECRET_ACCESS_KEY="..."
+R2_BUCKET="books"
+GEMINI_API_KEY="..."
+GROQ_API_KEY="..."

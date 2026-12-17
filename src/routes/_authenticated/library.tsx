@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { countBookDownload } from "@/lib/book-stats";
+import { getPlatformFileUrl } from "@/lib/api/storage.functions";
 
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
@@ -40,16 +41,16 @@ function Library() {
   );
 
   async function download(path: string, title: string, bookId: string) {
-    const { data, error } = await supabase.storage
-      .from("books")
-      .createSignedUrl(path, 60 * 60 * 12, { download: `${title}.pdf` });
-    if (error || !data?.signedUrl) {
+    const { url } = await getPlatformFileUrl({
+      data: { key: path, expiresInSeconds: 60 * 60 * 12, downloadName: `${title}.pdf` },
+    }).catch(() => ({ url: "" }));
+    if (!url) {
       toast.error("تعذّر تحميل الملف");
       return;
     }
     // رابط مباشر — يشتغل مع أي حجم كتاب بدون تحميله في الذاكرة
     const a = document.createElement("a");
-    a.href = data.signedUrl;
+    a.href = url;
     a.rel = "noreferrer";
     a.click();
     void countBookDownload(bookId);

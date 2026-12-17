@@ -1,7 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getPlatformUploadUrl } from "@/lib/api/storage.functions";
+
+// Buckets that live on Cloudflare R2 (books, course videos, course materials).
+// Anything else (avatars) stays on Supabase Storage.
+const R2_BUCKETS = new Set(["books"]);
 
 /**
- * Uploads a file to a Supabase Storage bucket with a REAL progress bar.
+ * Uploads a file with a REAL progress bar.
  * Uses a signed upload URL + XHR so we get upload progress events and can
  * stream large files without buffering them through the JS client.
  */
@@ -12,15 +17,23 @@ export async function uploadWithProgress(
   onProgress?: (percent: number) => void,
   opts?: { upsert?: boolean },
 ): Promise<void> {
-  const { data, error } = await supabase.storage
-    .from(bucket)
-    .createSignedUploadUrl(path, { upsert: opts?.upsert ?? false });
-  if (error || !data?.signedUrl) throw new Error(error?.message ?? "تعذّر تجهيز الرفع");
+  const onR2 = R2_BUCKETS.has(bucket);
+
+  let uploadUrl: string;
+  if (onR2) {
+    uploadUrl = (await getPlatformUploadUrl({ data: { key: path } })).url;
+  } else {
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .createSignedUploadUrl(path, { upsert: opts?.upsert ?? false });
+    if (error || !data?.signedUrl) throw new Error(error?.message ?? "تعذّر تجهيز الرفع");
+    uploadUrl = data.signedUrl;
+  }
 
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("PUT", data.signedUrl, true);
-    xhr.setRequestHeader("x-upsert", String(opts?.upsert ?? false));
+    xhr.open("PUT", uploadUrl, true);
+    if (!onR2) xhr.setRequestHeader("x-upsert", String(opts?.upsert ?? false));
     if (file.type) xhr.setRequestHeader("Content-Type", file.type);
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100));

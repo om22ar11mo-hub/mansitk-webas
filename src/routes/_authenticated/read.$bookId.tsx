@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { logActivity } from "@/lib/activity";
 import { PdfViewer } from "@/components/PdfViewer";
 import { countBookView, countBookDownload } from "@/lib/book-stats";
+import { getPlatformFileUrl } from "@/lib/api/storage.functions";
 
 export const Route = createFileRoute("/_authenticated/read/$bookId")({
   head: () => ({
@@ -41,17 +42,13 @@ function Reader() {
 
       const hours = 60 * 60 * 12;
       const [view, dl] = await Promise.all([
-        supabase.storage.from("books").createSignedUrl(book.file_url, hours),
-        supabase.storage
-          .from("books")
-          .createSignedUrl(book.file_url, hours, { download: `${book.title}.pdf` }),
+        getPlatformFileUrl({ data: { key: book.file_url, expiresInSeconds: hours } }),
+        getPlatformFileUrl({
+          data: { key: book.file_url, expiresInSeconds: hours, downloadName: `${book.title}.pdf` },
+        }),
       ]);
-      if (!view.data?.signedUrl) throw new Error("تعذّر فتح الملف");
-      return {
-        book,
-        url: view.data.signedUrl,
-        downloadUrl: dl.data?.signedUrl ?? view.data.signedUrl,
-      };
+      if (!view.url) throw new Error("تعذّر فتح الملف");
+      return { book, url: view.url, downloadUrl: dl.url ?? view.url };
     },
   });
 

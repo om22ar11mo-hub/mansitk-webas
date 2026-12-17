@@ -1,0 +1,40 @@
+{
+  // Deploy config for Cloudflare Workers (nitro preset "cloudflare-module").
+  //
+  //   bun run deploy        # builds into .output/, then uploads
+  //
+  // Secrets are NOT stored here. Set them once per Worker, before the first deploy:
+  //
+  //   wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+  //   wrangler secret put R2_ACCESS_KEY_ID
+  //   wrangler secret put R2_SECRET_ACCESS_KEY
+  //   wrangler secret put GEMINI_API_KEY      # only if the AI pages are used
+  //   wrangler secret put GROQ_API_KEY        # only if the AI pages are used
+  //
+  // The values below are public (the publishable key ships to browsers anyway).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mansitk-webas",
+  "main": "./.output/server/index.mjs",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./.output/public"
+  },
+  "no_bundle": true,
+  "rules": [
+    {
+      "type": "ESModule",
+      "globs": ["**/*.mjs", "**/*.js"]
+    }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://smpgmphafkkaowdjwagn.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_tVHTMiWQvjJlmwp63XI1fQ_olVFYcQO",
+    "R2_ACCOUNT_ID": "18a354c84ee1c93b82c69124ca52faa0",
+    "R2_BUCKET": "books"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
