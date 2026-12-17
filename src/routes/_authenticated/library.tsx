@@ -33,6 +33,9 @@ const MATERIAL_TYPES = [
   "حلول التقييمات",
   "مواصفات امتحانية",
   "تقييمات أسبوعية",
+  "مراجعة",
+  "ملخص",
+  "تقييمات",
 ] as const;
 
 export const Route = createFileRoute("/_authenticated/library")({
