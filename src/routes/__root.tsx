@@ -22,8 +22,16 @@ function PwaSetup() {
   useEffect(() => {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     if (location.hostname === "localhost" || location.protocol !== "https:") return;
+    const warm = () => {
+      navigator.serviceWorker.ready
+        .then((reg) => reg.active?.postMessage({ type: "WARM_SHELL" }))
+        .catch(() => undefined);
+    };
     const register = () => {
-      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined);
+      navigator.serviceWorker
+        .register("/sw.js", { scope: "/" })
+        .then(() => warm())
+        .catch(() => undefined);
     };
     if (document.readyState === "complete") register();
     else window.addEventListener("load", register, { once: true });

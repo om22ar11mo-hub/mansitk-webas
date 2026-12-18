@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Download, BookOpen, HardDrive, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
@@ -64,10 +64,25 @@ function Library() {
   const PAGE_SIZE = 30;
   const [shown, setShown] = useState(PAGE_SIZE);
 
-  const { data, isLoading } = useQuery({
+  // نسخة محفوظة من قائمة الكتب عشان المكتبة تفتح من غير نت زي أي تطبيق متثبت.
+  const cachedBooks = useMemo<any[] | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = window.localStorage.getItem("mansitk_library_cache_v1");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed?.rows) ? parsed.rows : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["books"],
+    initialData: cachedBooks ?? undefined,
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      return fetchAllRows<any>(() =>
+      const rows = await fetchAllRows<any>(() =>
         supabase
           .from("books")
           .select(
@@ -77,6 +92,15 @@ function Library() {
           .order("download_count", { ascending: false })
           .order("created_at", { ascending: false }),
       );
+      try {
+        window.localStorage.setItem(
+          "mansitk_library_cache_v1",
+          JSON.stringify({ at: Date.now(), rows }),
+        );
+      } catch {
+        // المساحة اتملّت أو التخزين مقفول — مش مشكلة، الكتب هتتحمّل من النت
+      }
+      return rows;
     },
   });
 
@@ -307,6 +331,11 @@ function Library() {
           </SelectContent>
         </Select>
       </div>
+      {isError ? (
+        <p className="mb-3 rounded-xl bg-surface px-3 py-2 text-center text-xs text-muted-foreground">
+          مفيش اتصال بالإنترنت دلوقتي — دي آخر نسخة محفوظة من المكتبة. الكتب اللي حفظتها بتفتح عادي.
+        </p>
+      ) : null}
       {isLoading ? (
         <p className="text-center text-sm text-muted-foreground">جاري التحميل...</p>
       ) : books.length === 0 ? (

@@ -27,6 +27,30 @@ interface AuthState {
   signOut: () => Promise<void>;
 }
 
+const PROFILE_CACHE_KEY = "mansitk_profile_cache_v1";
+
+/** نسخة محفوظة من بيانات الطالب عشان حسابه يفتح من غير نت. */
+function readProfileCache(): Profile | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(PROFILE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed.id === "string" ? (parsed as Profile) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeProfileCache(profile: Profile | null) {
+  try {
+    if (profile) window.localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(profile));
+    else window.localStorage.removeItem(PROFILE_CACHE_KEY);
+  } catch {
+    // التخزين مقفول — بنكمل عادي
+  }
+}
+
 const AuthContext = createContext<AuthState>({
   user: null,
   session: null,
@@ -39,7 +63,7 @@ const AuthContext = createContext<AuthState>({
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(() => readProfileCache());
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -66,7 +90,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .maybeSingle(),
         supabase.from("user_roles").select("role").eq("user_id", userId),
       ]);
-      setProfile((prof as Profile | null) ?? null);
+      const nextProfile = (prof as Profile | null) ?? null;
+      setProfile(nextProfile);
+      writeProfileCache(nextProfile);
       setIsAdmin(Boolean(roles?.some((r) => r.role === "admin")));
       loadedFor.current = userId;
     })();
@@ -88,6 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         loadedFor.current = null;
         setProfile(null);
+        writeProfileCache(null);
         setIsAdmin(false);
       }
     });

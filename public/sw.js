@@ -2,22 +2,34 @@
    قواعد ثابتة:
    - ممنوع كاش لأي صفحة أدمن أو أي مسار API أو طلبات المصادقة.
    - ملفات الطالب اللي حمّلها بتتخزن في كاش منفصل (mansitk-books) وعمرها ما تتمسح عند التحديث.
+   - قشرة التطبيق (HTML + JS + CSS) بتتخزن عند التثبيت، مش عند أول زيارة،
+     عشان التطبيق يفتح من غير نت زي أي تطبيق متثبت.
 */
-const VERSION = "v4";
+const VERSION = "v5";
 const SHELL = `mansitk-shell-${VERSION}`;
 const BOOKS = "mansitk-books"; // بيانات المستخدم — مبنمسحهاش أبدًا
+const SHELL_HTML = "/__shell.html"; // نسخة HTML للتطبيق كله لما الصفحة المطلوبة مش متخزنة
 const PRECACHE = [
   "/offline-fallback.html",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/icon-maskable-512.png",
+  "/apple-touch-icon.png",
 ];
+// الصفحات الأساسية اللي بنجهّزها بعد التثبيت
+const WARM = ["/", "/library", "/account", "/offline"];
 // مسارات ممنوع تتكاش نهائيًا
 const NEVER = [/^\/api\//, /^\/admin/, /^\/auth/, /^\/reset-password/, /^\/sw\.js$/, /^\/mcp/, /^\/\.well-known/];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(SHELL).then((c) => c.addAll(PRECACHE)).catch(() => undefined).then(() => self.skipWaiting()),
+    (async () => {
+      const cache = await caches.open(SHELL);
+      await cache.addAll(PRECACHE).catch(() => undefined);
+      await warmShell(cache);
+      await self.skipWaiting();
+    })(),
   );
 });
 
@@ -34,21 +46,69 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data === "SKIP_WAITING") self.skipWaiting();
+  const data = event.data;
+  if (data === "SKIP_WAITING") self.skipWaiting();
+  if (data && data.type === "WARM_SHELL") {
+    event.waitUntil(caches.open(SHELL).then((c) => warmShell(c)).catch(() => undefined));
+  }
 });
 
 function isNever(pathname) {
   return NEVER.some((re) => re.test(pathname));
 }
 
+/** بيخزّن HTML الصفحات الأساسية + ملفات الـJS/CSS اللي بتشير لها. */
+async function warmShell(cache) {
+  for (const path of WARM) {
+    try {
+      const res = await fetch(path, { credentials: "include", cache: "no-store" });
+      if (!res || !res.ok || res.type !== "basic") continue;
+      const html = await res.clone().text();
+      await cache.put(path, res.clone());
+      if (path === "/") await cache.put(SHELL_HTML, res.clone());
+      await cacheAssetsFromHtml(cache, html);
+    } catch {
+      // مفيش نت دلوقتي — مش مشكلة، بنحاول تاني في المرة الجاية
+    }
+  }
+}
+
+async function cacheAssetsFromHtml(cache, html) {
+  const urls = new Set();
+  const re = /(?:src|href)="(\/assets\/[^"]+)"/g;
+  let m;
+  while ((m = re.exec(html))) urls.add(m[1]);
+  await Promise.all(
+    [...urls].map(async (u) => {
+      try {
+        const cached = await cache.match(u);
+        if (cached) return;
+        const r = await fetch(u, { credentials: "include" });
+        if (r && r.ok && r.type === "basic") await cache.put(u, r.clone());
+      } catch {
+        // تجاهل: الأصل ده هيتحمّل في زيارة تانية
+      }
+    }),
+  );
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(SHELL);
   try {
     const res = await fetch(request);
-    if (res && res.ok && res.type === "basic") cache.put(request, res.clone()).catch(() => undefined);
+    if (res && res.ok && res.type === "basic") {
+      cache.put(request, res.clone()).catch(() => undefined);
+      if (request.mode === "navigate") {
+        const html = await res.clone().text();
+        cacheAssetsFromHtml(cache, html).catch(() => undefined);
+      }
+    }
     return res;
   } catch (err) {
-    const cached = await cache.match(request, { ignoreSearch: true });
+    const cached =
+      (await cache.match(request)) ||
+      (await cache.match(request, { ignoreSearch: true })) ||
+      (await cache.match(SHELL_HTML, { ignoreSearch: true }));
     if (cached) return cached;
     const offline = await cache.match("/offline-fallback.html");
     if (offline) return offline;
@@ -58,7 +118,7 @@ async function networkFirst(request) {
 
 async function cacheFirst(request) {
   const cache = await caches.open(SHELL);
-  const cached = await cache.match(request);
+  const cached = await cache.match(request, { ignoreSearch: true });
   if (cached) return cached;
   const res = await fetch(request);
   if (res && res.ok && res.type === "basic") cache.put(request, res.clone()).catch(() => undefined);
@@ -73,7 +133,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return; // سوبابيز و R2 بره الكاش خالص
   if (isNever(url.pathname)) return;
 
-  // صفحات التنقل: الشبكة الأول، ولو مفيش نت نرجّع النسخة المخزنة أو صفحة الأوفلاين
+  // صفحات التنقل: الشبكة الأول، ولو مفيش نت نرجّع النسخة المخزنة أو قشرة التطبيق
   if (request.mode === "navigate") {
     event.respondWith(networkFirst(request));
     return;

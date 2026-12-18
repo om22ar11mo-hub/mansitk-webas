@@ -86,9 +86,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <h1 className="truncate text-lg font-extrabold leading-tight text-primary-foreground">
               منصتك
             </h1>
-            <p className="truncate text-[10px] leading-tight text-primary-foreground/70" dir="ltr">
-              www.mansitk.workers.dev
-            </p>
           </div>
           <div className="col-span-2 flex min-w-0 items-center gap-2 border-t border-primary-foreground/15 pt-2">
             {/* باب الأدمن بقى في «حسابي» بس — مفيش أي مدخل إداري ظاهر في الهيدر */}
