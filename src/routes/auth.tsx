@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { GRADES, phoneToEmail, SUPPORT_WHATSAPP } from "@/lib/consts";
 import { accountExists } from "@/lib/account-lookup.functions";
+import { createConfirmedAccount } from "@/lib/auth-admin.functions";
 import { tracksForGrade, pathsOf, electivesOf } from "@/lib/tracks";
 
 import { logActivity } from "@/lib/activity";
@@ -193,6 +194,33 @@ function AuthPage() {
       },
     });
     if (error) {
+      const m0 = error.message || "";
+      // احتياطي: لو السبب حد الإيميلات (429) نعمل الحساب من الـAdmin API وندخل عادي
+      if (/rate limit|over_email_send_rate_limit/i.test(m0)) {
+        try {
+          const created = await createConfirmedAccount({
+            data: {
+              phone: phone.trim(),
+              password: pass,
+              meta: { name: name.trim(), phone: phone.trim(), grade, track, study_path: studyPath, elective },
+            },
+          });
+          if (created.ok) {
+            const retry = await supabase.auth.signInWithPassword({
+              email: phoneToEmail(phone),
+              password: pass,
+            });
+            if (!retry.error) {
+              setBusy(false);
+              toast.success("تمام يا بطل، حسابك اتعمل ✅");
+              navigate({ to: "/" });
+              return;
+            }
+          }
+        } catch {
+          /* نكمل برسالة الخطأ العادية */
+        }
+      }
       setBusy(false);
       const m = error.message || "";
       toast.error(
