@@ -193,3 +193,13 @@
 @utility shadow-card {
   box-shadow: var(--shadow-card);
 }
+
+/* زرار الدعم على الموبايل: يختفي وهو بيكتب عشان الكيبورد ما يغطيهوش */
+@media (max-width: 640px) {
+  body:has(input:focus) .support-fab,
+  body:has(textarea:focus) .support-fab,
+  body:has(select:focus) .support-fab {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
