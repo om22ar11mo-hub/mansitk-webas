@@ -30,7 +30,7 @@ const TrackSetupModal = lazy(() =>
   import("@/components/TrackSetupModal").then((m) => ({ default: m.TrackSetupModal })),
 );
 import { InAppBanner } from "@/components/InAppBanner";
-import { InstallPwa } from "@/components/InstallPwa";
+import { InstallPwa, PwaTip } from "@/components/InstallPwa";
 import { useSingleDevice } from "@/hooks/use-single-device";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -91,20 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </p>
           </div>
           <div className="col-span-2 flex min-w-0 items-center gap-2 border-t border-primary-foreground/15 pt-2">
-            {isAdmin && (
-              <Link
-                to="/admin"
-                aria-label="لوحة الإدارة"
-                className="relative flex size-10 items-center justify-center rounded-full bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25 transition-colors"
-              >
-                <Settings className="size-5" />
-                {adminDmsCount > 0 && (
-                  <span className="absolute -top-1 -right-1 flex min-w-5 h-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-extrabold text-destructive-foreground shadow-sm animate-pulse">
-                    {adminDmsCount > 9 ? "9+" : adminDmsCount}
-                  </span>
-                )}
-              </Link>
-            )}
+            {/* باب الأدمن بقى في «حسابي» بس — مفيش أي مدخل إداري ظاهر في الهيدر */}
             <Link
               to="/announcements"
               aria-label={unreadCount > 0 ? `الإعلانات، ${unreadCount} جديد` : "الإعلانات"}
@@ -137,6 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      <PwaTip />
 
       <main className="mx-auto max-w-3xl px-4 py-4">{children}</main>
 

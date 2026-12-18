@@ -49,9 +49,6 @@ function AuthPage() {
   // student login
   const [loginPhone, setLoginPhone] = useState("");
   const [loginPass, setLoginPass] = useState("");
-  // دخول الإدارة بالإيميل (حساب الأدمن مش مربوط برقم هاتف)
-  const [emailMode, setEmailMode] = useState(false);
-  const [loginEmail, setLoginEmail] = useState("");
 
   // student signup
   const [name, setName] = useState("");
@@ -74,24 +71,17 @@ function AuthPage() {
   }, [loading, user, navigate]);
   async function studentLogin(e: React.FormEvent) {
     e.preventDefault();
-    if (emailMode) {
-      if (!loginEmail.trim() || !loginPass) {
-        toast.error("الإيميل وكلمة المرور مطلوبان");
-        return;
-      }
-    } else {
-      if (!loginPhone.trim() || !loginPass) {
-        toast.error("رقم الهاتف وكلمة المرور مطلوبان");
-        return;
-      }
-      if (!/^0\d{10}$/.test(loginPhone.trim())) {
-        toast.error("رقم الهاتف لازم يكون 11 رقم ويبدأ بـ 0");
-        return;
-      }
+    if (!loginPhone.trim() || !loginPass) {
+      toast.error("رقم الهاتف وكلمة المرور مطلوبان");
+      return;
+    }
+    if (!/^0\d{10}$/.test(loginPhone.trim())) {
+      toast.error("رقم الهاتف لازم يكون 11 رقم ويبدأ بـ 0");
+      return;
     }
     setBusy(true);
     const { data, error } = await supabase.auth.signInWithPassword({
-      email: emailMode ? loginEmail.trim() : phoneToEmail(loginPhone),
+      email: phoneToEmail(loginPhone),
       password: loginPass,
     });
 
@@ -114,7 +104,7 @@ function AuthPage() {
         toast.error("السيرفر مش راد دلوقتي — جرّب بعد شوية، لو كمل تواصل مع الدعم.");
       } else if (isBadCreds) {
         // لو مفيش حساب بالرقم ده أصلاً: نحوله على إنشاء حساب بدل ما نقوله «رقم غلط»
-        if (!emailMode) {
+        {
           try {
             const { exists } = await accountExists({ data: { phone: loginPhone.trim() } });
             if (exists === false) {
@@ -326,24 +316,13 @@ function AuthPage() {
 
           <TabsContent value="login">
             <form onSubmit={studentLogin} className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
-              <h2 className="text-lg font-bold">🔑 {emailMode ? "دخول الإدارة" : "دخول الطالب"}</h2>
-              {emailMode ? (
-                <Input
-                  placeholder="الإيميل"
-                  type="email"
-                  inputMode="email"
-                  dir="ltr"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                />
-              ) : (
-                <Input
-                  placeholder="رقم الهاتف"
-                  inputMode="tel"
-                  value={loginPhone}
-                  onChange={(e) => setLoginPhone(e.target.value)}
-                />
-              )}
+              <h2 className="text-lg font-bold">🔑 دخول الطالب</h2>
+              <Input
+                placeholder="رقم الهاتف"
+                inputMode="tel"
+                value={loginPhone}
+                onChange={(e) => setLoginPhone(e.target.value)}
+              />
               <PasswordInput value={loginPass} onChange={setLoginPass} />
               <Button type="submit" disabled={busy} className="w-full">
                 دخول
@@ -354,13 +333,6 @@ function AuthPage() {
                 className="w-full text-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
               >
                 نسيت كلمة السر؟
-              </button>
-              <button
-                type="button"
-                onClick={() => setEmailMode((v) => !v)}
-                className="w-full text-center text-xs text-muted-foreground underline underline-offset-4"
-              >
-                {emailMode ? "رجوع لدخول الطالب برقم الهاتف" : "دخول الإدارة بالإيميل"}
               </button>
             </form>
 

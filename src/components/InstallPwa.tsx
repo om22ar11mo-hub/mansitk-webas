@@ -142,3 +142,62 @@ export function InstallPwa() {
     </>
   );
 }
+
+const TIP_KEY = "mansitk_pwa_tip_v1";
+
+/**
+ * رسالة تعريف مرة واحدة بس: بتظهر لأول مرة، ولو المستخدم قفلها أو ثبّت التطبيق
+ * مش بترجع تاني (الحالة متخزنة في المتصفح). ولو التطبيق شغال مثبّت أصلاً مش بتظهر.
+ */
+export function PwaTip() {
+  const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    if (isStandalone()) return;
+    try {
+      if (localStorage.getItem(TIP_KEY)) return;
+    } catch {
+      return;
+    }
+    const onInstalled = () => {
+      try {
+        localStorage.setItem(TIP_KEY, "installed");
+      } catch {
+        /* ignore */
+      }
+      setShow(false);
+    };
+    window.addEventListener("appinstalled", onInstalled);
+    const t = setTimeout(() => setShow(true), 2500);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  function dismiss() {
+    try {
+      localStorage.setItem(TIP_KEY, "dismissed");
+    } catch {
+      /* ignore */
+    }
+    setShow(false);
+  }
+
+  if (!show) return null;
+
+  return (
+    <div className="mx-4 mt-3 rounded-2xl border border-primary/30 bg-primary/10 p-3 text-sm">
+      <p className="font-bold text-foreground">📲 منصتك بقت تطبيق</p>
+      <p className="mt-1 text-xs leading-6 text-muted-foreground">
+        ثبّتها على جهازك من الزرار اللي فوق، وبعدها من المكتبة دوس «حفظ» على أي كتاب —
+        هيفتح معاك من غير إنترنت.
+      </p>
+      <div className="mt-2 flex gap-2">
+        <Button size="sm" variant="secondary" onClick={dismiss}>
+          تمام
+        </Button>
+      </div>
+    </div>
+  );
+}
