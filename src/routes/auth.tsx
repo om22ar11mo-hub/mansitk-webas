@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { GRADES, phoneToEmail, SUPPORT_WHATSAPP } from "@/lib/consts";
+import { accountExists } from "@/lib/account-lookup.functions";
 import { tracksForGrade, pathsOf, electivesOf } from "@/lib/tracks";
 
 import { logActivity } from "@/lib/activity";
@@ -110,6 +111,20 @@ function AuthPage() {
       } else if (isServer) {
         toast.error("السيرفر مش راد دلوقتي — جرّب بعد شوية، لو كمل تواصل مع الدعم.");
       } else if (isBadCreds) {
+        // لو مفيش حساب بالرقم ده أصلاً: نحوله على إنشاء حساب بدل ما نقوله «رقم غلط»
+        if (!emailMode) {
+          try {
+            const { exists } = await accountExists({ data: { phone: loginPhone.trim() } });
+            if (exists === false) {
+              setPhone(loginPhone.trim());
+              setTab("signup");
+              toast.error("مفيش حساب بالرقم ده — اعمل حساب في دقيقة 👇", { duration: 8000 });
+              return;
+            }
+          } catch {
+            /* لو الفحص نفسه فشل، نكمل بالرسالة العادية */
+          }
+        }
         toast.error("رقم الهاتف أو كلمة المرور غير صحيحة — جرّب تاني أو اطلب استرجاع كلمة السر.");
         setShowForgot(true);
       } else {
@@ -205,6 +220,19 @@ function AuthPage() {
     if (!fName.trim() || !/^0\d{10}$/.test(fPhone.trim())) {
       toast.error("الاسم ورقم الهاتف المسجَّل (11 رقم يبدأ بـ 0) مطلوبان");
       return;
+    }
+    // لو الرقم ده مش متسجل أصلاً، مفيش كلمة سر نسترجعها — نحوّله على إنشاء حساب
+    try {
+      const { exists } = await accountExists({ data: { phone: fPhone.trim() } });
+      if (exists === false) {
+        setPhone(fPhone.trim());
+        setTab("signup");
+        setShowForgot(false);
+        toast.error("الرقم ده مش متسجل عندنا — اعمل حساب جديد في دقيقة 👇", { duration: 8000 });
+        return;
+      }
+    } catch {
+      /* لو الفحص فشل نكمل عادي */
     }
     setBusy(true);
     const { error } = await supabase.from("password_reset_requests").insert({
