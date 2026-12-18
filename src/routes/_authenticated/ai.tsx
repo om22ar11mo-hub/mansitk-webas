@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { findBookLink, setBookLinks, BOOK_MARKER } from "@/lib/book-links";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState, useRef, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -141,6 +142,29 @@ function parseMessageBlocks(text: string): MsgBlock[] {
 
 /** تنسيق بسيط داخل السطر: **عريض** و `كود`. */
 function renderInline(text: string) {
+  // لينكات الكتب: المساعد بيكتب [[book:اسم الكتاب]] وبنحوّله لينك بيفتح الكتاب
+  if (text.includes("[[book:")) {
+    const chunks = text.split(/(\[\[book:[^\]]+\]\])/g).filter(Boolean);
+    return chunks.map((chunk, index) => {
+      const match = /^\[\[book:([^\]]+)\]\]$/.exec(chunk);
+      if (match) {
+        const title = match[1].trim();
+        const target = findBookLink(title);
+        if (!target) return <span key={`b${index}`}>{title}</span>;
+        return (
+          <Link
+            key={`b${index}`}
+            to="/read/$bookId"
+            params={{ bookId: target.id }}
+            className="font-semibold text-primary underline decoration-primary/60 underline-offset-2 hover:text-primary/80"
+          >
+            {title}
+          </Link>
+        );
+      }
+      return <span key={`t${index}`}>{renderInline(chunk)}</span>;
+    });
+  }
   const pieces = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
   return pieces.map((piece, index) => {
     if (piece.startsWith("**") && piece.endsWith("**") && piece.length > 4) {
@@ -276,6 +300,22 @@ function AiChatPage() {
     messagesRef.current = messages;
   }, [messages]);
 
+  // فهرس الكتب: بنستخدمه عشان اسم الكتاب في رد المساعد يبقى لينك بيفتح الكتاب
+  useEffect(() => {
+    let alive = true;
+    void supabase
+      .from("books")
+      .select("id, title, slug, grade")
+      .limit(4000)
+      .then(({ data }) => {
+        if (!alive || !data) return;
+        setBookLinks(data as { id: string; title: string; slug: string | null; grade: string | null }[]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const getPersonalizedWelcome = (name?: string) => {
     const studentName = name?.trim() ? `يا ${name.trim()}` : "";
     return `أهلاً ${studentName}، أنا رفيقك «أبو العريف ✨».\nتستطيع أن تسألني عن أي سؤال أو مسألة في الرياضيات، الفيزياء، الكيمياء، أو البرمجة. كما يمكنك رفع أي صورة، ملف PDF، أو فيديو وسألخصه لك وأشرحه معك خطوة بخطوة وحلله لك.`;
@@ -303,6 +343,7 @@ function AiChatPage() {
     const { data, error } = await supabase
       .from("ai_conversations")
       .select("id, title, updated_at")
+      .eq("user_id", user!.id)
       .order("updated_at", { ascending: false })
       .limit(50);
     if (error) {
@@ -325,6 +366,7 @@ function AiChatPage() {
     const { data } = await supabase
       .from("ai_conversations")
       .select("id, title, updated_at")
+      .eq("user_id", user!.id)
       .order("updated_at", { ascending: false })
       .limit(50);
     if (!data) return;
@@ -339,6 +381,19 @@ function AiChatPage() {
   };
 
   const openConversation = async (id: string) => {
+    // تأكيد إن المحادثة بتاعة الطالب اللي داخل — مفيش أي طريقة يفتح محادثة غيره
+    if (user) {
+      const { data: owner } = await supabase
+        .from("ai_conversations")
+        .select("id")
+        .eq("id", id)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (!owner) {
+        toast.error("المحادثة دي مش موجودة");
+        return;
+      }
+    }
     setActiveSessionId(id);
     setShowHistory(false);
     const { data, error } = await supabase
