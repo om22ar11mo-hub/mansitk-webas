@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -43,13 +43,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  async function load(userId: string) {
-    const [{ data: prof }, { data: roles }] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-      supabase.from("user_roles").select("role").eq("user_id", userId),
-    ]);
-    setProfile((prof as Profile | null) ?? null);
-    setIsAdmin(Boolean(roles?.some((r) => r.role === "admin")));
+  // One profile + role fetch per session: dedupe concurrent callers and skip a
+  // second load for the same user (getSession and onAuthStateChange both fire
+  // on first paint).
+  const loadedFor = useRef<string | null>(null);
+  const inFlight = useRef<{ userId: string; promise: Promise<void> } | null>(null);
+
+  async function load(userId: string, force = false) {
+    if (!force) {
+      if (loadedFor.current === userId) return;
+      const current = inFlight.current;
+      if (current && current.userId === userId) return current.promise;
+    }
+    const promise = (async () => {
+      const [{ data: prof }, { data: roles }] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select(
+            "id, name, phone, grade, avatar_url, track, study_path, elective, governorate, city, banned",
+          )
+          .eq("id", userId)
+          .maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", userId),
+      ]);
+      setProfile((prof as Profile | null) ?? null);
+      setIsAdmin(Boolean(roles?.some((r) => r.role === "admin")));
+      loadedFor.current = userId;
+    })();
+    inFlight.current = { userId, promise };
+    try {
+      await promise;
+    } finally {
+      if (inFlight.current?.promise === promise) inFlight.current = null;
+    }
   }
 
   useEffect(() => {
@@ -60,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           void load(s.user.id);
         }, 0);
       } else {
+        loadedFor.current = null;
         setProfile(null);
         setIsAdmin(false);
       }
@@ -81,10 +108,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isAdmin,
     loading,
     refreshProfile: async () => {
-      if (session?.user) await load(session.user.id);
+      if (session?.user) await load(session.user.id, true);
     },
     signOut: async () => {
       await supabase.auth.signOut();
+      loadedFor.current = null;
       setProfile(null);
       setIsAdmin(false);
       setSession(null);

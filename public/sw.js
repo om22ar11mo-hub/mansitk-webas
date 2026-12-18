@@ -3,7 +3,7 @@
    - ممنوع كاش لأي صفحة أدمن أو أي مسار API أو طلبات المصادقة.
    - ملفات الطالب اللي حمّلها بتتخزن في كاش منفصل (mansitk-books) وعمرها ما تتمسح عند التحديث.
 */
-const VERSION = "v3";
+const VERSION = "v4";
 const SHELL = `mansitk-shell-${VERSION}`;
 const BOOKS = "mansitk-books"; // بيانات المستخدم — مبنمسحهاش أبدًا
 const PRECACHE = [
