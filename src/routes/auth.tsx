@@ -46,6 +46,9 @@ function AuthPage() {
   // student login
   const [loginPhone, setLoginPhone] = useState("");
   const [loginPass, setLoginPass] = useState("");
+  // دخول الإدارة بالإيميل (حساب الأدمن مش مربوط برقم هاتف)
+  const [emailMode, setEmailMode] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
 
   // student signup
   const [name, setName] = useState("");
@@ -68,31 +71,49 @@ function AuthPage() {
   }, [loading, user, navigate]);
   async function studentLogin(e: React.FormEvent) {
     e.preventDefault();
-    if (!loginPhone.trim() || !loginPass) {
-      toast.error("رقم الهاتف وكلمة المرور مطلوبان");
-      return;
-    }
-    if (!/^0\d{10}$/.test(loginPhone.trim())) {
-      toast.error("رقم الهاتف لازم يكون 11 رقم ويبدأ بـ 0");
-      return;
+    if (emailMode) {
+      if (!loginEmail.trim() || !loginPass) {
+        toast.error("الإيميل وكلمة المرور مطلوبان");
+        return;
+      }
+    } else {
+      if (!loginPhone.trim() || !loginPass) {
+        toast.error("رقم الهاتف وكلمة المرور مطلوبان");
+        return;
+      }
+      if (!/^0\d{10}$/.test(loginPhone.trim())) {
+        toast.error("رقم الهاتف لازم يكون 11 رقم ويبدأ بـ 0");
+        return;
+      }
     }
     setBusy(true);
     const { data, error } = await supabase.auth.signInWithPassword({
-      email: phoneToEmail(loginPhone),
+      email: emailMode ? loginEmail.trim() : phoneToEmail(loginPhone),
       password: loginPass,
     });
 
     if (error || !data.user) {
       setBusy(false);
-      const isRateLimit = /rate limit|too many/i.test(error?.message ?? "");
-      const isUnconfirmed = /Email not confirmed/i.test(error?.message ?? "");
+      const msg = (error?.message ?? "").toLowerCase();
+      const isRateLimit = /rate limit|too many|after \d+ seconds/i.test(msg);
+      const isUnconfirmed = /email not confirmed|not confirmed/i.test(msg);
+      const isNetwork = /failed to fetch|network|load failed|timeout|aborted/i.test(msg);
+      const isServer = /500|502|503|504|internal|unavailable|database error/i.test(msg);
+      const isBadCreds = /invalid login credentials|invalid_credentials|invalid grant/i.test(msg);
 
       if (isRateLimit) {
-        toast.error("محاولات كثيرة في وقت قصير — يرجى الانتظار قليلاً والمحاولة مجدداً.");
+        toast.error("محاولات كثيرة في وقت قصير — استنى دقيقة وجرّب تاني.");
       } else if (isUnconfirmed) {
-        toast.error("الحساب قيد المراجعة أو غير مفعل — تواصل مع الإدارة عبر واتساب.");
+        toast.error("الإيميل/الحساب لسه مش متأكد — تواصل مع الإدارة عبر واتساب عشان يتفعّل.");
+      } else if (isNetwork) {
+        toast.error("مفيش اتصال بالسيرفر — اتأكد من الإنترنت (أو جرّب من غير VPN) وجرّب تاني.");
+      } else if (isServer) {
+        toast.error("السيرفر مش راد دلوقتي — جرّب بعد شوية، لو كمل تواصل مع الدعم.");
+      } else if (isBadCreds) {
+        toast.error("رقم الهاتف أو كلمة المرور غير صحيحة — جرّب تاني أو اطلب استرجاع كلمة السر.");
+        setShowForgot(true);
       } else {
-        toast.error("رقم الهاتف أو كلمة المرور غير صحيحة.");
+        toast.error(`تعذر تسجيل الدخول: ${error?.message ?? "سبب غير معروف"} — ابعت الرسالة دي للدعم.`);
         setShowForgot(true);
       }
       return;
@@ -164,8 +185,10 @@ function AuthPage() {
           ? "رقم الهاتف ده مسجَّل قبل كده — سجّل الدخول أو اطلب استعادة كلمة السر"
           : /password/i.test(m) && /weak|short|least/i.test(m)
             ? "كلمة المرور ضعيفة — 8 حروف على الأقل مع حرف كبير ورقم ورمز"
-            : /rate limit|too many/i.test(m)
-              ? "محاولات كتيرة — استنى شوية وجرّب تاني"
+            : /email rate limit|over_email_send_rate_limit/i.test(m)
+              ? "السيرفر مش قادر يبعت إيميل التأكيد دلوقتي (حد أقصى للإيميلات). جرّب بعد شوية أو كلّم الإدارة تفعّل حسابك."
+              : /rate limit|too many/i.test(m)
+                ? "محاولات كتيرة — استنى شوية وجرّب تاني"
               : /network|fetch/i.test(m)
                 ? "الاتصال بالإنترنت ضعيف — جرّب تاني"
                 : `تعذّر إنشاء الحساب: ${m || "خطأ غير معروف"}`,
@@ -242,13 +265,24 @@ function AuthPage() {
 
           <TabsContent value="login">
             <form onSubmit={studentLogin} className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
-              <h2 className="text-lg font-bold">🔑 دخول الطالب</h2>
-              <Input
-                placeholder="رقم الهاتف"
-                inputMode="tel"
-                value={loginPhone}
-                onChange={(e) => setLoginPhone(e.target.value)}
-              />
+              <h2 className="text-lg font-bold">🔑 {emailMode ? "دخول الإدارة" : "دخول الطالب"}</h2>
+              {emailMode ? (
+                <Input
+                  placeholder="الإيميل"
+                  type="email"
+                  inputMode="email"
+                  dir="ltr"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                />
+              ) : (
+                <Input
+                  placeholder="رقم الهاتف"
+                  inputMode="tel"
+                  value={loginPhone}
+                  onChange={(e) => setLoginPhone(e.target.value)}
+                />
+              )}
               <PasswordInput value={loginPass} onChange={setLoginPass} />
               <Button type="submit" disabled={busy} className="w-full">
                 دخول
@@ -259,6 +293,13 @@ function AuthPage() {
                 className="w-full text-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
               >
                 نسيت كلمة السر؟
+              </button>
+              <button
+                type="button"
+                onClick={() => setEmailMode((v) => !v)}
+                className="w-full text-center text-xs text-muted-foreground underline underline-offset-4"
+              >
+                {emailMode ? "رجوع لدخول الطالب برقم الهاتف" : "دخول الإدارة بالإيميل"}
               </button>
             </form>
 

@@ -26,14 +26,32 @@ export function useSingleDevice() {
     let token = localStorage.getItem(key);
     let stopped = false;
 
+    // لو الحفظ في الداتابيز فشل (شبكة/صلاحيات) مبنطردش الطالب — بنوقف الفحص
+    // بدل ما الحساب يفضل يطرده كل ما يدخل.
+    let claimFailed = false;
+
     const claim = async () => {
-      token = crypto.randomUUID();
-      localStorage.setItem(key, token);
-      await supabase.from("profiles").update({ active_session: token }).eq("id", user.id);
+      const fresh = crypto.randomUUID();
+      token = fresh;
+      localStorage.setItem(key, fresh);
+      const { error } = await supabase
+        .from("profiles")
+        .update({ active_session: fresh })
+        .eq("id", user.id);
+      if (error) {
+        claimFailed = true;
+        return;
+      }
+      const { data: after } = await supabase
+        .from("profiles")
+        .select("active_session")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (!after || after.active_session !== fresh) claimFailed = true;
     };
 
     const check = async () => {
-      if (stopped) return;
+      if (stopped || claimFailed) return;
       const { data } = await supabase.from("profiles").select("active_session").eq("id", user.id).maybeSingle();
       if (!data) return;
       if (!data.active_session || !token) return claim();
