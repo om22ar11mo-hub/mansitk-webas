@@ -15,14 +15,20 @@ import {
   X,
 } from "lucide-react";
 import { SUPPORT_WHATSAPP } from "@/lib/consts";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { QuickNotes } from "@/components/QuickNotes";
+// Both are dialogs that are closed on load. Loading them lazily keeps the Radix
+// Select chunk (~37KB gzip) out of the first-paint path.
+const QuickNotes = lazy(() =>
+  import("@/components/QuickNotes").then((m) => ({ default: m.QuickNotes })),
+);
 import { useUnreadAnnouncements } from "@/hooks/use-announcements-unread";
 import { useAdminUnreadDMs } from "@/hooks/use-direct-messages";
 import { usePresenceTracker } from "@/hooks/use-presence";
-import { TrackSetupModal } from "@/components/TrackSetupModal";
+const TrackSetupModal = lazy(() =>
+  import("@/components/TrackSetupModal").then((m) => ({ default: m.TrackSetupModal })),
+);
 import { InAppBanner } from "@/components/InAppBanner";
 import { useSingleDevice } from "@/hooks/use-single-device";
 import { Button } from "@/components/ui/button";
@@ -41,7 +47,7 @@ const TABS = [
 export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const router = useRouter();
-  const { profile, isAdmin, user, signOut } = useAuth();
+  const { profile, isAdmin, user, signOut, loading: authLoading } = useAuth();
   const { count: unreadCount } = useUnreadAnnouncements();
   const { count: adminDmsCount } = useAdminUnreadDMs(isAdmin);
 
@@ -50,7 +56,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen min-w-0 overflow-x-clip bg-background pb-[calc(5rem+env(safe-area-inset-bottom))]">
-      <TrackSetupModal />
+      {!authLoading &&
+        !!user &&
+        !!profile &&
+        (!profile.track ||
+          !profile.study_path ||
+          !profile.elective ||
+          !profile.governorate ||
+          !profile.city) && (
+          <Suspense fallback={null}>
+            <TrackSetupModal />
+          </Suspense>
+        )}
       <InAppBanner />
 
       <header className="sticky top-0 z-30 bg-header-gradient px-4 py-3 shadow-card">
@@ -167,7 +184,11 @@ function FloatingSpeedDial() {
 
   return (
     <>
-      {showNotes && <QuickNotes open={showNotes} onClose={() => setShowNotes(false)} />}
+      {showNotes && (
+        <Suspense fallback={null}>
+          <QuickNotes open={showNotes} onClose={() => setShowNotes(false)} />
+        </Suspense>
+      )}
 
       <div className="fixed bottom-[4.5rem] left-3 z-40 flex flex-col items-center gap-2">
         {open && (

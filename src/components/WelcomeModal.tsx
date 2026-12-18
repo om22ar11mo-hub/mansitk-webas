@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import developers from "@/assets/developers.jpg";
+import developers from "@/assets/developers.webp";
 import { Button } from "@/components/ui/button";
 
 /** One-time welcome greeting shown to a student after entering the platform. */
@@ -21,6 +21,7 @@ export function WelcomeModal({ name }: { name?: string | null }) {
         <img
           src={developers}
           alt="المطوران علاء وعمر"
+          decoding="async"
           className="max-h-[48vh] w-full bg-surface object-contain object-top"
         />
         <div className="space-y-2 p-5 text-center">

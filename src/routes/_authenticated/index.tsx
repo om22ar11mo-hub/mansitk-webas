@@ -65,7 +65,8 @@ function Home() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("youtube_links")
-        .select("*")
+        // Only the columns this screen shows: `select *` shipped ~47KB of unused fields.
+        .select("id, name, subject, icon_url, url")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
