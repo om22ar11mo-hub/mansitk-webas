@@ -45,6 +45,8 @@ const TABS = [
   { to: "/account", label: "حسابي", icon: User },
 ] as const;
 
+import { OfflineNotice } from "@/components/OfflineNotice";
+
 export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const router = useRouter();
@@ -71,6 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       <InAppBanner />
       <OfflineBanner />
+      <OfflineNotice />
 
       <header className="sticky top-0 z-30 bg-header-gradient px-4 py-3 shadow-card">
         <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
