@@ -473,7 +473,7 @@ export function AdminAiUsage() {
   return (
     <div className="space-y-4 rounded-2xl bg-card p-4 shadow-card">
       <div className="flex items-center justify-between border-b border-border pb-3">
-        <h3 className="text-sm font-extrabold text-foreground">🤖 نشاط واستخدام المساعد الذكي</h3>
+        <h3 className="text-sm font-extrabold text-foreground">🤖 نشاط واستخدام أبو العريف ✨</h3>
       </div>
       <div className="grid grid-cols-2 gap-3 text-center text-xs">
         <div className="rounded-xl bg-primary/10 p-3 border border-primary/20">

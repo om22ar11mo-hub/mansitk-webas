@@ -23,7 +23,7 @@ export function assertSafeObjectKey(key: string): string {
   return key;
 }
 
-// مفتاح مرفقات المساعد الذكي: ai/<userId>/<file> بالظبط، ومفيش أي خروج عن البادئة.
+// مفتاح مرفقات أبو العريف: ai/<userId>/<file> بالظبط، ومفيش أي خروج عن البادئة.
 export function assertOwnAiKey(key: string, userId: string): string {
   assertSafeObjectKey(key);
   const parts = key.split("/");

@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Search, FileText } from "lucide-react";
 import { useUnreadDMs } from "@/hooks/use-direct-messages";
 
-const COVER = "https://www.mansitk.workers.dev/cover.jpg";
+const COVER = "https://www.mansitk.workers.dev/og-image.png";
 
 export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/")({
 
 
 const TILES = [
-  { to: "/ai", label: "المساعد الذكي ✨", icon: "👾", cls: "bg-primary/25 text-primary ring-2 ring-primary/40 animate-pulse" },
+  { to: "/ai", label: "أبو العريف ✨", icon: "👾", cls: "bg-primary/25 text-primary ring-2 ring-primary/40 animate-pulse" },
   { to: "/teachers", label: "المدرسون المميزون", icon: "👨‍🏫", cls: "bg-chart-1/20 text-chart-1" },
   { to: "/library", label: "مكتبة الملفات", icon: "📚", cls: "bg-accent/20 text-accent" },
   { to: "/quran", label: "آيات قرآنية", icon: "🕌", cls: "bg-success/20 text-success" },

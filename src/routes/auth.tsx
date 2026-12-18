@@ -30,7 +30,7 @@ export const Route = createFileRoute("/auth")({
       { name: "description", content: "سجّل دخولك أو أنشئ حساب طالب جديد على منصتك." },
       { property: "og:title", content: "تسجيل الدخول | منصتك" },
       { property: "og:description", content: "الدخول إلى منصتك للطلاب والمشرفين." },
-      { property: "og:image", content: "https://www.mansitk.workers.dev/cover.jpg" },
+      { property: "og:image", content: "https://www.mansitk.workers.dev/og-image.png" },
       { name: "twitter:image", content: "https://www.mansitk.workers.dev/cover.jpg" },
     ],
   }),

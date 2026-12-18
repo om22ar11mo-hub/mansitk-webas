@@ -644,7 +644,7 @@ function Admin() {
           <TabsList className="inline-flex w-max gap-1 bg-surface text-xs">
             <TabsTrigger value="books" className="shrink-0 px-3">الكتب</TabsTrigger>
             <TabsTrigger value="reviews" className="shrink-0 px-3">المراجعات</TabsTrigger>
-            <TabsTrigger value="ai-convos" className="shrink-0 px-3">محادثات المساعد</TabsTrigger>
+            <TabsTrigger value="ai-convos" className="shrink-0 px-3">محادثات أبو العريف ✨</TabsTrigger>
             <TabsTrigger value="students" className="shrink-0 px-3">الطلاب</TabsTrigger>
             {isSuperAdmin && (
               <TabsTrigger value="watch" className="shrink-0 px-3">
@@ -1950,7 +1950,7 @@ function Admin() {
   );
 }
 
-// محادثات المساعد الذكي (المرحلة ٣) — عرض للقراءة فقط للأدمن
+// محادثات أبو العريف ✨ (المرحلة ٣) — عرض للقراءة فقط للأدمن
 function AdminAiConversations() {
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -1987,9 +1987,9 @@ function AdminAiConversations() {
   return (
     <div className="space-y-3">
       <Card className="p-4">
-        <p className="text-sm font-bold">محادثات المساعد الذكي</p>
+        <p className="text-sm font-bold">محادثات أبو العريف ✨</p>
         <p className="text-xs text-muted-foreground mt-1">
-          كل محادثة الطالب مع «أبو العُريف» بتتحفظ هنا. اضغط على أي محادثة تشوف الرسايل.
+          كل محادثة الطالب مع «أبو العريف ✨» بتتحفظ هنا. اضغط على أي محادثة تشوف الرسايل.
         </p>
       </Card>
 

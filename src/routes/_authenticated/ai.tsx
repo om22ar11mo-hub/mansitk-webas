@@ -31,7 +31,7 @@ import { useAuth } from "@/hooks/use-auth";
 export const Route = createFileRoute("/_authenticated/ai")({
   head: () => ({
     meta: [
-      { title: "المساعد الذكي «أبو العُريف» | منصتك" },
+      { title: "أبو العريف ✨ | منصتك" },
       { name: "description", content: "رفيقك الدراسي لشرح الدروس والمسائل والأكواد وتلخيص الملفات." },
     ],
   }),
@@ -278,7 +278,7 @@ function AiChatPage() {
 
   const getPersonalizedWelcome = (name?: string) => {
     const studentName = name?.trim() ? `يا ${name.trim()}` : "";
-    return `أهلاً ${studentName}، أنا رفيقك «أبو العُريف».\nتستطيع أن تسألني عن أي سؤال أو مسألة في الرياضيات، الفيزياء، الكيمياء، أو البرمجة. كما يمكنك رفع أي صورة، ملف PDF، أو فيديو وسألخصه لك وأشرحه معك خطوة بخطوة وحلله لك.`;
+    return `أهلاً ${studentName}، أنا رفيقك «أبو العريف ✨».\nتستطيع أن تسألني عن أي سؤال أو مسألة في الرياضيات، الفيزياء، الكيمياء، أو البرمجة. كما يمكنك رفع أي صورة، ملف PDF، أو فيديو وسألخصه لك وأشرحه معك خطوة بخطوة وحلله لك.`;
   };
 
   const timeNow = () =>
@@ -606,7 +606,7 @@ function AiChatPage() {
     }
   };
 
-  // تحديث نص رسالة المساعد اللي بتتبني دلوقتي
+  // تحديث نص رسالة أبو العريف اللي بتتبني دلوقتي
   const updateStreamingMessage = (id: string, text: string) => {
     messagesRef.current = messagesRef.current.map((m) => (m.id === id ? { ...m, text } : m));
     setMessages(messagesRef.current);
@@ -730,7 +730,7 @@ function AiChatPage() {
         updateStreamingMessage(aiId, (acc.trim() || "…") + "\n\n(تم إيقاف الرد)");
       } else {
         console.warn("AI stream failed:", err);
-        toast.error("تعذر الاتصال بالمساعد الذكي حالياً");
+        toast.error("تعذر الاتصال بأبو العريف ✨ حالياً");
         updateStreamingMessage(aiId, acc.trim() || "تعذر توليد الرد، جرّب تاني.");
       }
     } finally {
@@ -922,7 +922,7 @@ function AiChatPage() {
               </div>
               <div className="min-w-0">
                 <h1 className="font-bold text-sm truncate flex items-center gap-1.5">
-                  أبو العُريف
+                  أبو العريف ✨
                   <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded-full">
                     المساعد الدراسي
                   </span>
@@ -1040,7 +1040,7 @@ function AiChatPage() {
                         />
                       ))}
                     </span>
-                    <span className="text-xs text-muted-foreground">أبو العُريف بيرتّب أفكاره…</span>
+                    <span className="text-xs text-muted-foreground">أبو العريف ✨ بيرتّب أفكاره…</span>
                   </div>
                 </div>
               </div>
@@ -1145,7 +1145,7 @@ function AiChatPage() {
                     handleSend();
                   }
                 }}
-                placeholder="اسأل أبو العُريف عن أي مسألة أو كود أو اطلب تلخيص مرفقاتك..."
+                placeholder="اسأل أبو العريف ✨ عن أي مسألة أو كود أو اطلب تلخيص مرفقاتك..."
                 className="min-h-10 max-h-32 resize-none text-xs rounded-xl"
                 rows={1}
               />

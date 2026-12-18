@@ -1,4 +1,4 @@
-// بث رد المساعد الذكي حرف بحرف (SSE) مع إمكانية الإيقاف من المتصفح.
+// بث رد أبو العريف حرف بحرف (SSE) مع إمكانية الإيقاف من المتصفح.
 //
 // ليه route وليس server function؟ لأن server functions في TanStack Start
 // بترجّع قيمة واحدة في الآخر، والبث محتاج Response بـ stream. الـ route
@@ -239,7 +239,7 @@ export const Route = createFileRoute("/api/ai-stream")({
                 .map((t) => `- مدرس: ${t.name} (${t.subject})`)
                 .join("\n");
 
-              const SYSTEM_PROMPT = `أنت "أبو العُريف" — المساعد الدراسي في منصة "منصتك".
+              const SYSTEM_PROMPT = `أنت "أبو العريف" — المساعد الدراسي في منصة "منصتك".
 اسم الطالب الذي تحدثه: "${studentName}". ناديه باسمه "${studentName}" أو خاطبه بضمير المخاطب، وممنوع مناداته "يا طالب".
 
 أسلوب الرد (التزم بيه حرفياً):

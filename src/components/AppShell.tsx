@@ -198,7 +198,7 @@ function FloatingSpeedDial() {
             <Link
               to="/ai"
               onClick={() => setOpen(false)}
-              title="المساعد الذكي «أبو العُريف»"
+              title="أبو العريف ✨"
               className="flex size-10 items-center justify-center rounded-full bg-gradient-to-tr from-primary to-accent text-white shadow-lg transition-transform hover:scale-110 active:scale-95 ring-2 ring-primary/30"
             >
               <Bot className="size-4.5" />

@@ -4,7 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { getPublicBook } from "@/lib/public-books.functions";
 
 const SITE = "https://www.mansitk.workers.dev";
-const OG_IMAGE = `${SITE}/cover.jpg`;
+const OG_IMAGE = `${SITE}/og-image.png`;
 
 export const Route = createFileRoute("/b/$slug")({
   loader: async ({ params }) => {
@@ -33,8 +33,8 @@ export const Route = createFileRoute("/b/$slug")({
         { property: "og:title", content: b ? b.title : "منصتك" },
         { property: "og:description", content: description },
         { property: "og:image", content: OG_IMAGE },
-        { property: "og:image:width", content: "1920" },
-        { property: "og:image:height", content: "1072" },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
         { property: "og:url", content: `${SITE}/b/${params.slug}` },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: b ? b.title : "منصتك" },
