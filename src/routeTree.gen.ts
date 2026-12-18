@@ -34,6 +34,8 @@ import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticate
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
 import { Route as ApiAiUploadRouteImport } from './routes/api/ai-upload'
 import { Route as ApiBooksListRouteImport } from './routes/api/books-list'
+import { Route as ApiResetCronRouteImport } from './routes/api/reset-cron'
+import { Route as ApiResetOutboxRouteImport } from './routes/api/reset-outbox'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_authenticated/courses.$courseId'
@@ -170,6 +172,16 @@ const ApiBooksListRoute = ApiBooksListRouteImport.update({
   path: '/api/books-list',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiResetCronRoute = ApiResetCronRouteImport.update({
+  id: '/api/reset-cron',
+  path: '/api/reset-cron',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiResetOutboxRoute = ApiResetOutboxRouteImport.update({
+  id: '/api/reset-outbox',
+  path: '/api/reset-outbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BSlugRoute = BSlugRouteImport.update({
   id: '/b/$slug',
   path: '/b/$slug',
@@ -241,6 +253,8 @@ export interface FileRoutesByFullPath {
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/reset-cron': typeof ApiResetCronRoute
+  '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/b/$slug': typeof BSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
@@ -274,6 +288,8 @@ export interface FileRoutesByTo {
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/reset-cron': typeof ApiResetCronRoute
+  '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/b/$slug': typeof BSlugRoute
   '/': typeof AuthenticatedIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -310,6 +326,8 @@ export interface FileRoutesById {
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/reset-cron': typeof ApiResetCronRoute
+  '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/b/$slug': typeof BSlugRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -347,6 +365,8 @@ export interface FileRouteTypes {
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/reset-cron'
+    | '/api/reset-outbox'
     | '/b/$slug'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
@@ -380,6 +400,8 @@ export interface FileRouteTypes {
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/reset-cron'
+    | '/api/reset-outbox'
     | '/b/$slug'
     | '/'
     | '/.mcp/invoke-tool/$tool'
@@ -415,6 +437,8 @@ export interface FileRouteTypes {
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/reset-cron'
+    | '/api/reset-outbox'
     | '/b/$slug'
     | '/_authenticated/'
     | '/.mcp/invoke-tool/$tool'
@@ -438,6 +462,8 @@ export interface RootRouteChildren {
   ApiAiStreamRoute: typeof ApiAiStreamRoute
   ApiAiUploadRoute: typeof ApiAiUploadRoute
   ApiBooksListRoute: typeof ApiBooksListRoute
+  ApiResetCronRoute: typeof ApiResetCronRoute
+  ApiResetOutboxRoute: typeof ApiResetOutboxRoute
   BSlugRoute: typeof BSlugRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiBookFileSlugRoute: typeof ApiBookFileSlugRoute
@@ -620,6 +646,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBooksListRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/reset-cron': {
+      id: '/api/reset-cron'
+      path: '/api/reset-cron'
+      fullPath: '/api/reset-cron'
+      preLoaderRoute: typeof ApiResetCronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reset-outbox': {
+      id: '/api/reset-outbox'
+      path: '/api/reset-outbox'
+      fullPath: '/api/reset-outbox'
+      preLoaderRoute: typeof ApiResetOutboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/b/$slug': {
       id: '/b/$slug'
       path: '/b/$slug'
@@ -739,6 +779,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiStreamRoute: ApiAiStreamRoute,
   ApiAiUploadRoute: ApiAiUploadRoute,
   ApiBooksListRoute: ApiBooksListRoute,
+  ApiResetCronRoute: ApiResetCronRoute,
+  ApiResetOutboxRoute: ApiResetOutboxRoute,
   BSlugRoute: BSlugRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiBookFileSlugRoute: ApiBookFileSlugRoute,

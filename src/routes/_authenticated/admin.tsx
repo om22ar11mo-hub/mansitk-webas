@@ -41,6 +41,7 @@ import { TRACKS, trackLabel, tracksForGrade, sectionsForType } from "@/lib/track
 import { AdminQuizzes, AdminDirectMessages, AdminProgress, AdminAiUsage, AdminAiAssistantBox } from "@/components/AdminExtras";
 import { AdminReviews, BooksStats } from "@/components/AdminReviews";
 import { AdminBookEvents } from "@/components/AdminBookEvents";
+import { adminSendResetLink } from "@/lib/password-reset.functions";
 
 
 
@@ -129,13 +130,32 @@ function Admin() {
     },
   });
 
+  const [resetQ, setResetQ] = useState("");
+
+  async function sendResetLink(name: string | null, phone: string | null) {
+    if (!phone) return toast.error("الطالب مش مسجّل رقم");
+    try {
+      const res = await adminSendResetLink({ data: { phone, name: name ?? undefined } });
+      if (res.ok) {
+        toast.success("اللينك اتجهّز — هيتبعت على واتساب الرقم");
+        await logActivity(user?.id, "توليد لينك استرجاع", phone);
+      } else {
+        toast.error(res.status === "no_account" ? "مفيش حساب بالرقم ده" : "تعذّر توليد اللينك");
+      }
+    } catch {
+      toast.error("تعذّر توليد اللينك");
+    }
+    resets.refetch();
+  }
+
   const resets = useQuery({
     queryKey: ["admin", "resets"],
     enabled: isAdmin,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("password_reset_requests")
-        .select("*")
+        // الأعمدة صريحة: عمود اللينك نفسه مش مقروء غير بمفتاح الخدمة
+        .select("id, name, phone, note, status, created_at, email, attempts, last_error, link_created_at")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
@@ -1779,6 +1799,41 @@ function Admin() {
 
         {/* PASSWORD RESET REQUESTS */}
         <TabsContent value="resets" className="space-y-2">
+          <div className="space-y-2 rounded-2xl bg-card p-3 shadow-card">
+            <p className="text-sm font-extrabold">🔑 ابعت لينك استرجاع لطالب</p>
+            <p className="text-[11px] text-muted-foreground">
+              بيتولّد لينك صالح ساعة، وبينزل في الطابور عشان يتبعت على واتساب رقمه. مفيش باسورد بيتولّد ولا بيتشال.
+            </p>
+            <Input
+              placeholder="دوّر بالاسم أو رقم الهاتف"
+              value={resetQ}
+              onChange={(e) => setResetQ(e.target.value)}
+            />
+            {resetQ.trim().length >= 2 && (
+              <div className="max-h-64 space-y-1 overflow-y-auto">
+                {((students.data ?? []) as Array<{ id: string; name: string | null; phone: string | null }>)
+                  .filter(
+                    (s) =>
+                      (s.name ?? "").includes(resetQ.trim()) ||
+                      (s.phone ?? "").includes(resetQ.trim()),
+                  )
+                  .slice(0, 12)
+                  .map((s) => (
+                    <div key={s.id} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0 truncate">
+                        {s.name || "طالب"}{" "}
+                        <span className="text-muted-foreground" dir="ltr">
+                          {s.phone ?? "—"}
+                        </span>
+                      </span>
+                      <Button size="sm" variant="secondary" onClick={() => void sendResetLink(s.name, s.phone)}>
+                        ابعت لينك
+                      </Button>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
           {(resets.data ?? []).length === 0 ? (
             <EmptyState text="لا توجد طلبات استعادة كلمة مرور" />
           ) : (
@@ -1788,10 +1843,22 @@ function Admin() {
                   <p className="font-bold">{r.name || "طالب"}</p>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                      r.status === "open" ? "bg-warning/20 text-warning" : "bg-success/20 text-success"
+                      r.status === "link_ready"
+                        ? "bg-success/20 text-success"
+                        : r.status === "no_account" || r.status === "failed"
+                          ? "bg-destructive/20 text-destructive"
+                          : "bg-warning/20 text-warning"
                     }`}
                   >
-                    {r.status === "open" ? "جديد" : "تم"}
+                    {r.status === "link_ready"
+                      ? "اللينك جاهز"
+                      : r.status === "no_account"
+                        ? "مفيش حساب"
+                        : r.status === "failed"
+                          ? "فشل"
+                          : r.status === "sent" || r.status === "done"
+                            ? "اتبعت"
+                            : "بيتجهّز"}
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground" dir="ltr">
@@ -1810,13 +1877,13 @@ function Admin() {
                       واتساب الطالب
                     </a>
                   </Button>
-                  {r.status === "open" && (
+                  {r.status !== "sent" && r.status !== "done" && (
                     <Button
                       size="sm"
                       onClick={async () => {
                         const { error } = await supabase
                           .from("password_reset_requests")
-                          .update({ status: "done" })
+                          .update({ status: "sent" })
                           .eq("id", r.id);
                         if (error) return toast.error(errorText(error, "تعذّر التعديل"));
                         await logActivity(user?.id, "معالجة طلب كلمة مرور", r.phone ?? "");

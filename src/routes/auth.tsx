@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PasswordInput } from "@/components/PasswordInput";
 import { passwordError } from "@/lib/password";
+import { createResetRequest } from "@/lib/password-reset.functions";
 
 import {
   Select,
@@ -263,14 +264,17 @@ function AuthPage() {
       /* لو الفحص فشل نكمل عادي */
     }
     setBusy(true);
-    const { error } = await supabase.from("password_reset_requests").insert({
-      name: fName.trim(),
-      phone: fPhone.trim(),
-      note: fNote.trim() || null,
-    });
+    let created: { ok: boolean; error?: string } = { ok: false };
+    try {
+      created = await createResetRequest({
+        data: { name: fName.trim(), phone: fPhone.trim(), note: fNote.trim() || undefined },
+      });
+    } catch {
+      created = { ok: false, error: "REQUEST_FAILED" };
+    }
     setBusy(false);
-    if (error) {
-      const m = error.message || "";
+    if (!created.ok) {
+      const m = created.error || "";
       toast.error(
         m.includes("TOO_MANY_REQUESTS")
           ? "بعتّ طلبات كتير النهاردة — استنى ساعة وجرّب تاني"
@@ -294,14 +298,15 @@ function AuthPage() {
       window.open(`https://wa.me/${SUPPORT_WHATSAPP}?text=${text}`, "_blank", "noreferrer");
     }
 
+    setReqSent(true);
     setFName("");
-    setFPhone("");
     setFNote("");
     setShowForgot(false);
-    toast.success(
-      withWhatsapp ? "تم إرسال طلبك للإدارة وعلى واتساب ✅" : "تم إرسال طلبك للإدارة داخل المنصة ✅",
-    );
+    toast.success("استلمنا طلبك — هيوصلك لينك على واتساب نفس الرقم", { duration: 8000 });
   }
+
+  // حالة عرض بسيطة بعد إرسال الطلب — مفيش أي لينك بيظهر على الشاشة
+  const [reqSent, setReqSent] = useState(false);
 
   return (
     <div className="min-h-screen bg-background">
@@ -491,6 +496,17 @@ function AuthPage() {
               </Button>
             </form>
           </TabsContent>
+
+            {reqSent && !showForgot && (
+              <div className="mt-3 space-y-2 rounded-2xl bg-card p-4 shadow-card">
+                <p className="text-sm font-bold">✅ استلمنا طلبك</p>
+                <p className="text-sm">هيتبعتلك لينك على واتساب رقمك في أقرب وقت. لو مش وصلك خلال ربع ساعة، كلمنا.</p>
+                <p className="text-[11px] text-muted-foreground">
+                  اللينك مبيظهرش على الشاشة عشان محدش يقدر يسترجع حساب برقم مش بتاعه.
+                </p>
+              </div>
+            )}
+
         </Tabs>
       </div>
 

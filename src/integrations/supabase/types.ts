@@ -435,31 +435,52 @@ export type Database = {
       }
       password_reset_requests: {
         Row: {
+          attempts: number
           created_at: string
+          email: string | null
           id: string
+          last_error: string | null
+          link_created_at: string | null
           name: string
           note: string | null
           phone: string
+          recovery_link: string | null
+          request_token: string
           status: string
           updated_at: string
+          user_id: string | null
         }
         Insert: {
+          attempts?: number
           created_at?: string
+          email?: string | null
           id?: string
+          last_error?: string | null
+          link_created_at?: string | null
           name: string
           note?: string | null
           phone: string
+          recovery_link?: string | null
+          request_token?: string
           status?: string
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
+          attempts?: number
           created_at?: string
+          email?: string | null
           id?: string
+          last_error?: string | null
+          link_created_at?: string | null
           name?: string
           note?: string | null
           phone?: string
+          recovery_link?: string | null
+          request_token?: string
           status?: string
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
