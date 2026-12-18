@@ -7,3 +7,8 @@ crons = ["*/5 * * * *"]
 
 [vars]
 TARGET_URL = "https://www.mansitk.workers.dev"
+
+# الاتصال بالموقع عبر service binding (fetch عادي بين workers على نفس الدومين بيترفض بـ1042)
+[[services]]
+binding = "SITE"
+service = "www"
