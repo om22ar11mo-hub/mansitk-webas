@@ -4,6 +4,24 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { phoneToEmail } from "@/lib/consts";
 
 const SITE = "https://www.mansitk.workers.dev";
+/** أي طلب أقدم من كده بيتقفل تلقائيًا ومبيتبعتش. */
+const EXPIRY_DAYS = 7;
+const EXPIRED_NOTE = "طلب قديم — اتحل أو انتهت صلاحيته";
+const ACTIVE_STATUSES = ["pending", "open", "link_ready"] as const;
+
+/** يقفل الطلبات القديمة اللي عدّت المدة. بيرجّع عدد الصفوف المقفولة. */
+export async function expireOldResetRequests() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const cutoff = new Date(Date.now() - EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabaseAdmin
+    .from("password_reset_requests")
+    .update({ status: "expired", note: EXPIRED_NOTE, recovery_link: null })
+    .in("status", ["pending", "open", "link_ready", "failed", "no_account"])
+    .lt("created_at", cutoff)
+    .select("id");
+  if (error) return { ok: false as const, expired: 0, error: error.message };
+  return { ok: true as const, expired: (data ?? []).length };
+}
 
 const createSchema = z.object({
   name: z.string().trim().min(3).max(80),
@@ -21,6 +39,16 @@ export const createResetRequest = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const phone = data.phone.replace(/\s+/g, "");
+    await expireOldResetRequests();
+    // لو فيه طلب شغال لنفس الرقم، منعملش صف جديد
+    const { data: active } = await supabaseAdmin
+      .from("password_reset_requests")
+      .select("id")
+      .eq("phone", phone)
+      .in("status", ACTIVE_STATUSES as unknown as string[])
+      .limit(1)
+      .maybeSingle();
+    if (active?.id) return { ok: true as const };
     const { error } = await supabaseAdmin.from("password_reset_requests").insert({
       name: data.name,
       phone,
@@ -35,6 +63,7 @@ export const createResetRequest = createServerFn({ method: "POST" })
 /** الـcron بينادي الدالة دي: بيولّد اللينكات للطلبات المعلّقة. */
 export async function processPendingResetRequests() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await expireOldResetRequests();
   const { data: rows, error } = await supabaseAdmin
     .from("password_reset_requests")
     .select("id, phone, email, attempts")
@@ -95,6 +124,7 @@ export async function processPendingResetRequests() {
 /** الطلبات اللي اللينك بتاعها جاهز ولسه مبعوتش — بيسحبها اللي بيبعت الواتساب. */
 export async function listResetOutbox() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await expireOldResetRequests();
   const { data, error } = await supabaseAdmin
     .from("password_reset_requests")
     .select("id, name, phone, recovery_link, link_created_at")
@@ -152,25 +182,40 @@ export const adminSendResetLink = createServerFn({ method: "POST" })
     });
     if (error) {
       const notFound = /not found|user_not_found/i.test(error.message);
-      await supabaseAdmin.from("password_reset_requests").insert({
-        name: data.name || "—",
-        phone,
-        email,
-        status: "pending",
-        last_error: error.message.slice(0, 300),
-      });
-      const { data: row2 } = await supabaseAdmin
+      const { data: prev } = await supabaseAdmin
         .from("password_reset_requests")
         .select("id")
         .eq("phone", phone)
+        .in("status", ACTIVE_STATUSES as unknown as string[])
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (row2?.id) {
+      if (prev?.id) {
         await supabaseAdmin
           .from("password_reset_requests")
           .update({ status: notFound ? "no_account" : "failed", last_error: error.message.slice(0, 300) })
-          .eq("id", row2.id);
+          .eq("id", prev.id);
+      } else {
+        await supabaseAdmin.from("password_reset_requests").insert({
+          name: data.name || "—",
+          phone,
+          email,
+          status: "pending",
+          last_error: error.message.slice(0, 300),
+        });
+        const { data: row2 } = await supabaseAdmin
+          .from("password_reset_requests")
+          .select("id")
+          .eq("phone", phone)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (row2?.id) {
+          await supabaseAdmin
+            .from("password_reset_requests")
+            .update({ status: notFound ? "no_account" : "failed", last_error: error.message.slice(0, 300) })
+            .eq("id", row2.id);
+        }
       }
       return { ok: false as const, status: notFound ? "no_account" : "failed" };
     }
@@ -178,13 +223,29 @@ export const adminSendResetLink = createServerFn({ method: "POST" })
     const hashed = gen?.properties?.hashed_token ?? "";
     const link = `${SITE}/reset-password?token_hash=${hashed}&type=recovery`;
 
-    // الصف بيتعمل أول بـpending (الـtrigger بيفرض القيمة)، وبعدين بنحدّثه للينك الجاهز
-    const { data: created, error: insErr } = await supabaseAdmin
+    await expireOldResetRequests();
+
+    // لو فيه طلب شغال لنفس الرقم بنحدّثه بدل ما نعمل صف جديد
+    const { data: existing } = await supabaseAdmin
       .from("password_reset_requests")
-      .insert({ name: data.name || "—", phone, email, status: "pending" })
       .select("id")
-      .single();
-    if (insErr || !created) return { ok: false as const, status: "failed" };
+      .eq("phone", phone)
+      .in("status", ACTIVE_STATUSES as unknown as string[])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    let rowId = existing?.id as string | undefined;
+    if (!rowId) {
+      // الصف بيتعمل أول بـpending (الـtrigger بيفرض القيمة)
+      const { data: created, error: insErr } = await supabaseAdmin
+        .from("password_reset_requests")
+        .insert({ name: data.name || "—", phone, email, status: "pending" })
+        .select("id")
+        .single();
+      if (insErr || !created) return { ok: false as const, status: "failed" };
+      rowId = created.id;
+    }
 
     await supabaseAdmin
       .from("password_reset_requests")
@@ -194,14 +255,15 @@ export const adminSendResetLink = createServerFn({ method: "POST" })
         link_created_at: new Date().toISOString(),
         user_id: gen?.user?.id ?? null,
         last_error: null,
+        ...(data.name ? { name: data.name } : {}),
       })
-      .eq("id", created.id);
+      .eq("id", rowId);
 
     await supabaseAdmin.from("activity").insert({
       user_id: context.userId,
       event: "توليد لينك استرجاع",
-      detail: `${phone} · ${created.id}`,
+      detail: `${phone} · ${rowId}`,
     });
 
-    return { ok: true as const, status: "link_ready" };
+    return { ok: true as const, status: "link_ready", reused: Boolean(existing?.id) };
   });

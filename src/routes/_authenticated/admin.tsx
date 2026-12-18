@@ -618,7 +618,9 @@ function Admin() {
   if (loading || !isAdmin) return null;
 
   const studentRows = (students.data ?? []).filter((s) => !s.isAdmin);
-  const openResets = (resets.data ?? []).filter((r) => r.status === "open");
+  const openResets = (resets.data ?? []).filter(
+    (r) => r.status === "pending" || r.status === "link_ready",
+  );
 
   const sq = studentQuery.trim();
   const filteredStudents = sq
@@ -1847,7 +1849,9 @@ function Admin() {
                         ? "bg-success/20 text-success"
                         : r.status === "no_account" || r.status === "failed"
                           ? "bg-destructive/20 text-destructive"
-                          : "bg-warning/20 text-warning"
+                          : r.status === "expired"
+                            ? "bg-muted text-muted-foreground"
+                            : "bg-warning/20 text-warning"
                     }`}
                   >
                     {r.status === "link_ready"
@@ -1856,9 +1860,11 @@ function Admin() {
                         ? "مفيش حساب"
                         : r.status === "failed"
                           ? "فشل"
-                          : r.status === "sent" || r.status === "done"
-                            ? "اتبعت"
-                            : "بيتجهّز"}
+                          : r.status === "expired"
+                            ? "منتهي"
+                            : r.status === "sent" || r.status === "done"
+                              ? "اتبعت"
+                              : "بيتجهّز"}
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground" dir="ltr">
