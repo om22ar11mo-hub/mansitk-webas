@@ -44,30 +44,78 @@ export function VideoPlayer({
     return () => clearInterval(t);
   }, []);
 
-  // لو خرج من الصفحة أو حاول يصوّر — الشاشة تسود
+  // الحماية: الشاشة تسود بس في ٣ حالات — الطالب ساب التاب، أو حاول يعمل سكرين شوت،
+  // أو بدأ تسجيل شاشة. أي لمس/ضغط عادي جوه الصفحة (حتى جوه مشغل يوتيوب) مبيوقفش الفيديو.
   useEffect(() => {
     if (downloadable) return;
-    const hide = () => setHidden(true);
-    const show = () => setHidden(document.hidden);
+    let blurTimer: number | undefined;
+    let restoreTimer: number | undefined;
+
+    const hide = (restoreAfterMs = 0) => {
+      window.clearTimeout(restoreTimer);
+      setHidden(true);
+      if (restoreAfterMs) restoreTimer = window.setTimeout(() => setHidden(false), restoreAfterMs);
+    };
+    const show = () => {
+      window.clearTimeout(restoreTimer);
+      setHidden(false);
+    };
+
+    // سكرين شوت: PrintScreen أو Cmd+Shift+S / Ctrl+Shift+S
     const key = (e: KeyboardEvent) => {
-      if (e.key === "PrintScreen" || (e.metaKey && e.shiftKey)) {
-        setHidden(true);
+      const combo = e.shiftKey && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s";
+      if (e.key === "PrintScreen" || combo) {
+        hide(2500);
         void navigator.clipboard?.writeText("").catch(() => {});
-        setTimeout(() => setHidden(false), 2500);
       }
     };
-    const vis = () => setHidden(document.hidden);
-    window.addEventListener("blur", hide);
-    window.addEventListener("focus", show);
+
+    // ساب التاب أو رجع لها
+    const vis = () => {
+      if (document.hidden) hide();
+      else show();
+    };
+
+    // فقدان التركيز: بنتجاهله لو التركيز راح لمشغل جوه الصفحة نفسها (يوتيوب/فيسبوك)
+    const onBlur = () => {
+      window.clearTimeout(blurTimer);
+      blurTimer = window.setTimeout(() => {
+        const active = document.activeElement as HTMLElement | null;
+        const insidePlayer = !!active && !!boxRef.current && boxRef.current.contains(active);
+        if (document.hidden || insidePlayer) return;
+        if (!document.hasFocus()) hide();
+      }, 400);
+    };
+    const onFocus = () => {
+      window.clearTimeout(blurTimer);
+      if (!document.hidden) show();
+    };
+
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", vis);
     window.addEventListener("keyup", key);
     window.addEventListener("keydown", key);
+
+    // تسجيل الشاشة: أي محاولة getDisplayMedia بتوقف العرض
+    const md = navigator.mediaDevices;
+    const original = md?.getDisplayMedia?.bind(md);
+    if (md && original) {
+      md.getDisplayMedia = ((...args: Parameters<MediaDevices["getDisplayMedia"]>) => {
+        hide(4000);
+        return original(...args);
+      }) as MediaDevices["getDisplayMedia"];
+    }
+
     return () => {
-      window.removeEventListener("blur", hide);
-      window.removeEventListener("focus", show);
+      window.clearTimeout(blurTimer);
+      window.clearTimeout(restoreTimer);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", vis);
       window.removeEventListener("keyup", key);
       window.removeEventListener("keydown", key);
+      if (md && original) md.getDisplayMedia = original as MediaDevices["getDisplayMedia"];
     };
   }, [downloadable]);
 

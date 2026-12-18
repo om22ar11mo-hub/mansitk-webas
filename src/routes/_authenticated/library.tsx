@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { BOOK_TYPES, GRADES } from "@/lib/consts";
 import { TRACKS } from "@/lib/tracks";
+import { MATCH_THRESHOLD, scoreRow } from "@/lib/arabic-search";
 import {
   Select,
   SelectContent,
@@ -95,9 +96,11 @@ function Library() {
   useEffect(() => {
     if (defaultsApplied.current || !profile) return;
     defaultsApplied.current = true;
-    if (profile.grade) setGrade(profile.grade);
-    if (profile.track) setBookType(profile.track);
-    if (profile.study_path) setSection(profile.study_path);
+    // بنطبّق القيم بس لو فعلاً من القوايم المعروفة — أي قيمة قديمة/غريبة (زي «مشرف»)
+    // كانت بتخلي المكتبة فاضية تمامًا.
+    if (profile.grade && (GRADES as readonly string[]).includes(profile.grade)) setGrade(profile.grade);
+    if (profile.track && (BOOK_TYPES as readonly string[]).includes(profile.track)) setBookType(profile.track);
+    if (profile.study_path && SECTIONS.includes(profile.study_path)) setSection(profile.study_path);
   }, [profile]);
 
   // أي تغيير في فلتر أو بحث يرجّع العرض التدريجي لأول صفحة
@@ -126,19 +129,32 @@ function Library() {
   const subjectName = (id: string | null) =>
     (subjectRows ?? []).find((s) => s.id === id)?.name ?? null;
 
-  const books = (data ?? []).filter((b) => {
+  // بحث عربي ذكي: تطبيع + تشابه تقريبي (مش مطابقة حرفية)
+  const query = q.trim();
+  const scored = (data ?? []).map((b) => {
     const sName = subjectName(b.subject_id) || b.subject || "";
-    if (q.trim() && !`${b.title} ${b.subject} ${sName} ${b.material_type ?? ""} ${b.note ?? ""}`.includes(q.trim())) return false;
-    if (materialType !== "all" && (b.material_type ?? "كتاب") !== materialType) return false;
-    if (bookType !== "all" && b.book_type !== bookType) return false;
-    // الكتب المشتركة بين كل المسارات بتفضل ظاهرة مع أي مسار
-    if (section !== "all" && b.section !== section && b.section !== COMMON_SECTION) return false;
-    if (term !== "all" && b.term !== term) return false;
-    if (subjectId !== "all" && b.subject_id !== subjectId) return false;
-    // الكتب اللي لسه من غير صف بتفضل ظاهرة مع أي صف عشان ما تختفيش
-    if (grade !== "all" && b.grade !== grade && b.grade !== null) return false;
-    return true;
+    return {
+      b,
+      score: query ? scoreRow(query, [b.title, sName, b.material_type, b.note]) : 0,
+    };
   });
+
+  const books = scored
+    .filter(({ b, score }) => {
+      if (query && score < MATCH_THRESHOLD) return false;
+      if (materialType !== "all" && (b.material_type ?? "كتاب") !== materialType) return false;
+      if (bookType !== "all" && b.book_type !== bookType) return false;
+      // الكتب المشتركة بين كل المسارات بتفضل ظاهرة مع أي مسار
+      // نفس قاعدة الصف: الكتب اللي لسه من غير مسار بتفضل ظاهرة مع أي مسار
+      if (section !== "all" && b.section !== section && b.section !== COMMON_SECTION && b.section !== null) return false;
+      if (term !== "all" && b.term !== term) return false;
+      if (subjectId !== "all" && b.subject_id !== subjectId) return false;
+      // الكتب اللي لسه من غير صف بتفضل ظاهرة مع أي صف عشان ما تختفيش
+      if (grade !== "all" && b.grade !== grade && b.grade !== null) return false;
+      return true;
+    })
+    .sort((x, y) => (query ? y.score - x.score : 0))
+    .map(({ b }) => b);
 
   async function download(path: string, title: string, bookId: string) {
     const { url } = await getPlatformFileUrl({

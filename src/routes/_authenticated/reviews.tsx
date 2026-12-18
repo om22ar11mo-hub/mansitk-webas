@@ -8,6 +8,7 @@ import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { GRADES } from "@/lib/consts";
+import { MATCH_THRESHOLD, scoreRow } from "@/lib/arabic-search";
 import { TRACKS } from "@/lib/tracks";
 import { cn } from "@/lib/utils";
 import {
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/select";
 
 const SECONDARY_GRADES = GRADES;
+
 const COMMON_SECTION = "كل المسارات";
 const SECTIONS = [COMMON_SECTION, ...TRACKS.flatMap((t) => t.paths.map((p) => p.name))];
 const TERMS = ["الترم الأول", "الترم الثاني", "العام الدراسي كامل"] as const;
@@ -66,10 +68,15 @@ function ReviewsPage() {
     (data?.subjects ?? []).find((s) => s.id === id)?.name ?? null;
 
   const videos = useMemo(() => {
-    return (data?.videos ?? []).filter((v: any) => {
+    const query = q.trim();
+    const withScore = (data?.videos ?? []).map((v: any) => {
       const sName = subjectName(v.subject_id) || v.youtube_links?.subject || "";
       const tName = v.youtube_links?.name ?? "";
-      if (q.trim() && !`${v.title} ${sName} ${tName}`.includes(q.trim())) return false;
+      return { v, sName, tName, score: query ? scoreRow(query, [v.title, sName, tName]) : 0 };
+    });
+    return withScore
+      .filter(({ v, score }) => {
+      if (query && score < MATCH_THRESHOLD) return false;
       if (teacherId !== "all" && v.teacher_id !== teacherId) return false;
       if (grade !== "all" && v.grade !== grade && v.grade !== null) return false;
       if (subjectId !== "all" && v.subject_id !== subjectId) return false;
@@ -80,7 +87,9 @@ function ReviewsPage() {
         if (!v.year || v.year >= "2026/2027") return false;
       } else if (year !== "all" && v.year !== year) return false;
       return true;
-    });
+      })
+      .sort((a, b) => (query ? b.score - a.score : 0))
+      .map(({ v }) => v);
   }, [data, q, grade, subjectId, section, term, system, year, teacherId]);
 
   // أشهر المدرسين: أكتر اللي عندهم مراجعات على المنصة فعلًا
