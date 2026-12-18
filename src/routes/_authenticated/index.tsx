@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Search, FileText } from "lucide-react";
 import { useUnreadDMs } from "@/hooks/use-direct-messages";
+import { LazyAvatar } from "@/components/LazyAvatar";
 
 const COVER = "https://www.mansitk.workers.dev/og-image.png";
 
@@ -175,7 +176,7 @@ function Home() {
             <div key={t.id} className="flex min-w-0 flex-col items-center gap-2 rounded-lg bg-card p-3 text-center">
               <span className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-primary/25 text-xl font-bold text-primary">
                 {t.icon_url ? (
-                  <img src={t.icon_url} alt={t.subject} loading="lazy" className="size-full object-cover" />
+                  <LazyAvatar src={t.icon_url} alt={t.subject} />
                 ) : (
                   t.name.replace("مستر", "").trim()[0]
                 )}

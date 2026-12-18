@@ -6,6 +6,7 @@ import { AppShell, EmptyState } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { logActivity } from "@/lib/activity";
+import { LazyAvatar } from "@/components/LazyAvatar";
 
 export const Route = createFileRoute("/_authenticated/teachers/")({
   head: () => ({
@@ -55,7 +56,7 @@ function Teachers() {
               >
                 <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/20 text-xl font-extrabold text-primary">
                   {t.icon_url ? (
-                    <img src={t.icon_url} alt={t.subject} loading="lazy" className="size-full object-cover" />
+                    <LazyAvatar src={t.icon_url} alt={t.subject} />
                   ) : (
                     t.name.replace("مستر", "").trim()[0]
                   )}

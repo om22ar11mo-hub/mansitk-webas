@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { MaterialLink } from "@/components/MaterialLink";
+import { LazyAvatar } from "@/components/LazyAvatar";
 
 export const Route = createFileRoute("/_authenticated/teachers/$teacherId")({
   head: () => ({
@@ -47,7 +48,7 @@ function TeacherDetail() {
     <AppShell>
       <div className="mb-6 flex items-center gap-4">
         <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/20 text-3xl font-extrabold text-primary">
-          {teacher.icon_url ? <img src={teacher.icon_url} alt={teacher.subject} className="size-full object-cover" /> : teacher.icon || teacher.name[0]}
+          {teacher.icon_url ? <LazyAvatar src={teacher.icon_url} alt={teacher.subject} /> : teacher.icon || teacher.name[0]}
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-extrabold">{teacher.name}</h2>

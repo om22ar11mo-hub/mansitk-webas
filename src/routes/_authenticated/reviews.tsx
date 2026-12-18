@@ -11,6 +11,7 @@ import { GRADES } from "@/lib/consts";
 import { MATCH_THRESHOLD, scoreRow } from "@/lib/arabic-search";
 import { TRACKS } from "@/lib/tracks";
 import { cn } from "@/lib/utils";
+import { LazyAvatar } from "@/components/LazyAvatar";
 import {
   Select,
   SelectContent,
@@ -166,7 +167,7 @@ function ReviewsPage() {
                 >
                   <span className="mx-auto flex size-14 items-center justify-center overflow-hidden rounded-full border-2 border-primary/20 bg-primary/10 text-lg font-extrabold text-primary">
                     {t.icon_url ? (
-                      <img src={t.icon_url} alt={t.name} loading="lazy" className="size-full object-cover" />
+                      <LazyAvatar src={t.icon_url} alt={t.name} />
                     ) : (
                       (t.name?.[0] ?? "؟")
                     )}
