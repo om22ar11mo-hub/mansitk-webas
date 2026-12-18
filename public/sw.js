@@ -3,7 +3,7 @@
    - ممنوع كاش لأي صفحة أدمن أو أي مسار API أو طلبات المصادقة.
    - ملفات الطالب اللي حمّلها بتتخزن في كاش منفصل (mansitk-books) وعمرها ما تتمسح عند التحديث.
 */
-const VERSION = "v2";
+const VERSION = "v3";
 const SHELL = `mansitk-shell-${VERSION}`;
 const BOOKS = "mansitk-books"; // بيانات المستخدم — مبنمسحهاش أبدًا
 const PRECACHE = [
@@ -88,4 +88,42 @@ self.addEventListener("fetch", (event) => {
   ) {
     event.respondWith(cacheFirst(request));
   }
+});
+
+// ---- إشعارات ----
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data ? event.data.text() : "" };
+  }
+  const title = payload.title || "منصتك";
+  const options = {
+    body: payload.body || "عندك جديد على منصتك",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    dir: "rtl",
+    lang: "ar",
+    data: { url: payload.url || "/" },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil(
+    (async () => {
+      const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of clientList) {
+        if (client.url.includes(self.location.origin)) {
+          await client.focus();
+          if ("navigate" in client) await client.navigate(target).catch(() => undefined);
+          return;
+        }
+      }
+      await self.clients.openWindow(target);
+    })(),
+  );
 });

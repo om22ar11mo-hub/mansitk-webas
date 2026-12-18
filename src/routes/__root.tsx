@@ -192,6 +192,7 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="ar" dir="rtl" className="dark">
       <head>
         <HeadContent />
+
         <style dangerouslySetInnerHTML={{ __html: BOOT_CSS }} />
       </head>
       <body>
