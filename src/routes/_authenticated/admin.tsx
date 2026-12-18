@@ -690,7 +690,7 @@ function Admin() {
   <TabsTrigger value="ai_usage" className="shrink-0 px-3">استخدام الـ AI 🤖</TabsTrigger>
             <TabsTrigger value="chat" className="shrink-0 px-3">الدردشة</TabsTrigger>
             <TabsTrigger value="resets" className="shrink-0 px-3">
-              كلمات السر{openResets.length ? ` (${openResets.length})` : ""}
+              استرجاع كلمة السر{openResets.length ? ` (${openResets.length})` : ""}
             </TabsTrigger>
             <TabsTrigger value="log" className="shrink-0 px-3">السجل</TabsTrigger>
           </TabsList>
