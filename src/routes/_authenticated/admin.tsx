@@ -40,6 +40,7 @@ import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip } from "lucide-
 import { TRACKS, trackLabel, tracksForGrade, sectionsForType } from "@/lib/tracks";
 import { AdminQuizzes, AdminDirectMessages, AdminProgress, AdminAiUsage, AdminAiAssistantBox } from "@/components/AdminExtras";
 import { AdminReviews, BooksStats } from "@/components/AdminReviews";
+import { AdminBookEvents } from "@/components/AdminBookEvents";
 
 
 
@@ -658,6 +659,7 @@ function Admin() {
             <TabsTrigger value="courses" className="shrink-0 px-3">الكورسات</TabsTrigger>
             <TabsTrigger value="quizzes" className="shrink-0 px-3">الامتحانات</TabsTrigger>
             <TabsTrigger value="progress" className="shrink-0 px-3">المتابعة</TabsTrigger>
+            <TabsTrigger value="book_stats" className="shrink-0 px-3">إحصائيات الكتب 📈</TabsTrigger>
           <TabsTrigger value="dms" className="shrink-0 px-3">
   رسايل الطلاب
 </TabsTrigger>
@@ -1921,6 +1923,7 @@ function Admin() {
 </TabsContent>
 
  <TabsContent value="progress"><AdminProgress /></TabsContent>
+        <TabsContent value="book_stats"><AdminBookEvents /></TabsContent>
         <TabsContent value="dms"><AdminDirectMessages /></TabsContent>
         <TabsContent value="ai_usage"><AdminAiUsage /></TabsContent>
 

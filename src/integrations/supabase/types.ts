@@ -125,6 +125,33 @@ export type Database = {
         }
         Relationships: []
       }
+      book_events: {
+        Row: {
+          book_id: string
+          created_at: string
+          event_type: string
+          id: string
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          book_id: string
+          created_at?: string
+          event_type: string
+          id?: string
+          session_id?: string
+          user_id: string
+        }
+        Update: {
+          book_id?: string
+          created_at?: string
+          event_type?: string
+          id?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       books: {
         Row: {
           book_type: string
