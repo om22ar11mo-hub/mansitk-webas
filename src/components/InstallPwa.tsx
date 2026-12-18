@@ -169,9 +169,21 @@ function AndroidSteps() {
           <Download className="size-6" />
         </span>
         <div>
-          <p className="text-sm font-extrabold">٢. اختار «تثبيت التطبيق»</p>
+          <p className="text-sm font-extrabold">٢. اختار «تثبيت التطبيق» / «Install app»</p>
           <p className="text-[11px] leading-5 text-muted-foreground">
-            أو «إضافة إلى الشاشة الرئيسية» حسب المتصفح.
+            مش «إضافة إلى الشاشة الرئيسية» — دي بتعمل اختصار بس، ويفتح في المتصفح.
+          </p>
+        </div>
+      </li>
+      <li className="flex items-start gap-3 rounded-xl bg-surface p-3">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+          <CheckCircle2 className="size-6" />
+        </span>
+        <div>
+          <p className="text-sm font-extrabold">٣. افتحه من الأيقونة</p>
+          <p className="text-[11px] leading-5 text-muted-foreground">
+            هيفتح لوحده من غير شريط المتصفح. لو مش لاقي «تثبيت التطبيق» في القائمة، دوّر على أيقونة
+            التثبيت جنب عنوان الموقع فوق.
           </p>
         </div>
       </li>
@@ -313,7 +325,7 @@ export function InstallButton({
   );
 }
 
-const TIP_KEY = "mansitk_pwa_tip_v1";
+const TIP_KEY = "mansitk_pwa_tip_v2";
 
 /**
  * رسالة تعريف مرة واحدة بس: بتظهر لأول مرة، ولو المستخدم قفلها أو ثبّت التطبيق
@@ -347,10 +359,11 @@ export function PwaTip() {
 
   return (
     <div className="mx-4 mt-3 rounded-2xl border border-primary/30 bg-primary/10 p-3 text-sm">
-      <p className="font-bold text-foreground">📲 منصتك بقت تطبيق</p>
+      <p className="font-bold text-foreground">📲 إنت فاتحه في المتصفح</p>
       <p className="mt-1 text-xs leading-6 text-muted-foreground">
-        دوس «ثبّت التطبيق» فوق، وبعدها من المكتبة دوس «حفظ» على أي كتاب — هيفتح معاك من غير
-        إنترنت.
+        ثبّته عشان يفتح كتطبيق من غير شريط المتصفح: دوس «ثبّت التطبيق» فوق. ومتختارش «إضافة إلى
+        الشاشة الرئيسية» — دي بتعمل اختصار بس. وبعد التثبيت دوس «حفظ» على أي كتاب في المكتبة عشان
+        يفتح من غير إنترنت.
       </p>
       <div className="mt-2 flex gap-2">
         <Button size="sm" variant="secondary" onClick={dismiss}>
