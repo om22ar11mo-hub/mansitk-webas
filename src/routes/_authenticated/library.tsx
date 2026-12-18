@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { FileText, Download, BookOpen } from "lucide-react";
+import { FileText, Download, BookOpen, HardDrive, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { countBookDownload } from "@/lib/book-stats";
 import { getPlatformFileUrl } from "@/lib/api/storage.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { fetchAllRows } from "@/lib/fetch-all";
+import { isBookSaved, listSavedBooks, saveBook } from "@/lib/offline-books";
 import { BOOK_TYPES, GRADES } from "@/lib/consts";
 import { TRACKS } from "@/lib/tracks";
 import { MATCH_THRESHOLD, scoreRow } from "@/lib/arabic-search";
@@ -70,7 +71,7 @@ function Library() {
         supabase
           .from("books")
           .select(
-            "id, title, subject, grade, term, material_type, note, slug, pages, view_count, download_count, book_type, section, subject_id, created_at",
+            "id, title, subject, grade, term, material_type, note, slug, pages, view_count, download_count, book_type, section, subject_id, created_at, file_url",
           )
           .order("view_count", { ascending: false })
           .order("download_count", { ascending: false })
@@ -172,10 +173,48 @@ function Library() {
     void countBookDownload(bookId);
   }
 
+  // الكتب المحفوظة على الجهاز (تفتح أوفلاين)
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [savingId, setSavingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    void listSavedBooks().then((rows) => setSavedIds(rows.map((r) => r.bookId)));
+  }, []);
+
+  async function saveOffline(path: string, title: string, bookId: string) {
+    if (savedIds.includes(bookId)) return;
+    setSavingId(bookId);
+    const t = toast.loading("بننزّل الكتاب على جهازك…");
+    try {
+      const { url } = await getPlatformFileUrl({
+        data: { key: path, expiresInSeconds: 60 * 60 },
+      });
+      if (!url) throw new Error("no url");
+      await saveBook(bookId, title, url, (loaded, total) => {
+        if (total) toast.loading(`بننزّل ${Math.round((loaded / total) * 100)}%`, { id: t });
+      });
+      const ok = await isBookSaved(bookId);
+      if (ok) setSavedIds((prev) => [...prev, bookId]);
+      toast.success("الكتاب بقى على جهازك — يفتح من غير نت", { id: t });
+    } catch (e) {
+      console.error("save offline failed", e);
+      toast.error("تعذّر حفظ الكتاب على الجهاز", { id: t });
+    } finally {
+      setSavingId(null);
+    }
+  }
+
 
   return (
     <AppShell>
-      <SectionTitle icon="📚" title="مكتبة الملفات" />
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <SectionTitle icon="📚" title="مكتبة الملفات" />
+        <Button asChild variant="secondary" size="sm">
+          <Link to="/offline">
+            <HardDrive className="size-4" /> اللي حمّلته
+          </Link>
+        </Button>
+      </div>
       <Input
         value={q}
         onChange={(e) => setQ(e.target.value)}
@@ -315,7 +354,7 @@ function Library() {
                   </p>
                 </div>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="mt-3 grid grid-cols-3 gap-2">
                 <Button asChild>
                   <Link to="/read/$bookId" params={{ bookId: b.id }}>
                     <BookOpen className="size-4" /> قراءة
@@ -323,6 +362,21 @@ function Library() {
                 </Button>
                 <Button variant="secondary" onClick={() => download(b.file_url, b.title, b.id)}>
                   <Download className="size-4" /> تحميل
+                </Button>
+                <Button
+                  variant={savedIds.includes(b.id) ? "ghost" : "secondary"}
+                  disabled={savingId === b.id}
+                  onClick={() => void saveOffline(b.file_url, b.title, b.id)}
+                >
+                  {savedIds.includes(b.id) ? (
+                    <>
+                      <CheckCircle2 className="size-4 text-success" /> محفوظ
+                    </>
+                  ) : (
+                    <>
+                      <HardDrive className="size-4" /> حفظ
+                    </>
+                  )}
                 </Button>
               </div>
             </div>

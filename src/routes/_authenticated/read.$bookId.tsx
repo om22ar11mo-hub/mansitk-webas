@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowRight, Download, ExternalLink } from "lucide-react";
+import { ArrowRight, Download, ExternalLink, HardDrive, CheckCircle2, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,13 @@ import { logActivity } from "@/lib/activity";
 import { PdfViewer } from "@/components/PdfViewer";
 import { countBookView, countBookDownload } from "@/lib/book-stats";
 import { getPlatformFileUrl } from "@/lib/api/storage.functions";
+import {
+  deleteSavedBook,
+  formatBytes,
+  getSavedObjectUrl,
+  isBookSaved,
+  saveBook,
+} from "@/lib/offline-books";
 
 export const Route = createFileRoute("/_authenticated/read/$bookId")({
   head: () => ({
@@ -73,6 +80,57 @@ function Reader() {
     void countBookDownload(data.book.id);
   }
 
+  // ---- نسخة على الجهاز (تفتح من غير نت) ----
+  const [saved, setSaved] = useState(false);
+  const [savedSize, setSavedSize] = useState(0);
+  const [offlineUrl, setOfflineUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const has = await isBookSaved(bookId);
+      if (cancelled) return;
+      setSaved(has);
+      if (has) {
+        const url = await getSavedObjectUrl(bookId);
+        if (!cancelled && url) setOfflineUrl(url);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [bookId]);
+
+  async function saveOffline() {
+    if (!data) return;
+    setBusy(true);
+    const t = toast.loading("بننزّل الكتاب على جهازك…");
+    try {
+      const row = await saveBook(data.book.id, data.book.title, data.url, (loaded, total) => {
+        if (total) toast.loading(`بننزّل ${Math.round((loaded / total) * 100)}%`, { id: t });
+      });
+      setSaved(true);
+      setSavedSize(row.size);
+      const url = await getSavedObjectUrl(bookId);
+      if (url) setOfflineUrl(url);
+      toast.success("بقى على جهازك — يفتح من غير نت", { id: t });
+    } catch {
+      toast.error("تعذّر حفظ الكتاب على الجهاز", { id: t });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeOffline() {
+    await deleteSavedBook(bookId);
+    setSaved(false);
+    setSavedSize(0);
+    if (offlineUrl) URL.revokeObjectURL(offlineUrl);
+    setOfflineUrl(null);
+    toast.success("اتمسح من الجهاز");
+  }
+
   return (
     <AppShell>
       <Button asChild variant="secondary" size="sm" className="mb-3">
@@ -92,22 +150,37 @@ function Reader() {
           <div className="rounded-2xl bg-card p-4 shadow-card">
             <h1 className="text-lg font-extrabold">{data.book.title}</h1>
             <p className="text-xs text-muted-foreground">{data.book.subject}</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-3 gap-2">
               <Button onClick={download}>
                 <Download className="size-4" /> تحميل
               </Button>
+              {saved ? (
+                <Button variant="ghost" onClick={() => void removeOffline()} disabled={busy}>
+                  <Trash2 className="size-4" /> مسح من الجهاز
+                </Button>
+              ) : (
+                <Button variant="secondary" onClick={() => void saveOffline()} disabled={busy}>
+                  <HardDrive className="size-4" /> حفظ للجهاز
+                </Button>
+              )}
               <Button variant="secondary" asChild>
-                <a href={data.url} target="_blank" rel="noreferrer">
-                  <ExternalLink className="size-4" /> فتح بملء الشاشة
+                <a href={offlineUrl ?? data.url} target="_blank" rel="noreferrer">
+                  <ExternalLink className="size-4" /> ملء الشاشة
                 </a>
               </Button>
             </div>
+            {saved && (
+              <p className="mt-2 flex items-center gap-1 text-[11px] font-bold text-success">
+                <CheckCircle2 className="size-3.5" /> محفوظ على جهازك
+                {savedSize ? ` · ${formatBytes(savedSize)}` : ""} — يفتح من غير إنترنت
+              </p>
+            )}
             <p className="mt-2 text-[11px] text-muted-foreground">
               الكتاب بيتعرض هنا جوه المنصة، ولو حبيت تقرأه بملء الشاشة أو تحمّله استخدم الأزرار فوق.
             </p>
           </div>
 
-          <PdfViewer url={data.url} />
+          <PdfViewer url={offlineUrl ?? data.url} />
         </div>
       )}
     </AppShell>

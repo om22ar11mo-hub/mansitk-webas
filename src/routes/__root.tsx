@@ -17,6 +17,20 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { Toaster } from "@/components/ui/sonner";
 
 
+/** بيسجّل الـservice worker (بيشتغل مع manifest عشان التطبيق يتثبت ويفتح أوفلاين). */
+function PwaSetup() {
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    if (location.hostname === "localhost" || location.protocol !== "https:") return;
+    const register = () => {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined);
+    };
+    if (document.readyState === "complete") register();
+    else window.addEventListener("load", register, { once: true });
+  }, []);
+  return null;
+}
+
 function NotFoundComponent() {
   useEffect(() => {
     const p = window.location.pathname.replace(/\/+$/, "");
@@ -85,6 +99,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
           meta: [
       { charSet: "utf-8" },
+      { name: "theme-color", content: "#2f6bf5" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "منصتك" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      { name: "mobile-web-app-capable", content: "yes" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "google-site-verification", content: "FBkauS7ZjoWwER_2O-eZr-ocyG25x-v011NdDj0d0I8" },
       { title: "منصتك | www.mansitk.workers.dev" },
@@ -113,6 +132,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],  
     links: [
       { rel: "canonical", href: "https://www.mansitk.workers.dev" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "stylesheet", href: appCss },
       // Cairo is self-hosted (public/fonts) — no request to fonts.googleapis.com/gstatic.com.
       { rel: "preload", href: "/fonts/cairo-arabic.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
@@ -175,6 +196,7 @@ function RootShell({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
+        <PwaSetup />
         <Scripts />
       </body>
     </html>
