@@ -5,7 +5,7 @@
    - قشرة التطبيق (HTML + JS + CSS) بتتخزن عند التثبيت، مش عند أول زيارة،
      عشان التطبيق يفتح من غير نت زي أي تطبيق متثبت.
 */
-const VERSION = "v5";
+const VERSION = "v8";
 const SHELL = `mansitk-shell-${VERSION}`;
 const BOOKS = "mansitk-books"; // بيانات المستخدم — مبنمسحهاش أبدًا
 const SHELL_HTML = "/__shell.html"; // نسخة HTML للتطبيق كله لما الصفحة المطلوبة مش متخزنة
@@ -18,9 +18,9 @@ const PRECACHE = [
   "/apple-touch-icon.png",
 ];
 // الصفحات الأساسية اللي بنجهّزها بعد التثبيت
-const WARM = ["/", "/library", "/account", "/offline"];
+const WARM = ["/", "/library", "/account", "/offline", "/admin"];
 // مسارات ممنوع تتكاش نهائيًا
-const NEVER = [/^\/api\//, /^\/admin/, /^\/auth/, /^\/reset-password/, /^\/sw\.js$/, /^\/mcp/, /^\/\.well-known/];
+const NEVER = [/^\/api\//, /^\/auth/, /^\/reset-password/, /^\/sw\.js$/, /^\/mcp/, /^\/\.well-known/];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -48,6 +48,25 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => {
   const data = event.data;
   if (data === "SKIP_WAITING") self.skipWaiting();
+  if (data && data.type === "CACHE_URLS" && Array.isArray(data.urls)) {
+    event.waitUntil(
+      caches.open(SHELL).then(async (cache) => {
+        for (const u of data.urls.slice(0, 120)) {
+          try {
+            const url = new URL(u, self.location.origin);
+            if (url.origin !== self.location.origin) continue;
+            if (isNever(url.pathname)) continue;
+            const hit = await cache.match(url.pathname);
+            if (hit) continue;
+            const res = await fetch(url.pathname, { credentials: "include" });
+            if (res && res.ok && res.type === "basic") await cache.put(url.pathname, res.clone());
+          } catch {
+            /* نكمل الباقي */
+          }
+        }
+      }),
+    );
+  }
   if (data && data.type === "WARM_SHELL") {
     event.waitUntil(caches.open(SHELL).then((c) => warmShell(c)).catch(() => undefined));
   }
@@ -148,6 +167,17 @@ self.addEventListener("fetch", (event) => {
   ) {
     event.respondWith(cacheFirst(request));
   }
+});
+
+// ---- طابور الرفع: لما المتصفح يقول إن النت رجع ----
+self.addEventListener("sync", (event) => {
+  if (event.tag !== "mansitk-uploads") return;
+  event.waitUntil(
+    (async () => {
+      const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of clientList) client.postMessage({ type: "FLUSH_UPLOADS" });
+    })(),
+  );
 });
 
 // ---- إشعارات ----

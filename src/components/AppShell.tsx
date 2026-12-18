@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { SUPPORT_WHATSAPP } from "@/lib/consts";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 // Both are dialogs that are closed on load. Loading them lazily keeps the Radix
@@ -70,6 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Suspense>
         )}
       <InAppBanner />
+      <OfflineBanner />
 
       <header className="sticky top-0 z-30 bg-header-gradient px-4 py-3 shadow-card">
         <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
@@ -253,6 +254,28 @@ export function EmptyState({ text }: { text: string }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-12 text-center text-muted-foreground">
       <p className="text-sm font-medium">{text}</p>
+    </div>
+  );
+}
+
+
+/** شريط صغير بيقول إن مفيش نت — الشاشة شغالة بآخر نسخة محفوظة. */
+export function OfflineBanner() {
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const sync = () => setOnline(navigator.onLine);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
+  }, []);
+  if (online) return null;
+  return (
+    <div className="mx-4 mt-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-center text-[11px] text-amber-200">
+      مفيش نت دلوقتي — بتشوف آخر نسخة محفوظة. أول ما الاتصال يرجع هيتحدث لوحده.
     </div>
   );
 }

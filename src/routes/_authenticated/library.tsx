@@ -11,7 +11,8 @@ import { countBookDownload } from "@/lib/book-stats";
 import { getPlatformFileUrl } from "@/lib/api/storage.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { fetchAllRows } from "@/lib/fetch-all";
-import { isBookSaved, listSavedBooks, saveBook } from "@/lib/offline-books";
+import { isBookSaved, saveBook } from "@/lib/offline-books";
+import { useSavedBooks } from "@/hooks/use-saved-books";
 import { BOOK_TYPES, GRADES } from "@/lib/consts";
 import { TRACKS } from "@/lib/tracks";
 import { MATCH_THRESHOLD, scoreRow } from "@/lib/arabic-search";
@@ -197,16 +198,15 @@ function Library() {
     void countBookDownload(bookId);
   }
 
-  // الكتب المحفوظة على الجهاز (تفتح أوفلاين)
-  const [savedIds, setSavedIds] = useState<string[]>([]);
+  // الكتب المحفوظة على الجهاز (تفتح أوفلاين) — الحالة بتتقرأ من الملفات نفسها
+  const { ids: savedIds, isSaved, refresh: refreshSaved } = useSavedBooks();
   const [savingId, setSavingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    void listSavedBooks().then((rows) => setSavedIds(rows.map((r) => r.bookId)));
-  }, []);
-
   async function saveOffline(path: string, title: string, bookId: string) {
-    if (savedIds.includes(bookId)) return;
+    if (isSaved(bookId)) {
+      toast.success("الكتاب ده محفوظ عندك بالفعل");
+      return;
+    }
     setSavingId(bookId);
     const t = toast.loading("بننزّل الكتاب على جهازك…");
     try {
@@ -218,7 +218,7 @@ function Library() {
         if (total) toast.loading(`بننزّل ${Math.round((loaded / total) * 100)}%`, { id: t });
       });
       const ok = await isBookSaved(bookId);
-      if (ok) setSavedIds((prev) => [...prev, bookId]);
+      if (ok) await refreshSaved();
       toast.success("الكتاب بقى على جهازك — يفتح من غير نت", { id: t });
     } catch (e) {
       console.error("save offline failed", e);

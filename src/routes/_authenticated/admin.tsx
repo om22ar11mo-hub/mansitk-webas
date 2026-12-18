@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,6 +33,16 @@ import { logActivity } from "@/lib/activity";
 import { GRADES, SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL, bookTypesForGrade } from "@/lib/consts";
 import { passwordError } from "@/lib/password";
 import { uploadWithProgress, safeFileName } from "@/lib/upload";
+import {
+  enqueueUpload,
+  flushUploads,
+  listUploads,
+  removeUpload,
+  requestBackgroundSync,
+  type QueuedUpload,
+} from "@/lib/upload-queue";
+import { useAutoDraft, clearDraft } from "@/lib/form-draft";
+import { saveFileDraft, readFileDraft, clearFileDraft } from "@/lib/file-drafts";
 import { deletePlatformFile } from "@/lib/api/storage.functions";
 
 import { humanDuration } from "@/lib/page-names";
@@ -293,29 +303,135 @@ function Admin() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
 
+  // ---- مسودة فورم الكتاب + طابور الرفع (يشتغل من غير نت)
+  const BOOK_DRAFT = "admin-book-upload";
+  const BOOK_FILE_DRAFT = "admin-book-file";
+  useAutoDraft(
+    BOOK_DRAFT,
+    { title, subject, bookGrade, bookType },
+    (saved) => {
+      if (typeof saved.title === "string") setTitle(saved.title);
+      if (typeof saved.subject === "string") setSubject(saved.subject);
+      if (typeof saved.bookGrade === "string") setBookGrade(saved.bookGrade);
+      if (typeof saved.bookType === "string") setBookType(saved.bookType);
+    },
+  );
+
+  const [queue, setQueue] = useState<QueuedUpload[]>([]);
+  const refreshQueue = useCallback(async () => {
+    setQueue(await listUploads());
+  }, []);
+
+  const flushQueue = useCallback(async () => {
+    const res = await flushUploads(async (item) => {
+      await uploadWithProgress(item.bucket, item.path, item.blob, () => undefined);
+      if (item.kind === "book") {
+        const { error } = await supabase.from("books").insert(item.payload as never);
+        if (error) throw new Error(error.message);
+        if (user) await logActivity(user.id, "رفع كتاب", String(item.payload.title ?? ""));
+      }
+    });
+    if (res.uploaded > 0) {
+      toast.success(`اترفع ${res.uploaded} ملف من اللي كان مستني النت ✅`);
+      void qc.invalidateQueries({ queryKey: ["admin", "books"] });
+      void qc.invalidateQueries({ queryKey: ["books"] });
+    }
+    void refreshQueue();
+  }, [user, qc, refreshQueue]);
+
+  // تحديث دوري في الخلفية: كل ٤٥ ثانية والأدمن فاتح وعلى النت،
+  // عشان آخر نسخة محفوظة تبقى آخر حالة حقيقية. من غير ما الشاشة تتحرك.
+  useEffect(() => {
+    const tick = () => {
+      if (!navigator.onLine) return;
+      if (document.visibilityState !== "visible") return;
+      void qc.refetchQueries({ queryKey: ["admin"], type: "active" });
+    };
+    const id = window.setInterval(tick, 45000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [qc]);
+
+  useEffect(() => {
+    void refreshQueue();
+    void readFileDraft(BOOK_FILE_DRAFT).then((f) => {
+      if (f) setFile(f);
+    });
+    if (navigator.onLine) void flushQueue();
+    const onOnline = () => void flushQueue();
+    const onSwMessage = (e: MessageEvent) => {
+      if (e.data && e.data.type === "FLUSH_UPLOADS") void flushQueue();
+    };
+    window.addEventListener("online", onOnline);
+    navigator.serviceWorker?.addEventListener("message", onSwMessage);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      navigator.serviceWorker?.removeEventListener("message", onSwMessage);
+    };
+    // مرة واحدة عند فتح لوحة التحكم
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function uploadBook(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim() || !subject.trim() || !file || !user) {
       toast.error("اسم الكتاب والمادة والملف مطلوبة");
       return;
     }
+    const path = safeFileName(file.name);
+    const row = {
+      title: title.trim(),
+      subject: subject.trim(),
+      file_url: path,
+      created_by: user.id,
+      grade: bookGrade === "none" ? null : bookGrade,
+      book_type: bookType,
+    };
+
+    // من غير نت: الملف وبياناته بيتحفظوا على الجهاز ويترفعوا أول ما النت يرجع
+    if (!navigator.onLine) {
+      try {
+        await enqueueUpload({
+          kind: "book",
+          bucket: "books",
+          path,
+          file,
+          fileName: file.name,
+          payload: row as unknown as Record<string, unknown>,
+        });
+        await requestBackgroundSync();
+        clearDraft(BOOK_DRAFT);
+        await clearFileDraft(BOOK_FILE_DRAFT);
+        setTitle("");
+        setSubject("");
+        setFile(null);
+        setBookGrade("none");
+        setBookType("عام");
+        toast.success("مفيش نت — الكتاب اتحفظ على جهازك وهيرتفع لوحده أول ما النت يرجع");
+        void refreshQueue();
+      } catch (err) {
+        toast.error(errorText(err, "تعذّر حفظ الكتاب على الجهاز"));
+      }
+      return;
+    }
+
     setBusy(true);
     setProgress(0);
     try {
-      const path = safeFileName(file.name);
       await uploadWithProgress("books", path, file, setProgress);
 
-      const { error } = await supabase.from("books").insert({
-        title: title.trim(),
-        subject: subject.trim(),
-        file_url: path,
-        created_by: user.id,
-        grade: bookGrade === "none" ? null : bookGrade,
-        book_type: bookType,
-      });
+      const { error } = await supabase.from("books").insert(row);
       if (error) throw new Error(error.message);
 
       await logActivity(user.id, "رفع كتاب", title.trim());
+      clearDraft(BOOK_DRAFT);
+      await clearFileDraft(BOOK_FILE_DRAFT);
       setTitle("");
       setSubject("");
       setFile(null);
@@ -752,7 +868,12 @@ function Admin() {
                 type="file"
                 accept="application/pdf"
                 className="hidden"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => {
+                  const picked = e.target.files?.[0] ?? null;
+                  setFile(picked);
+                  if (picked) void saveFileDraft(BOOK_FILE_DRAFT, picked);
+                  else void clearFileDraft(BOOK_FILE_DRAFT);
+                }}
               />
             </label>
             {progress !== null && (
@@ -771,7 +892,56 @@ function Admin() {
             <Button type="submit" disabled={busy} className="w-full bg-success text-success-foreground hover:bg-success/90">
               {busy ? "جاري الرفع…" : "رفع الكتاب"}
             </Button>
+            <button
+              type="button"
+              className="w-full text-center text-[11px] text-muted-foreground underline"
+              onClick={async () => {
+                clearDraft(BOOK_DRAFT);
+                await clearFileDraft(BOOK_FILE_DRAFT);
+                setTitle("");
+                setSubject("");
+                setFile(null);
+                setBookGrade("none");
+                setBookType("عام");
+                toast.success("اتمسحت المسودة");
+              }}
+            >
+              امسح المسودة
+            </button>
           </form>
+
+          {queue.length > 0 && (
+            <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
+              <p className="text-sm font-extrabold">📥 طابور الرفع</p>
+              <p className="text-[11px] text-muted-foreground">
+                الملفات دي اتحفظت على جهازك وهتترفع لوحدها أول ما النت يرجع.
+              </p>
+              {queue.map((q) => (
+                <div key={q.id} className="flex items-center justify-between gap-2 rounded-xl bg-surface p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold">{q.fileName}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {q.status === "done"
+                        ? "اترفع ✅"
+                        : q.status === "uploading"
+                          ? "بيترفع دلوقتي…"
+                          : q.status === "error"
+                            ? `فشل: ${q.error ?? "خطأ"}`
+                            : "مستني النت ⏳"}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <Button size="sm" variant="secondary" onClick={() => void flushQueue()}>
+                      جرّب
+                    </Button>
+                    <Button size="sm" variant="destructive" onClick={() => void removeUpload(q.id).then(refreshQueue)}>
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="space-y-2">
             {(books.data ?? []).map((b) => (

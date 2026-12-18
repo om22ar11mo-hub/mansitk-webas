@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useAutoDraft, clearDraft } from "@/lib/form-draft";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -59,6 +60,28 @@ function AuthPage() {
   const [studyPath, setStudyPath] = useState("");
   const [elective, setElective] = useState("");
   const [pass, setPass] = useState("");
+
+  // مسودة الدخول والتسجيل: بترجع بعد refresh، ومن غير كلمات السر أبدًا.
+  useAutoDraft(
+    "auth-login",
+    { loginPhone },
+    (saved) => {
+      if (typeof saved.loginPhone === "string") setLoginPhone(saved.loginPhone);
+    },
+  );
+  useAutoDraft(
+    "auth-signup",
+    { name, phone, grade, track, studyPath, elective },
+    (saved) => {
+      if (typeof saved.name === "string") setName(saved.name);
+      if (typeof saved.phone === "string") setPhone(saved.phone);
+      if (typeof saved.grade === "string") setGrade(saved.grade);
+      if (typeof saved.track === "string") setTrack(saved.track);
+      if (typeof saved.studyPath === "string") setStudyPath(saved.studyPath);
+      if (typeof saved.elective === "string") setElective(saved.elective);
+    },
+    ["pass", "loginPass"],
+  );
 
 
   // forgot password
@@ -204,6 +227,7 @@ function AuthPage() {
             });
             if (!retry.error) {
               setBusy(false);
+              clearDraft("auth-signup");
               toast.success("تمام يا بطل، حسابك اتعمل ✅");
               navigate({ to: "/" });
               return;

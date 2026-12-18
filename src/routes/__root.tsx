@@ -1,5 +1,6 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import { attachQueryPersistence, hydrateAllQueries } from "@/lib/query-persist";
 import {
   Outlet,
   Link,
@@ -17,14 +18,48 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { Toaster } from "@/components/ui/sonner";
 
 
+/** بيفتح آخر نسخة محفوظة من بيانات الشاشات، وبيحفظ كل نتيجة ناجحة. */
+function OfflineDataSetup() {
+  const qc = useQueryClient();
+  useEffect(() => {
+    hydrateAllQueries(qc);
+    return attachQueryPersistence(qc);
+  }, [qc]);
+  return null;
+}
+
 /** بيسجّل الـservice worker (بيشتغل مع manifest عشان التطبيق يتثبت ويفتح أوفلاين). */
 function PwaSetup() {
   useEffect(() => {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     if (location.hostname === "localhost" || location.protocol !== "https:") return;
+    // بنخزّن الملفات اللي الصفحة حملتها فعلاً (chunks)، عشان الصفحة تفتح أوفلاين
+    const cacheLoadedAssets = () => {
+      const urls = performance
+        .getEntriesByType("resource")
+        .map((e) => e.name)
+        .filter((u) => u.includes("/assets/") || u.includes("/fonts/"))
+        .map((u) => {
+          try {
+            const parsed = new URL(u);
+            return parsed.origin === location.origin ? parsed.pathname : "";
+          } catch {
+            return "";
+          }
+        })
+        .filter(Boolean);
+      if (urls.length === 0) return;
+      navigator.serviceWorker.ready
+        .then((reg) => reg.active?.postMessage({ type: "CACHE_URLS", urls: [...new Set(urls)] }))
+        .catch(() => undefined);
+    };
     const warm = () => {
       navigator.serviceWorker.ready
-        .then((reg) => reg.active?.postMessage({ type: "WARM_SHELL" }))
+        .then((reg) => {
+          reg.active?.postMessage({ type: "WARM_SHELL" });
+          cacheLoadedAssets();
+          setTimeout(cacheLoadedAssets, 6000);
+        })
         .catch(() => undefined);
     };
     const register = () => {
@@ -236,6 +271,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <OfflineDataSetup />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         <Toaster position="top-center" richColors />

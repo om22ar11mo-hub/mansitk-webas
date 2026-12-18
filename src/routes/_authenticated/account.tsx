@@ -12,6 +12,7 @@ import { logActivity } from "@/lib/activity";
 import { PasswordInput } from "@/components/PasswordInput";
 import { InstallButton } from "@/components/InstallPwa";
 import { NotificationsSetup } from "@/components/NotificationsSetup";
+import { SavedDownloads } from "@/components/SavedDownloads";
 import { Lock } from "lucide-react";
 import { trackLabel } from "@/lib/tracks";
 
@@ -118,6 +119,8 @@ function Account() {
           ID: {user?.id?.slice(0, 8)}
         </p>
       </div>
+
+      <SavedDownloads />
 
       <div className="mt-4 space-y-3 rounded-2xl bg-card p-4 shadow-card">
         <div className="flex gap-2">

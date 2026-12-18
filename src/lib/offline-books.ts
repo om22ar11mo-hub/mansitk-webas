@@ -46,7 +46,25 @@ const keyFor = (bookId: string) => `${KEY_BASE}${bookId}`;
 export async function listSavedBooks(): Promise<SavedBook[]> {
   try {
     const rows = await tx<SavedBook[]>("readonly", (s) => s.getAll() as IDBRequest<SavedBook[]>);
-    return rows.sort((a, b) => b.savedAt - a.savedAt);
+    // بنتأكد إن الملف نفسه لسه موجود في الكاش. لو اتمسح (من المتصفح أو من
+    // إعدادات التخزين) بنشيل الميتاداتا، فالعلامة تختفي لوحدها.
+    const alive: SavedBook[] = [];
+    let cache: Cache | null = null;
+    try {
+      cache = await caches.open(CACHE);
+    } catch {
+      cache = null;
+    }
+    for (const row of rows) {
+      if (!cache) {
+        alive.push(row);
+        continue;
+      }
+      const hit = await cache.match(keyFor(row.bookId));
+      if (hit) alive.push(row);
+      else await tx("readwrite", (s) => s.delete(row.bookId));
+    }
+    return alive.sort((a, b) => b.savedAt - a.savedAt);
   } catch {
     return [];
   }
