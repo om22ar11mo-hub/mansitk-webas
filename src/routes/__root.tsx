@@ -31,6 +31,7 @@ function OfflineDataSetup() {
 
 /** بيسجّل الـservice worker (بيشتغل مع manifest عشان التطبيق يتثبت ويفتح أوفلاين). */
 function PwaSetup() {
+  const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
   useEffect(() => {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     if (location.hostname === "localhost" || location.protocol !== "https:") return;
@@ -63,6 +64,15 @@ function PwaSetup() {
         })
         .catch(() => undefined);
     };
+    const checkUpdate = (reg?: ServiceWorkerRegistration | null) => {
+      const target = reg ?? null;
+      if (target) void target.update().catch(() => undefined);
+      else
+        navigator.serviceWorker
+          .getRegistration()
+          .then((r) => r?.update())
+          .catch(() => undefined);
+    };
     const register = () => {
       navigator.serviceWorker
         // updateViaCache: none = المتصفح يسأل على نسخة جديدة من الملف نفسه كل مرة،
@@ -70,14 +80,65 @@ function PwaSetup() {
         .register("/sw-v14.js", { scope: "/", updateViaCache: "none" })
         .then((reg) => {
           warm();
-          void reg.update().catch(() => undefined);
+          checkUpdate(reg);
+          // فحص التحديث كمان كل ما المستخدم يرجع للتطبيق أو يفتح تاب تاني
+          document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") checkUpdate(reg);
+          });
+          window.addEventListener("focus", () => checkUpdate(reg));
+          window.addEventListener("online", () => checkUpdate(reg));
+          setInterval(() => checkUpdate(reg), 30 * 60 * 1000);
         })
         .catch(() => undefined);
     };
-    if (document.readyState === "complete") register();
-    else window.addEventListener("load", register, { once: true });
+    // لو فيه نسخة جديدة جاهزة ومستنية، بنعرض شريط صغير بدل ما نسيبها معلّقة
+    const watchWaiting = () => {
+      navigator.serviceWorker.getRegistration().then((reg) => {
+        if (!reg) return;
+        if (reg.waiting) setWaiting(reg.waiting);
+        reg.addEventListener("updatefound", () => {
+          const sw = reg.installing;
+          if (!sw) return;
+          sw.addEventListener("statechange", () => {
+            if (sw.state === "installed" && navigator.serviceWorker.controller) setWaiting(sw);
+          });
+        });
+      });
+    };
+
+    if (document.readyState === "complete") {
+      register();
+      watchWaiting();
+    } else
+      window.addEventListener(
+        "load",
+        () => {
+          register();
+          watchWaiting();
+        },
+        { once: true },
+      );
   }, []);
-  return null;
+
+  if (!waiting) return null;
+  return (
+    <div
+      dir="rtl"
+      className="fixed inset-x-3 bottom-20 z-[60] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-primary px-4 py-3 text-primary-foreground shadow-card"
+    >
+      <span className="text-xs font-bold">فيه تحديث جديد للتطبيق</span>
+      <button
+        type="button"
+        onClick={() => {
+          waiting.postMessage("SKIP_WAITING");
+          setTimeout(() => window.location.reload(), 250);
+        }}
+        className="rounded-xl bg-white/20 px-3 py-2 text-xs font-extrabold"
+      >
+        تحديث دلوقتي
+      </button>
+    </div>
+  );
 }
 
 function NotFoundComponent() {
