@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { getBookFileTicket, getPublicBook } from "@/lib/public-books.functions";
 import { useAuth } from "@/hooks/use-auth";
+import { AppShell } from "@/components/AppShell";
 
 const SITE = "https://www.mansitk.workers.dev";
 const OG_IMAGE = `${SITE}/og-image.png`;
@@ -67,6 +68,18 @@ function PublicBookPage() {
   const [busy, setBusy] = useState<"read" | "download" | null>(null);
   const [ticket, setTicket] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
+
+  // زرار الرجوع بتاع أندرويد يرجّع جوه المنصة مش يقفل التطبيق
+  useEffect(() => {
+    if (!history.state?.mansitkBookPage) {
+      history.pushState({ mansitkBookPage: true }, "");
+    }
+    const onPop = () => {
+      void navigate({ to: user ? "/library" : "/" });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [user, navigate]);
 
   // بنجيب تذكرة الملف بدري عشان التحميل يبدأ فورًا لما يدوس
   useEffect(() => {
@@ -173,8 +186,8 @@ function PublicBookPage() {
 
   if (!book) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <div className="w-full max-w-md rounded-2xl bg-card p-6 text-center shadow-card">
+      <AppShell>
+        <div className="mx-auto w-full max-w-md rounded-2xl bg-card p-6 text-center shadow-card">
           <p className="text-lg font-extrabold">الملف ده مش موجود</p>
           <p className="mt-2 text-sm text-muted-foreground">
             ممكن اللينك قديم أو الملف اتشال من المكتبة.
@@ -186,15 +199,15 @@ function PublicBookPage() {
             روح للمنصة
           </Link>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
   const meta = [book.subject, book.grade, book.section, book.term].filter(Boolean).join(" · ");
 
   return (
-    <div className="min-h-screen bg-background px-4 py-6" dir="rtl">
-      <div className="mx-auto w-full max-w-xl">
+    <AppShell>
+      <div className="w-full" dir="rtl">
         <Link
           to={user ? "/library" : "/"}
           className="mb-3 inline-flex items-center gap-1 rounded-xl bg-card px-3 py-2 text-xs font-bold text-foreground shadow-card"
@@ -219,22 +232,25 @@ function PublicBookPage() {
           {meta && <p className="mt-1 text-sm text-muted-foreground">{meta}</p>}
           {book.note && <p className="mt-2 text-xs font-bold text-warning">⚠️ {book.note}</p>}
 
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => void downloadFile()}
-              className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60"
-            >
-              {busy === "download" ? "بيتحمّل…" : "تحميل الملف"}
-            </button>
+          {/* كل زرار لوحده في سطر، بارتفاع مريح للصبع، عشان مفيش أي تداخل */}
+          <div className="mt-4 flex flex-col gap-3">
             <button
               type="button"
               disabled={busy !== null}
               onClick={() => void readInside()}
-              className="inline-flex items-center justify-center rounded-xl bg-secondary px-4 py-3 text-sm font-bold text-secondary-foreground disabled:opacity-60"
+              style={{ touchAction: "manipulation" }}
+              className="relative z-10 flex min-h-[52px] w-full items-center justify-center rounded-xl bg-primary px-4 text-base font-bold text-primary-foreground disabled:opacity-60"
             >
               {busy === "read" ? "بنفتح…" : "قراءة في المنصة"}
+            </button>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void downloadFile()}
+              style={{ touchAction: "manipulation" }}
+              className="relative z-10 flex min-h-[52px] w-full items-center justify-center rounded-xl border border-border bg-secondary px-4 text-base font-bold text-secondary-foreground disabled:opacity-60"
+            >
+              {busy === "download" ? "بيتحمّل…" : "تحميل الملف"}
             </button>
           </div>
 
@@ -274,6 +290,6 @@ function PublicBookPage() {
           من منصة «منصتك» — مكتبة ملفات ومساعد دراسي لكل طالب.
         </p>
       </div>
-    </div>
+    </AppShell>
   );
 }

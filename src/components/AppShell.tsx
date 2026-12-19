@@ -49,6 +49,7 @@ import { OfflineNotice } from "@/components/OfflineNotice";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
+  const isPublicBookPage = location.pathname.startsWith("/b/");
   const router = useRouter();
   const { profile, isAdmin, user, signOut, loading: authLoading } = useAuth();
   const { count: unreadCount } = useUnreadAnnouncements();
@@ -71,7 +72,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <TrackSetupModal />
           </Suspense>
         )}
-      <InAppBanner />
+      {/* صفحات الكتب العامة بتيجي من لينك واتساب — منعرضش فيها إعلانات أو تنبيهات */}
+      {!isPublicBookPage && <InAppBanner />}
       <OfflineBanner />
       <OfflineNotice />
 
@@ -125,7 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <PwaTip />
+      {!isPublicBookPage && <PwaTip />}
 
       <main className="mx-auto max-w-3xl px-4 py-4">{children}</main>
 
