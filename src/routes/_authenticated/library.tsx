@@ -342,7 +342,21 @@ function Library() {
           مفيش اتصال بالإنترنت دلوقتي — دي آخر نسخة محفوظة من المكتبة. الكتب اللي حفظتها بتفتح عادي.
         </p>
       ) : null}
-      {isLoading ? (
+      {isLoading && typeof navigator !== "undefined" && navigator.onLine === false ? (
+        <div className="rounded-2xl bg-card p-5 text-center shadow-card">
+          <p className="text-sm font-bold">مفيش نت دلوقتي</p>
+          <p className="mt-1 text-xs leading-6 text-muted-foreground">
+            قائمة المكتبة بتيجي من السيرفر، فمش متاحة من غير إنترنت. الكتب اللي حمّلتها على
+            جهازك بتفتح عادي.
+          </p>
+          <a
+            href="/offline"
+            className="mt-3 inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"
+          >
+            اللي حمّلته
+          </a>
+        </div>
+      ) : isLoading ? (
         <p className="text-center text-sm text-muted-foreground">جاري التحميل...</p>
       ) : books.length === 0 ? (
         hasActiveFilters ? (
