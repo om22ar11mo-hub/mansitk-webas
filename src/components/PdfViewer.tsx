@@ -11,7 +11,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
  * عارض PDF داخل المنصة باستخدام pdf.js.
  * الصفحات بتتجهّز عند الوصول ليها فقط (Lazy) عشان الكتب الكبيرة تفتح بسرعة.
  */
-export function PdfViewer({ url }: { url: string }) {
+export function PdfViewer({ url, data }: { url?: string; data?: ArrayBuffer | Uint8Array | null }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [progress, setProgress] = useState(0);
@@ -31,12 +31,15 @@ export function PdfViewer({ url }: { url: string }) {
     (async () => {
       try {
 
-        const task = pdfjs.getDocument({
-          url,
-          disableAutoFetch: true,
-          disableStream: false,
-          rangeChunkSize: 1 << 18,
-        });
+        // لو الملف متخزّن على الجهاز بنقراه من الذاكرة — كده بيفتح من غير نت
+        const task = data
+          ? pdfjs.getDocument({ data: data as Uint8Array })
+          : pdfjs.getDocument({
+              url: url as string,
+              disableAutoFetch: true,
+              disableStream: false,
+              rangeChunkSize: 1 << 18,
+            });
         task.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
           if (total) setProgress(Math.round((loaded / total) * 100));
         };
@@ -108,7 +111,7 @@ export function PdfViewer({ url }: { url: string }) {
       cancelled = true;
       observer?.disconnect();
     };
-  }, [url]);
+  }, [url, data]);
 
   return (
     <div className="rounded-2xl bg-card p-2 shadow-card">

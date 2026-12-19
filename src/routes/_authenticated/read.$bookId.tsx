@@ -16,8 +16,10 @@ import {
   deleteSavedBook,
   formatBytes,
   getSavedObjectUrl,
+  getSavedBlob,
   isBookSaved,
   saveBook,
+  cacheBookSilently,
 } from "@/lib/offline-books";
 
 export const Route = createFileRoute("/_authenticated/read/$bookId")({
@@ -86,6 +88,21 @@ function Reader() {
   const [savedTitle, setSavedTitle] = useState<string | null>(null);
   const [savedSize, setSavedSize] = useState(0);
   const [offlineUrl, setOfflineUrl] = useState<string | null>(null);
+  const [offlineData, setOfflineData] = useState<ArrayBuffer | null>(null);
+  // حالة النت: لو إحنا أوفلاين والكتاب مش على الجهاز، منستناش الاستعلام يخلّص
+  const [noNet, setNoNet] = useState(
+    typeof navigator !== "undefined" ? navigator.onLine === false : false,
+  );
+
+  useEffect(() => {
+    const on = () => setNoNet(!navigator.onLine);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", on);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", on);
+    };
+  }, []);
   const [busy, setBusy] = useState(false);
   const viewerRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -115,12 +132,40 @@ function Reader() {
         }
         const url = await getSavedObjectUrl(bookId);
         if (!cancelled && url) setOfflineUrl(url);
+        const blob = await getSavedBlob(bookId);
+        if (!cancelled && blob) {
+          const buf = await blob.arrayBuffer();
+          if (!cancelled) setOfflineData(buf);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
   }, [bookId]);
+
+  // حفظ تلقائي أول ما الطالب يفتح الكتاب بالنت: بعدها بيفتح من غير نت
+  // من غير ما يحتاج يدوس «حفظ للجهاز».
+  useEffect(() => {
+    if (!data?.url || !data?.book || !user || saved) return;
+    let alive = true;
+    void (async () => {
+      const ok = await cacheBookSilently(data.book.id, data.book.title, data.url);
+      if (!alive || !ok) return;
+      setSaved(true);
+      setSavedSize(0);
+      const blob = await getSavedBlob(bookId);
+      if (alive && blob) {
+        const buf = await blob.arrayBuffer();
+        if (alive) setOfflineData(buf);
+      }
+      const url = await getSavedObjectUrl(bookId);
+      if (alive && url) setOfflineUrl(url);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [data?.url, data?.book, user, saved, bookId]);
 
   async function saveOffline() {
     if (!data) return;
@@ -175,9 +220,9 @@ function Reader() {
         </Link>
       </Button>
 
-      {isLoading && !offlineUrl ? (
+      {isLoading && !offlineUrl && !offlineData && !noNet ? (
         <p className="text-center text-sm text-muted-foreground">جاري التحميل...</p>
-      ) : offlineUrl ? (
+      ) : offlineUrl || offlineData ? (
         // الكتاب محفوظ على الجهاز: بنفتحه من الملف المحلي حتى لو مفيش نت
         <div className="space-y-3">
           <div className="rounded-2xl bg-card p-4 shadow-card">
@@ -205,13 +250,21 @@ function Reader() {
                 ✕ خروج من ملء الشاشة
               </button>
             )}
-            <PdfViewer url={offlineUrl} />
+            <PdfViewer url={offlineUrl ?? undefined} data={offlineData} />
           </div>
         </div>
-      ) : error ? (
-        <p className="text-center text-sm text-destructive">
-          تعذّر فتح الكتاب، حاول مرة أخرى — ولو الكتاب محفوظ على جهازك هيفتح من صفحة «اللي حمّلته».
-        </p>
+      ) : error || (noNet && !offlineUrl && !offlineData) ? (
+        <div className="mx-auto max-w-md rounded-2xl bg-card p-5 text-center shadow-card">
+          <p className="text-sm font-bold text-destructive">تعذّر فتح الكتاب</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {noNet
+              ? "إنت من غير نت والكتاب ده مش متخزّن على جهازك. افتحه مرة واحدة وإنت متصل — هيتحفظ لوحده ويبقى يفتح من غير نت بعد كده."
+              : "حاول مرة تانية — ولو الكتاب محفوظ على جهازك هيفتح من صفحة «اللي حمّلته»."}
+          </p>
+          <Link to="/offline" className="mt-3 inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">
+            اللي حمّلته
+          </Link>
+        </div>
       ) : !data ? (
         <p className="text-center text-sm text-muted-foreground">الكتاب غير موجود</p>
       ) : (
@@ -265,7 +318,7 @@ function Reader() {
                 ✕ خروج من ملء الشاشة
               </button>
             )}
-            <PdfViewer url={offlineUrl ?? data.url} />
+            <PdfViewer url={data?.url} data={offlineData} />
           </div>
         </div>
       )}

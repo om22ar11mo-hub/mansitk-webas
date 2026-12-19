@@ -64,8 +64,13 @@ function PwaSetup() {
     };
     const register = () => {
       navigator.serviceWorker
-        .register("/sw.js", { scope: "/" })
-        .then(() => warm())
+        // updateViaCache: none = المتصفح يسأل على نسخة جديدة من الملف نفسه كل مرة،
+        // عشان تحديثات الأوفلاين توصل للجهاز فورًا مش بعد ساعات.
+        .register("/sw.js", { scope: "/", updateViaCache: "none" })
+        .then((reg) => {
+          warm();
+          void reg.update().catch(() => undefined);
+        })
         .catch(() => undefined);
     };
     if (document.readyState === "complete") register();

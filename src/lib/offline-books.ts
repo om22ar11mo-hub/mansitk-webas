@@ -158,3 +158,80 @@ export function formatBytes(bytes: number): string {
   if (mb < 1024) return `${mb.toFixed(1)} ميجا`;
   return `${(mb / 1024).toFixed(2)} جيجا`;
 }
+
+/** بيطلب من المتصفح إنه ميسمحش بمسح الملفات المحفوظة تحت ضغط التخزين. */
+export async function requestPersistentStorage(): Promise<void> {
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      const already = await navigator.storage.persisted();
+      if (!already) await navigator.storage.persist();
+    }
+  } catch {
+    /* مش مشكلة لو المتصفح مش بيدعمها */
+  }
+}
+
+/** بيرجّع الملف المحفوظ كـblob (أو null لو مش محفوظ). */
+export async function getSavedBlob(bookId: string): Promise<Blob | null> {
+  try {
+    const cache = await caches.open(CACHE);
+    const res = await cache.match(keyFor(bookId));
+    if (!res) return null;
+    return await res.blob();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * حفظ تلقائي عند القراءة: الطالب بيفتح الكتاب يقرأه، فالملف يتخزّن على جهازه
+ * من غير ما يدوس «حفظ» — عشان لو فتحه تاني وهو من غير نت يلاقيه.
+ * بنتجاهل الملفات الكبيرة جدًا أو لو المساحة على الجهاز قربت تخلص.
+ */
+export async function cacheBookSilently(
+  bookId: string,
+  title: string,
+  url: string,
+  maxBytes = 60 * 1024 * 1024,
+): Promise<boolean> {
+  try {
+    if (!("caches" in self)) return false;
+    if (await isBookSaved(bookId)) return true;
+
+    // مساحة الجهاز: لو المتاح أقل من 250 ميجا، منحفظش تلقائيًا
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        const est = await navigator.storage.estimate();
+        const free = (est.quota ?? 0) - (est.usage ?? 0);
+        if (est.quota && free < 250 * 1024 * 1024) return false;
+      }
+    } catch {
+      /* نكمّل */
+    }
+
+    const res = await fetch(url, { mode: "cors" });
+    if (!res.ok) return false;
+    const total = Number(res.headers.get("content-length") ?? 0);
+    if (total && total > maxBytes) return false;
+    const blob = await res.blob();
+    if (blob.size === 0 || blob.size > maxBytes) return false;
+
+    const cache = await caches.open(CACHE);
+    await cache.put(
+      keyFor(bookId),
+      new Response(blob, {
+        headers: {
+          "content-type": "application/pdf",
+          "content-length": String(blob.size),
+        },
+      }),
+    );
+    await tx("readwrite", (s) =>
+      s.put({ bookId, title, size: blob.size, savedAt: Date.now(), contentType: "application/pdf" } as SavedBook),
+    );
+    await requestPersistentStorage();
+    return true;
+  } catch {
+    return false;
+  }
+}

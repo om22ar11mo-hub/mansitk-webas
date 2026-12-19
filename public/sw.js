@@ -5,7 +5,7 @@
    - قشرة التطبيق (HTML + JS + CSS) بتتخزن عند التثبيت، مش عند أول زيارة،
      عشان التطبيق يفتح من غير نت زي أي تطبيق متثبت.
 */
-const VERSION = "v10";
+const VERSION = "v11";
 const SHELL = `mansitk-shell-${VERSION}`;
 const BOOKS = "mansitk-books"; // بيانات المستخدم — مبنمسحهاش أبدًا
 const SHELL_HTML = "/__shell.html"; // نسخة HTML للتطبيق كله لما الصفحة المطلوبة مش متخزنة
@@ -19,7 +19,7 @@ const PRECACHE = [
   "/pdf.worker.min.mjs",
 ];
 // الصفحات الأساسية اللي بنجهّزها بعد التثبيت
-const WARM = ["/", "/library", "/account", "/offline", "/admin"];
+const WARM = ["/", "/library", "/account", "/offline"];
 // مسارات ممنوع تتكاش نهائيًا
 const NEVER = [/^\/api\//, /^\/auth/, /^\/reset-password/, /^\/sw\.js$/, /^\/mcp/, /^\/\.well-known/];
 
@@ -125,13 +125,22 @@ async function networkFirst(request) {
     }
     return res;
   } catch (err) {
+    // مفيش نت: بنرجّع أي نسخة مخزّنة عندنا، وبعدها قشرة التطبيق، وبعدها صفحة «مفيش نت».
+    const tryMatch = async (key, opts) => {
+      try {
+        return await cache.match(key, opts);
+      } catch {
+        return undefined;
+      }
+    };
     const cached =
-      (await cache.match(request)) ||
-      (await cache.match(request, { ignoreSearch: true })) ||
-      (await cache.match(SHELL_HTML, { ignoreSearch: true }));
+      (await tryMatch(request)) ||
+      (await tryMatch(request, { ignoreSearch: true })) ||
+      (await tryMatch(SHELL_HTML, { ignoreSearch: true })) ||
+      (await tryMatch("/", { ignoreSearch: true })) ||
+      (await tryMatch("/library", { ignoreSearch: true })) ||
+      (await tryMatch("/offline-fallback.html", { ignoreSearch: true }));
     if (cached) return cached;
-    const offline = await cache.match("/offline-fallback.html");
-    if (offline) return offline;
     throw err;
   }
 }
