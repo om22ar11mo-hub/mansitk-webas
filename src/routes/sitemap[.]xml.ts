@@ -12,9 +12,31 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
+        // كل صفحات الكتب العامة بتتضاف للسايت ماب عشان تظهر في نتائج البحث
+        let bookEntries: SitemapEntry[] = [];
+        try {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data } = await supabaseAdmin
+            .from("books")
+            .select("slug, created_at")
+            .not("slug", "is", null)
+            .order("view_count", { ascending: false })
+            .limit(2000);
+          bookEntries = (data ?? [])
+            .filter((b: { slug?: string | null }) => Boolean(b.slug))
+            .map((b: { slug: string }) => ({
+              path: `/b/${b.slug}`,
+              changefreq: "monthly" as const,
+              priority: "0.7",
+            }));
+        } catch {
+          bookEntries = [];
+        }
+
         const entries: SitemapEntry[] = [
           { path: "/", changefreq: "daily", priority: "1.0" },
-          { path: "/auth", changefreq: "monthly", priority: "0.8" },
+          ...bookEntries,
+          { path: "/auth", changefreq: "monthly", priority: "0.5" },
         ];
 
         const urls = entries.map((e) =>

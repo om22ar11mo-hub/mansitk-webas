@@ -149,6 +149,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "google-site-verification", content: "FBkauS7ZjoWwER_2O-eZr-ocyG25x-v011NdDj0d0I8" },
+      { name: "google-site-verification", content: "_lTvQ4F31r10UbQBfq9ia--y3hn42G8Ql2gN_-eUPM4" },
       { title: "منصتك | www.mansitk.workers.dev" },
       {
         name: "description",
