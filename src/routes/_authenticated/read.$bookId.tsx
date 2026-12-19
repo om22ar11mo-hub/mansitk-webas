@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowRight, Download, ExternalLink, HardDrive, CheckCircle2, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -85,6 +85,18 @@ function Reader() {
   const [savedSize, setSavedSize] = useState(0);
   const [offlineUrl, setOfflineUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -119,6 +131,22 @@ function Reader() {
       toast.error("تعذّر حفظ الكتاب على الجهاز", { id: t });
     } finally {
       setBusy(false);
+    }
+  }
+
+  // ملء الشاشة جوه التطبيق: بنكبّر عارض الكتاب نفسه بدل ما نفتح تاب جديد
+  async function toggleFullscreen() {
+    const el = viewerRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> }) | null;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        return;
+      }
+      if (el?.requestFullscreen) await el.requestFullscreen();
+      else if (el?.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+      else if (data?.url) window.open(offlineUrl ?? data.url, "_blank");
+    } catch {
+      if (data?.url) window.open(offlineUrl ?? data.url, "_blank");
     }
   }
 
@@ -163,10 +191,9 @@ function Reader() {
                   <HardDrive className="size-4" /> حفظ للجهاز
                 </Button>
               )}
-              <Button variant="secondary" asChild>
-                <a href={offlineUrl ?? data.url} target="_blank" rel="noreferrer">
-                  <ExternalLink className="size-4" /> ملء الشاشة
-                </a>
+              <Button variant="secondary" onClick={() => void toggleFullscreen()}>
+                <ExternalLink className="size-4" />
+                {isFullscreen ? "خروج" : "ملء الشاشة"}
               </Button>
             </div>
             {saved && (
@@ -180,7 +207,25 @@ function Reader() {
             </p>
           </div>
 
-          <PdfViewer url={offlineUrl ?? data.url} />
+          <div
+            ref={viewerRef}
+            className={
+              isFullscreen
+                ? "h-screen w-screen overflow-auto bg-background p-2"
+                : undefined
+            }
+          >
+            {isFullscreen && (
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                className="fixed left-3 top-3 z-50 rounded-full bg-primary px-3 py-2 text-xs font-bold text-primary-foreground shadow-card"
+              >
+                ✕ خروج من ملء الشاشة
+              </button>
+            )}
+            <PdfViewer url={offlineUrl ?? data.url} />
+          </div>
         </div>
       )}
     </AppShell>
