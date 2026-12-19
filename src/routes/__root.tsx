@@ -16,6 +16,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/hooks/use-auth";
 import { Toaster } from "@/components/ui/sonner";
+import { RouteError } from "@/components/RouteError";
 
 
 /** بيفتح آخر نسخة محفوظة من بيانات الشاشات، وبيحفظ كل نتيجة ناجحة. */
@@ -105,42 +106,13 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: ErrorComponentProps) {
+function ErrorComponent({ error }: ErrorComponentProps) {
   console.error(error);
-  const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
-
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
-          </a>
-        </div>
-      </div>
-    </div>
-  );
+  // نفس صفحة الخطأ العربية الموحّدة: سبب مفهوم وزرار واحد، من غير أي إنجليزي.
+  return <RouteError error={error} />;
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -218,6 +190,18 @@ const BOOT_CSS = `
 @media (prefers-reduced-motion:reduce){#mtk-boot .mtk-bar span,#mtk-boot .mtk-card{animation:none}}
 `;
 
+const RECOVERY_SCRIPT = `(function(){try{
+var KEY="mansitk_chunk_recover_v1";
+function canRecover(){try{if(navigator.onLine===false)return false;var c=navigator.connection;if(c&&/(^|-)2g$/.test(c.effectiveType||""))return false;var last=Number(sessionStorage.getItem(KEY)||0)||0;if(Date.now()-last<15000)return false;sessionStorage.setItem(KEY,String(Date.now()));return true;}catch(e){return false;}}
+function recover(){if(!canRecover())return;window.location.reload();}
+window.__mtkRecover=recover;
+function isChunk(m){return /dynamically imported module|Importing a module script failed|Loading chunk|Unable to preload CSS|Failed to fetch dynamically/i.test(String(m||""));}
+window.addEventListener("vite:preloadError",function(e){try{e.preventDefault();}catch(_){}recover();});
+window.addEventListener("unhandledrejection",function(e){var m=(e&&e.reason&&(e.reason.message||e.reason))||"";if(isChunk(m))recover();});
+window.addEventListener("error",function(e){var m=(e&&(e.message||(e.target&&e.target.src)))||"";if(isChunk(m))recover();});
+window.addEventListener("load",function(){setTimeout(function(){if(!window.__mtkAppReady)recover();},12000);});
+}catch(e){}})();`;
+
 function BootSplash({ done }: { done: boolean }) {
   return (
     <div id="mtk-boot" className={done ? "mtk-boot--done" : undefined} aria-hidden={done}>
@@ -249,6 +233,9 @@ function RootShell({ children }: { children: ReactNode }) {
               'try{if(sessionStorage.getItem("mansitk_booted_v1")==="1"){document.documentElement.classList.add("mtk-booted");}}catch(e){}',
           }}
         />
+        {/* تعافي من نسخة قديمة بعد deploy: بيشتغل قبل أي React، عشان حتى لو
+            الصفحة ما اشتغلتش خالص (ملفات JS قديمة/مش موجودة) تتحدّث لوحدها مرة. */}
+        <script dangerouslySetInnerHTML={{ __html: RECOVERY_SCRIPT }} />
       </head>
       <body>
         {children}
@@ -261,6 +248,10 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => {
+    // علامة إن التطبيق اشتغل فعلاً — الـwatchdog في <head> بيعتمد عليها.
+    (window as unknown as { __mtkAppReady?: boolean }).__mtkAppReady = true;
+  }, []);
   // Hide the splash once the first real route has rendered (auth check + data done).
   const routeReady = useRouterState({
     select: (s) => {

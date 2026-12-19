@@ -5,7 +5,7 @@
    - قشرة التطبيق (HTML + JS + CSS) بتتخزن عند التثبيت، مش عند أول زيارة،
      عشان التطبيق يفتح من غير نت زي أي تطبيق متثبت.
 */
-const VERSION = "v11";
+const VERSION = "v13";
 const SHELL = `mansitk-shell-${VERSION}`;
 const BOOKS = "mansitk-books"; // بيانات المستخدم — مبنمسحهاش أبدًا
 const SHELL_HTML = "/__shell.html"; // نسخة HTML للتطبيق كله لما الصفحة المطلوبة مش متخزنة
@@ -38,9 +38,18 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const names = await caches.keys();
-      await Promise.all(
-        names.filter((n) => n !== SHELL && n !== BOOKS).map((n) => caches.delete(n)),
-      );
+      // بنسيب نسختين قديمتين من الكاش: الجلسة اللي لسه مفتوحة على build قديم
+      // محتاجة ملفاتها القديمة، ولو مسحناها على طول الصفحات بتقع بـ404.
+      const shellVersion = (n) => {
+        const m = /^mansitk-shell-v(\d+)$/.exec(n);
+        return m ? Number(m[1]) : -1;
+      };
+      const oldShells = names
+        .filter((n) => shellVersion(n) > 0 && n !== SHELL)
+        .sort((a, b) => shellVersion(a) - shellVersion(b));
+      const keepOld = new Set(oldShells.slice(-2));
+      const keep = new Set([SHELL, BOOKS, ...keepOld]);
+      await Promise.all(names.filter((n) => !keep.has(n)).map((n) => caches.delete(n)));
       await self.clients.claim();
     })(),
   );

@@ -1,6 +1,11 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { RouteError } from "./components/RouteError";
+import { installChunkRecovery } from "./lib/chunk-recovery";
+
+// بيشتغل أول ما الـJS يتحمّل: أي فشل في تحميل ملف بعد deploy بيتعالج بتحديث واحد
+installChunkRecovery();
 
 export const getRouter = () => {
   const queryClient = new QueryClient();
@@ -10,6 +15,7 @@ export const getRouter = () => {
     context: { queryClient },
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
+    defaultErrorComponent: RouteError,
   });
 
   return router;
