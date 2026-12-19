@@ -60,12 +60,28 @@ function withHtmlNoStore(response: Response): Response {
   });
 }
 
+/** ملفات الـservice worker: ممنوع تتكاش، ولازم تسمح بصلاحية على الجذر. */
+function withServiceWorkerHeaders(response: Response, pathname: string): Response {
+  if (pathname !== "/sw.js" && pathname !== "/sw-v14.js") return response;
+  const headers = new Headers(response.headers);
+  headers.set("cache-control", "no-cache, no-store, must-revalidate, max-age=0");
+  headers.set("service-worker-allowed", "/");
+  headers.set("pragma", "no-cache");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return withHtmlNoStore(await normalizeCatastrophicSsrResponse(response));
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      const pathname = new URL(request.url).pathname;
+      return withServiceWorkerHeaders(withHtmlNoStore(normalized), pathname);
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

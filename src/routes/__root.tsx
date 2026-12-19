@@ -67,7 +67,7 @@ function PwaSetup() {
       navigator.serviceWorker
         // updateViaCache: none = المتصفح يسأل على نسخة جديدة من الملف نفسه كل مرة،
         // عشان تحديثات الأوفلاين توصل للجهاز فورًا مش بعد ساعات.
-        .register("/sw.js", { scope: "/", updateViaCache: "none" })
+        .register("/sw-v14.js", { scope: "/", updateViaCache: "none" })
         .then((reg) => {
           warm();
           void reg.update().catch(() => undefined);
