@@ -5,7 +5,7 @@
    - قشرة التطبيق (HTML + JS + CSS) بتتخزن عند التثبيت، مش عند أول زيارة،
      عشان التطبيق يفتح من غير نت زي أي تطبيق متثبت.
 */
-const VERSION = "v14";
+const VERSION = "v15";
 const SHELL = `mansitk-shell-${VERSION}`;
 const BOOKS = "mansitk-books"; // بيانات المستخدم — مبنمسحهاش أبدًا
 const SHELL_HTML = "/__shell.html"; // نسخة HTML للتطبيق كله لما الصفحة المطلوبة مش متخزنة
@@ -28,6 +28,7 @@ self.addEventListener("install", (event) => {
     (async () => {
       const cache = await caches.open(SHELL);
       await cache.addAll(PRECACHE).catch(() => undefined);
+      await cacheAllAssets(cache);
       await warmShell(cache);
       await self.skipWaiting();
     })(),
@@ -84,6 +85,37 @@ self.addEventListener("message", (event) => {
 
 function isNever(pathname) {
   return NEVER.some((re) => re.test(pathname));
+}
+
+/**
+ * بيخزّن كل ملفات /assets من المانيفست اللي بيتولد وقت البناء.
+ * من غير كده، التنقّل لصفحة ما اتزارتش قبل كده بيحاول يحمّل ملف مش موجود
+ * وإحنا أوفلاين → صفحة خطأ. الملفات كلها ~٢ ميجا.
+ */
+async function cacheAllAssets(cache) {
+  try {
+    const res = await fetch("/assets-manifest.json", { cache: "no-store" });
+    if (!res || !res.ok) return;
+    const { files } = await res.json();
+    if (!Array.isArray(files)) return;
+    const chunk = 12;
+    for (let i = 0; i < files.length; i += chunk) {
+      await Promise.all(
+        files.slice(i, i + chunk).map(async (u) => {
+          try {
+            const hit = await cache.match(u);
+            if (hit) return;
+            const r = await fetch(u, { credentials: "include" });
+            if (r && r.ok && r.type === "basic") await cache.put(u, r.clone());
+          } catch {
+            /* نكمّل الباقي */
+          }
+        }),
+      );
+    }
+  } catch {
+    /* لو فشل، التنقّل هيتخزّن عند الاستخدام زي الأول */
+  }
 }
 
 /** بيخزّن HTML الصفحات الأساسية + ملفات الـJS/CSS اللي بتشير لها. */

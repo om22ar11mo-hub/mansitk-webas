@@ -11,7 +11,8 @@
     "preview:worker": "bun run build && wrangler dev",
     "preview": "vite preview",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "postbuild": "node scripts/gen-assets-manifest.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
