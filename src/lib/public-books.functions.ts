@@ -3,6 +3,7 @@
 // وبترجّع حقول محددة (مفيش أي بيانات طلاب أو ملفات).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type PublicBook = {
   slug: string;
@@ -82,3 +83,17 @@ export const listPublicBooks = createServerFn({ method: "GET" }).handler(async (
   }
   return rows.map(toPublic);
 });
+
+
+/**
+ * لينك ملف الكتاب للطالب المسجّل بس. اللي مش مسجّل بياخد خطأ،
+ * والواجهة بتحوّله على صفحة الدخول.
+ */
+export const getBookFileTicket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ slug: z.string().trim().min(1).max(64) }).parse(d))
+  .handler(async ({ data }) => {
+    const { createFileTicket } = await import("@/lib/file-ticket.server");
+    const { t, exp } = createFileTicket(data.slug);
+    return { url: `/api/book-file/${data.slug}?t=${t}&exp=${exp}` };
+  });

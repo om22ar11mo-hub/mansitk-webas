@@ -29,6 +29,9 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    next: typeof search.next === "string" && search.next.startsWith("/") ? search.next : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "تسجيل الدخول | منصتك" },
@@ -43,6 +46,11 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
+  const { next } = Route.useSearch();
+  const goAfterAuth = () => {
+    if (next) window.location.assign(next);
+    else navigate({ to: "/" });
+  };
   const navigate = useNavigate();
   const { user, loading } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -91,8 +99,11 @@ function AuthPage() {
   const [fNote, setFNote] = useState("");
 
   useEffect(() => {
-    if (!loading && user) navigate({ to: "/" });
-  }, [loading, user, navigate]);
+    if (!loading && user) {
+      if (next) window.location.assign(next);
+      else navigate({ to: "/" });
+    }
+  }, [loading, user, navigate, next]);
   async function studentLogin(e: React.FormEvent) {
     e.preventDefault();
     if (!loginPhone.trim() || !loginPass) {
@@ -165,7 +176,7 @@ function AuthPage() {
     await logActivity(data.user.id, "تسجيل دخول");
     setBusy(false);
     toast.success("أهلاً بك 👋");
-    navigate({ to: "/" });
+    goAfterAuth();
   }
 
   

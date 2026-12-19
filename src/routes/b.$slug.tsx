@@ -1,7 +1,10 @@
 // صفحة عامة لكل كتاب: تفتح من غير تسجيل دخول، وبتتقدّم الملف من الـWorker
 // نفسه (مش لينك R2 موقّع) عشان اللينك يفضل ثابت وشغال دايمًا.
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { getPublicBook } from "@/lib/public-books.functions";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { toast } from "sonner";
+import { getBookFileTicket, getPublicBook } from "@/lib/public-books.functions";
+import { useAuth } from "@/hooks/use-auth";
 
 const SITE = "https://www.mansitk.workers.dev";
 const OG_IMAGE = `${SITE}/og-image.png`;
@@ -59,6 +62,29 @@ function Row({ label, value }: { label: string; value?: string | null }) {
 
 function PublicBookPage() {
   const { book } = Route.useLoaderData() as { book: any };
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+
+  // التحميل والقراءة للطلبة المسجلين بس
+  async function openFile(download: boolean) {
+    if (!book) return;
+    if (!user) {
+      toast.info("سجّل دخولك الأول عشان تفتح الملف");
+      void navigate({ to: "/auth", search: { next: `/b/${book.slug}` } as never });
+      return;
+    }
+    setBusy(true);
+    try {
+      const { url } = await getBookFileTicket({ data: { slug: book.slug } });
+      window.location.href = download ? `${url}&dl=1` : url;
+    } catch {
+      toast.error("مقدرناش نفتح الملف — جرّب تسجل دخول تاني");
+      void navigate({ to: "/auth", search: { next: `/b/${book.slug}` } as never });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (!book) {
     return (
@@ -79,7 +105,6 @@ function PublicBookPage() {
     );
   }
 
-  const fileUrl = `/api/book-file/${book.slug}`;
   const meta = [book.subject, book.grade, book.section, book.term].filter(Boolean).join(" · ");
 
   return (
@@ -104,21 +129,29 @@ function PublicBookPage() {
           {book.note && <p className="mt-2 text-xs font-bold text-warning">⚠️ {book.note}</p>}
 
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <a
-              href={`${fileUrl}?dl=1`}
-              className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void openFile(true)}
+              className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60"
             >
               تحميل الملف
-            </a>
-            <a
-              href={fileUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center justify-center rounded-xl bg-secondary px-4 py-3 text-sm font-bold text-secondary-foreground"
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void openFile(false)}
+              className="inline-flex items-center justify-center rounded-xl bg-secondary px-4 py-3 text-sm font-bold text-secondary-foreground disabled:opacity-60"
             >
               قراءة في المتصفح
-            </a>
+            </button>
           </div>
+
+          {!user && (
+            <p className="mt-3 rounded-xl bg-surface px-3 py-2 text-center text-[11px] text-muted-foreground">
+              التحميل والقراءة للطلبة المسجلين — اضغط أي زرار وسجّل دخولك، وهترجع لنفس الكتاب.
+            </p>
+          )}
 
           <div className="mt-4">
             <Row label="المادة" value={book.subject} />

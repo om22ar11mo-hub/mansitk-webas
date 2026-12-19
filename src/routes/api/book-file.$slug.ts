@@ -53,6 +53,16 @@ export const Route = createFileRoute("/api/book-file/$slug")({
 
         if (!isSafeSlug(params.slug)) return badRequest();
 
+        // الملف محمي: لازم تذكرة صالحة من حساب مسجّل
+        const { verifyFileTicket } = await import("@/lib/file-ticket.server");
+        const search = new URL(request.url).searchParams;
+        if (!verifyFileTicket(params.slug, search.get("t"), search.get("exp"))) {
+          return new Response("الملف ده متاح لحساب مسجّل بس — سجّل دخولك الأول", {
+            status: 401,
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
+          });
+        }
+
         const { data: row } = await supabaseAdmin
           .from("books")
           .select("id, title, file_url, download_count")
@@ -94,9 +104,14 @@ export const Route = createFileRoute("/api/book-file/$slug")({
           },
         });
       },
-      HEAD: async ({ params }: { params: { slug: string } }) => {
+      HEAD: async ({ request, params }: { request: Request; params: { slug: string } }) => {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         if (!isSafeSlug(params.slug)) return badRequest();
+        const { verifyFileTicket } = await import("@/lib/file-ticket.server");
+        const q = new URL(request.url).searchParams;
+        if (!verifyFileTicket(params.slug, q.get("t"), q.get("exp"))) {
+          return new Response(null, { status: 401 });
+        }
         const { data: row } = await supabaseAdmin
           .from("books")
           .select("id")
