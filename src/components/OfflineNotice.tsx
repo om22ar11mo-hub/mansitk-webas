@@ -84,15 +84,18 @@ export function OfflineNotice() {
             : "مفيش كتب محفوظة — وصّل النت وحمّل اللي إنت عايزه."}
         </p>
         {hasSaved && (
-          <Button
-            className="mt-4 w-full"
+          <button
+            type="button"
+            className="mt-4 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground"
             onClick={() => {
               close();
-              void navigate({ to: "/offline" });
+              // تنقّل كامل (مش راوتر) عشان الـservice worker يخدم صفحة
+              // «اللي حمّلته» من الكاش وإحنا أوفلاين.
+              window.location.assign("/offline");
             }}
           >
             يلا نروح
-          </Button>
+          </button>
         )}
         <Button variant="secondary" className="mt-2 w-full" onClick={close}>
           تمام

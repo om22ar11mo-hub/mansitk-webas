@@ -261,9 +261,9 @@ function Reader() {
               ? "إنت من غير نت والكتاب ده مش متخزّن على جهازك. افتحه مرة واحدة وإنت متصل — هيتحفظ لوحده ويبقى يفتح من غير نت بعد كده."
               : "حاول مرة تانية — ولو الكتاب محفوظ على جهازك هيفتح من صفحة «اللي حمّلته»."}
           </p>
-          <Link to="/offline" className="mt-3 inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">
+          <a href="/offline" className="mt-3 inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">
             اللي حمّلته
-          </Link>
+          </a>
         </div>
       ) : !data ? (
         <p className="text-center text-sm text-muted-foreground">الكتاب غير موجود</p>

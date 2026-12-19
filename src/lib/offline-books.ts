@@ -129,6 +129,7 @@ export async function saveBook(
     contentType: "application/pdf",
   };
   await tx("readwrite", (s) => s.put(row));
+  void warmOfflinePage();
   return row;
 }
 
@@ -148,6 +149,16 @@ export async function getSavedObjectUrl(bookId: string): Promise<string | null> 
     return URL.createObjectURL(blob);
   } catch {
     return null;
+  }
+}
+
+/** بيطلب من الـservice worker يخزّن صفحة «اللي حمّلته» عشان تفتح أوفلاين. */
+async function warmOfflinePage(): Promise<void> {
+  try {
+    const reg = await navigator.serviceWorker?.ready;
+    reg?.active?.postMessage({ type: "CACHE_URLS", urls: ["/offline", "/library"] });
+  } catch {
+    /* ignore */
   }
 }
 
@@ -230,6 +241,7 @@ export async function cacheBookSilently(
       s.put({ bookId, title, size: blob.size, savedAt: Date.now(), contentType: "application/pdf" } as SavedBook),
     );
     await requestPersistentStorage();
+    void warmOfflinePage();
     return true;
   } catch {
     return false;
