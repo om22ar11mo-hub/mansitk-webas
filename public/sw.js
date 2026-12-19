@@ -5,7 +5,7 @@
    - قشرة التطبيق (HTML + JS + CSS) بتتخزن عند التثبيت، مش عند أول زيارة،
      عشان التطبيق يفتح من غير نت زي أي تطبيق متثبت.
 */
-const VERSION = "v8";
+const VERSION = "v10";
 const SHELL = `mansitk-shell-${VERSION}`;
 const BOOKS = "mansitk-books"; // بيانات المستخدم — مبنمسحهاش أبدًا
 const SHELL_HTML = "/__shell.html"; // نسخة HTML للتطبيق كله لما الصفحة المطلوبة مش متخزنة
@@ -16,6 +16,7 @@ const PRECACHE = [
   "/icons/icon-512.png",
   "/icons/icon-maskable-512.png",
   "/apple-touch-icon.png",
+  "/pdf.worker.min.mjs",
 ];
 // الصفحات الأساسية اللي بنجهّزها بعد التثبيت
 const WARM = ["/", "/library", "/account", "/offline", "/admin"];
@@ -163,7 +164,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/assets/") ||
     url.pathname.startsWith("/fonts/") ||
     url.pathname.startsWith("/icons/") ||
-    /\.(?:css|js|woff2?|png|jpg|jpeg|webp|svg|ico|webmanifest)$/.test(url.pathname)
+    /\.(?:css|js|mjs|woff2?|png|jpg|jpeg|webp|svg|ico|webmanifest)$/.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request));
   }

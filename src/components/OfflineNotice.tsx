@@ -40,7 +40,8 @@ export function OfflineNotice() {
   }, []);
 
   const hasSaved = rows.length > 0;
-  const onSavedPage = pathname.startsWith("/offline");
+  // مش بنعرضها في صفحات «اللي حمّلته» ولا القارئ — الطالب أصلاً جوه الكتب المحفوظة
+  const onSavedPage = pathname.startsWith("/offline") || pathname.startsWith("/read/");
 
   if (online || dismissed || loading || onSavedPage) return null;
 

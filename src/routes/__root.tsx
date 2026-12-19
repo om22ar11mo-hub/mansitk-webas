@@ -197,7 +197,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  */
 const BOOT_CSS = `
 #mtk-boot{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0e1729;color:#f4f6fb;font-family:Cairo,system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px;transition:opacity .28s ease}
-#mtk-boot.mtk-boot--done{opacity:0;visibility:hidden;pointer-events:none}
+#mtk-boot.mtk-boot--done,.mtk-booted #mtk-boot{opacity:0;visibility:hidden;pointer-events:none}
 #mtk-boot .mtk-logo{width:72px;height:72px;border-radius:22px;background:linear-gradient(135deg,#4f6ef7,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;color:#fff;box-shadow:0 12px 34px -12px rgba(79,110,247,.9)}
 #mtk-boot .mtk-name{font-size:22px;font-weight:800;letter-spacing:.5px}
 #mtk-boot .mtk-hint{font-size:13px;opacity:.65}
@@ -237,6 +237,12 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
 
         <style dangerouslySetInnerHTML={{ __html: BOOT_CSS }} />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{if(sessionStorage.getItem("mansitk_booted_v1")==="1"){document.documentElement.classList.add("mtk-booted");}}catch(e){}',
+          }}
+        />
       </head>
       <body>
         {children}
@@ -256,11 +262,25 @@ function RootComponent() {
       return Boolean(last && last.routeId !== "__root__" && last.status === "success");
     },
   });
-  const [booted, setBooted] = useState(false);
+  // الشاشة الترحيبية بتظهر مرة واحدة بس في الجلسة — التنقل بعد كده فوري
+  const [booted, setBooted] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return sessionStorage.getItem("mansitk_booted_v1") === "1";
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
+    if (booted) return;
     if (routeReady) {
       setBooted(true);
+      try {
+        sessionStorage.setItem("mansitk_booted_v1", "1");
+      } catch {
+        /* ignore */
+      }
       return;
     }
     // Safety net: never leave a student staring at the splash if something hangs.

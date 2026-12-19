@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
+import * as pdfjs from "pdfjs-dist";
+
+// الـworker بيتحمّل من عندنا مش من CDN، عشان القارئ يشتغل من غير نت.
+// الاستيراد هنا ثابت (مش dynamic) عشان مكتبة pdf.js تتحمّل مع كود القارئ
+// وتتخزّن في الكاش معاه — مش أول ما الطالب يفتح الكتاب.
+pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
 /**
  * عارض PDF داخل المنصة باستخدام pdf.js.
@@ -10,6 +16,7 @@ export function PdfViewer({ url }: { url: string }) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [progress, setProgress] = useState(0);
   const [pages, setPages] = useState(0);
+  const [errorText, setErrorText] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -23,8 +30,6 @@ export function PdfViewer({ url }: { url: string }) {
 
     (async () => {
       try {
-        const pdfjs = await import("pdfjs-dist");
-   pdfjs.GlobalWorkerOptions.workerSrc =      `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
         const task = pdfjs.getDocument({
           url,
@@ -90,8 +95,12 @@ export function PdfViewer({ url }: { url: string }) {
           container.appendChild(slot);
           observer.observe(slot);
         }
-      } catch {
-        if (!cancelled) setStatus("error");
+      } catch (err) {
+        console.warn("pdf view failed", err);
+        if (!cancelled) {
+          setErrorText(err instanceof Error ? `${err.name}: ${err.message}` : String(err));
+          setStatus("error");
+        }
       }
     })();
 
@@ -109,9 +118,12 @@ export function PdfViewer({ url }: { url: string }) {
         </p>
       )}
       {status === "error" && (
-        <p className="py-8 text-center text-sm text-destructive">
-          تعذّر عرض الكتاب — جرّب زر «تحميل» أو «فتح بملء الشاشة».
-        </p>
+        <div className="py-8 text-center">
+          <p className="text-sm text-destructive">
+            تعذّر عرض الكتاب — جرّب زر «تحميل» أو «فتح بملء الشاشة».
+          </p>
+          {errorText && <p className="mt-1 text-[10px] text-muted-foreground">{errorText}</p>}
+        </div>
       )}
       {status === "ready" && (
         <p className="mb-2 text-center text-[11px] text-muted-foreground">

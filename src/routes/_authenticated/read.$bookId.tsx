@@ -12,6 +12,7 @@ import { PdfViewer } from "@/components/PdfViewer";
 import { countBookView, countBookDownload } from "@/lib/book-stats";
 import { getPlatformFileUrl } from "@/lib/api/storage.functions";
 import {
+  listSavedBooks,
   deleteSavedBook,
   formatBytes,
   getSavedObjectUrl,
@@ -82,6 +83,7 @@ function Reader() {
 
   // ---- نسخة على الجهاز (تفتح من غير نت) ----
   const [saved, setSaved] = useState(false);
+  const [savedTitle, setSavedTitle] = useState<string | null>(null);
   const [savedSize, setSavedSize] = useState(0);
   const [offlineUrl, setOfflineUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -105,6 +107,12 @@ function Reader() {
       if (cancelled) return;
       setSaved(has);
       if (has) {
+        const rows = await listSavedBooks();
+        const row = rows.find((r) => r.bookId === bookId);
+        if (!cancelled && row) {
+          setSavedTitle(row.title);
+          setSavedSize(row.size);
+        }
         const url = await getSavedObjectUrl(bookId);
         if (!cancelled && url) setOfflineUrl(url);
       }
@@ -167,10 +175,43 @@ function Reader() {
         </Link>
       </Button>
 
-      {isLoading ? (
+      {isLoading && !offlineUrl ? (
         <p className="text-center text-sm text-muted-foreground">جاري التحميل...</p>
+      ) : offlineUrl ? (
+        // الكتاب محفوظ على الجهاز: بنفتحه من الملف المحلي حتى لو مفيش نت
+        <div className="space-y-3">
+          <div className="rounded-2xl bg-card p-4 shadow-card">
+            <h1 className="text-lg font-extrabold">{data?.book.title ?? savedTitle ?? "كتاب محفوظ"}</h1>
+            <p className="text-xs text-success">محفوظ على جهازك — يفتح من غير إنترنت</p>
+            <div className="mt-3 flex gap-2">
+              <Button variant="secondary" onClick={() => void toggleFullscreen()}>
+                <ExternalLink className="size-4" /> {isFullscreen ? "خروج" : "ملء الشاشة"}
+              </Button>
+              <Button variant="ghost" onClick={() => void removeOffline()} disabled={busy}>
+                <Trash2 className="size-4" /> مسح من الجهاز
+              </Button>
+            </div>
+          </div>
+          <div
+            ref={viewerRef}
+            className={isFullscreen ? "h-screen w-screen overflow-auto bg-background p-2" : undefined}
+          >
+            {isFullscreen && (
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                className="fixed left-3 top-3 z-50 rounded-full bg-primary px-3 py-2 text-xs font-bold text-primary-foreground shadow-card"
+              >
+                ✕ خروج من ملء الشاشة
+              </button>
+            )}
+            <PdfViewer url={offlineUrl} />
+          </div>
+        </div>
       ) : error ? (
-        <p className="text-center text-sm text-destructive">تعذّر فتح الكتاب، حاول مرة أخرى</p>
+        <p className="text-center text-sm text-destructive">
+          تعذّر فتح الكتاب، حاول مرة أخرى — ولو الكتاب محفوظ على جهازك هيفتح من صفحة «اللي حمّلته».
+        </p>
       ) : !data ? (
         <p className="text-center text-sm text-muted-foreground">الكتاب غير موجود</p>
       ) : (

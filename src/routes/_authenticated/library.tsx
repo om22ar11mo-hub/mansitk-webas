@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { isBookSaved, saveBook } from "@/lib/offline-books";
 import { useSavedBooks } from "@/hooks/use-saved-books";
+import { cacheLoadedAssets } from "@/lib/pwa-cache";
 import { BOOK_TYPES, GRADES } from "@/lib/consts";
 import { TRACKS } from "@/lib/tracks";
 import { MATCH_THRESHOLD, scoreRow } from "@/lib/arabic-search";
@@ -219,6 +220,11 @@ function Library() {
       });
       const ok = await isBookSaved(bookId);
       if (ok) await refreshSaved();
+      // بنحمّل كود القارئ بدري عشان يبقى متخزّن ويشتغل أوفلاين
+      void import("@/routes/_authenticated/read.$bookId").catch(() => undefined);
+      void import("pdfjs-dist").catch(() => undefined);
+      // نخزّن كل ملفات التطبيق اللي اتحمّلت (كود القارئ + مكتبة الـPDF) في الكاش
+      cacheLoadedAssets(["/pdf.worker.min.mjs"]);
       toast.success("الكتاب بقى على جهازك — يفتح من غير نت", { id: t });
     } catch (e) {
       console.error("save offline failed", e);
