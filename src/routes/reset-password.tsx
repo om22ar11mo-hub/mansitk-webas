@@ -78,8 +78,25 @@ function ResetPasswordPage() {
       toast.error(`تعذر تغيير الباسورد: ${error.message}`);
       return;
     }
-    toast.success("تمام، الباسورد اتغيّر ✅");
-    navigate({ to: "/" });
+    // بعد التغيير: بنوديه على تسجيل الدخول والرقم والباسورد الجديد جاهزين،
+    // ونسجّل دخوله تلقائي. الباسورد بيتنقل في sessionStorage لنفس التاب بس —
+    // ممنوع يتحط في الـURL عشان ميتسجلش في التاريخ ولا يتشارك بالغلط.
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const email = userData.user?.email ?? "";
+      const phone = /^s(\d{11})@/.exec(email)?.[1] ?? "";
+      if (phone) {
+        sessionStorage.setItem(
+          "mansitk_autologin_v1",
+          JSON.stringify({ phone, password: pass }),
+        );
+      }
+    } catch {
+      // لو فشل، هيقدر يدخل عادي بالرقم والباسورد اللي كتبه
+    }
+    await supabase.auth.signOut().catch(() => undefined);
+    toast.success("تمام، الباسورد اتغيّر ✅ — بندخّلك دلوقتي");
+    window.location.assign("/auth");
   }
 
   return (

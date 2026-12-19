@@ -32,6 +32,7 @@ export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>) => ({
     next: typeof search.next === "string" && search.next.startsWith("/") ? search.next : undefined,
     mode: search.mode === "signup" ? ("signup" as const) : undefined,
+    autologin: search.autologin === "1" ? ("1" as const) : undefined,
   }),
   head: () => ({
     meta: [
@@ -47,7 +48,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
-  const { next, mode } = Route.useSearch();
+  const { next, mode, autologin } = Route.useSearch();
   const goAfterAuth = () => {
     if (next) window.location.assign(next);
     else navigate({ to: "/" });
@@ -98,6 +99,41 @@ function AuthPage() {
   const [fName, setFName] = useState("");
   const [fPhone, setFPhone] = useState("");
   const [fNote, setFNote] = useState("");
+
+  // دخول تلقائي بعد استرجاع كلمة السر: الرقم والباسورد الجديد بيتقرأوا من
+  // sessionStorage (مش من الـURL)، بنملّي الخانات، ونسجّل الدخول، وبعدها بنمسحهم.
+  useEffect(() => {
+    if (loading || user) return;
+    let payload: { phone?: string; password?: string } | null = null;
+    try {
+      const raw = sessionStorage.getItem("mansitk_autologin_v1");
+      if (raw) payload = JSON.parse(raw);
+      sessionStorage.removeItem("mansitk_autologin_v1");
+    } catch {
+      payload = null;
+    }
+    if (!payload?.phone || !payload?.password) return;
+    setLoginPhone(payload.phone);
+    setLoginPass(payload.password);
+    setBusy(true);
+    void (async () => {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: phoneToEmail(payload!.phone!),
+        password: payload!.password!,
+      });
+      setBusy(false);
+      setLoginPass("");
+      if (error || !data.user) {
+        toast.error("الباسورد اتغيّر — اكتبه وسجّل دخولك");
+        return;
+      }
+      await logActivity(data.user.id, "تسجيل دخول");
+      toast.success("أهلاً بك 👋");
+      goAfterAuth();
+    })();
+    // مرة واحدة بس عند فتح الصفحة
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
 
   useEffect(() => {
     if (!loading && user) {
