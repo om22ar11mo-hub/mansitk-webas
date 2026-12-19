@@ -1,6 +1,6 @@
 import { findBookLink, setBookLinks, BOOK_MARKER } from "@/lib/book-links";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useState, useRef, useEffect } from "react";
+import { Component, useState, useRef, useEffect, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Send,
@@ -140,32 +140,35 @@ function parseMessageBlocks(text: string): MsgBlock[] {
   return blocks;
 }
 
-/** تنسيق بسيط داخل السطر: **عريض** و `كود`. */
-function renderInline(text: string) {
-  // لينكات الكتب: المساعد بيكتب [[book:اسم الكتاب]] وبنحوّله لينك بيفتح الكتاب
-  if (text.includes("[[book:")) {
-    const chunks = text.split(/(\[\[book:[^\]]+\]\])/g).filter(Boolean);
-    return chunks.map((chunk, index) => {
-      const match = /^\[\[book:([^\]]+)\]\]$/.exec(chunk);
-      if (match) {
-        const title = match[1].trim();
-        const target = findBookLink(title);
-        if (!target) return <span key={`b${index}`}>{title}</span>;
-        return (
-          <Link
-            key={`b${index}`}
-            to="/read/$bookId"
-            params={{ bookId: target.id }}
-            className="font-semibold text-primary underline decoration-primary/60 underline-offset-2 hover:text-primary/80"
-          >
-            {title}
-          </Link>
-        );
-      }
-      return <span key={`t${index}`}>{renderInline(chunk)}</span>;
-    });
+/** شبكة أمان: أي خطأ في عرض رسالة يظهر كسطر صغير بدل ما الصفحة كلها تقع. */
+class ChatErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { failed: false };
   }
-  const pieces = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error("chat render failed", error);
+  }
+  render() {
+    if (this.state.failed) {
+      return (
+        <p className="rounded-xl bg-surface px-3 py-2 text-center text-xs text-muted-foreground">
+          حصلت مشكلة في عرض الرسالة دي — جرّب تسأل تاني.
+        </p>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+/** تنسيق بسيط داخل السطر: **عريض** و `كود` (من غير أي استدعاء ذاتي). */
+function renderPlainInline(text: string) {
+  // لو فيه علامة كتاب لسه بتتكتب (نصها ناقص) بنشيلها من العرض بدل ما تظهر خام
+  const clean = text.replace(/\[\[book:[^\]]*\]?/g, "").replace(/\[\[book:/g, "");
+  const pieces = clean.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
   return pieces.map((piece, index) => {
     if (piece.startsWith("**") && piece.endsWith("**") && piece.length > 4) {
       return (
@@ -182,6 +185,32 @@ function renderInline(text: string) {
       );
     }
     return <span key={index}>{piece}</span>;
+  });
+}
+
+/** تنسيق داخل السطر + لينكات الكتب: [[book:اسم الكتاب]] تتحول لينك بيفتح الكتاب. */
+function renderInline(text: string) {
+  if (!text.includes("[[book:")) return renderPlainInline(text);
+  const chunks = text.split(/(\[\[book:[^\]]+\]\])/g).filter(Boolean);
+  return chunks.map((chunk, index) => {
+    const match = /^\[\[book:([^\]]+)\]\]$/.exec(chunk);
+    if (!match) {
+      // نص عادي (أو علامة لسه بتتكتب) — من غير أي استدعاء ذاتي عشان مفيش تكرار لا نهائي
+      return <span key={`t${index}`}>{renderPlainInline(chunk)}</span>;
+    }
+    const title = match[1].trim();
+    const target = findBookLink(title);
+    if (!target) return <span key={`b${index}`}>{title}</span>;
+    return (
+      <Link
+        key={`b${index}`}
+        to="/read/$bookId"
+        params={{ bookId: target.id }}
+        className="font-semibold text-primary underline decoration-primary/60 underline-offset-2 hover:text-primary/80"
+      >
+        {title}
+      </Link>
+    );
   });
 }
 
@@ -1001,6 +1030,7 @@ function AiChatPage() {
           </header>
 
           <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
+            <ChatErrorBoundary>
             {messages.map((m) => (
               <div
                 key={m.id}
@@ -1078,6 +1108,8 @@ function AiChatPage() {
                 </div>
               </div>
             ))}
+
+            </ChatErrorBoundary>
 
             {loading && !(messages[messages.length - 1]?.sender === "ai" && messages[messages.length - 1]?.text) && (
               <div className="flex gap-3 text-sm">
