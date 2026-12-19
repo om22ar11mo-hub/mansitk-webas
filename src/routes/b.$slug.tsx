@@ -1,7 +1,7 @@
 // صفحة عامة لكل كتاب: تفتح من غير تسجيل دخول، وبتتقدّم الملف من الـWorker
 // نفسه (مش لينك R2 موقّع) عشان اللينك يفضل ثابت وشغال دايمًا.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { getBookFileTicket, getPublicBook } from "@/lib/public-books.functions";
 import { useAuth } from "@/hooks/use-auth";
@@ -64,25 +64,110 @@ function PublicBookPage() {
   const { book } = Route.useLoaderData() as { book: any };
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"read" | "download" | null>(null);
+  const [ticket, setTicket] = useState<string | null>(null);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
 
-  // التحميل والقراءة للطلبة المسجلين بس
-  async function openFile(download: boolean) {
+  // بنجيب تذكرة الملف بدري عشان التحميل يبدأ فورًا لما يدوس
+  useEffect(() => {
+    if (!user || !book?.slug) return;
+    let alive = true;
+    void getBookFileTicket({ data: { slug: book.slug } })
+      .then(({ url }) => {
+        if (alive) setTicket(url);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [user, book?.slug]);
+
+  function goSignup() {
+    toast.info("اعمل حسابك الأول عشان تفتح الملف");
+    void navigate({
+      to: "/auth",
+      search: { next: `/b/${book.slug}`, mode: "signup" } as never,
+    });
+  }
+
+  async function ensureTicket(): Promise<string> {
+    if (ticket) return ticket;
+    const { url } = await getBookFileTicket({ data: { slug: book.slug } });
+    setTicket(url);
+    return url;
+  }
+
+  // القراءة جوه المنصة في القارئ المدمج
+  async function readInside() {
     if (!book) return;
-    if (!user) {
-      toast.info("سجّل دخولك الأول عشان تفتح الملف");
-      void navigate({ to: "/auth", search: { next: `/b/${book.slug}` } as never });
-      return;
-    }
-    setBusy(true);
+    if (!user) return goSignup();
+    setBusy("read");
     try {
-      const { url } = await getBookFileTicket({ data: { slug: book.slug } });
-      window.location.href = download ? `${url}&dl=1` : url;
+      await navigate({ to: "/read/$bookId", params: { bookId: book.id } } as never);
     } catch {
-      toast.error("مقدرناش نفتح الملف — جرّب تسجل دخول تاني");
-      void navigate({ to: "/auth", search: { next: `/b/${book.slug}` } as never });
+      toast.error("مقدرناش نفتح القارئ — جرّب تاني");
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  }
+
+  // اختيار مكان الحفظ (لو المتصفح بيدعمها) — التحميل العادي بيشتغل في كل الأحوال
+  async function saveToChosenPlace() {
+    if (!book) return;
+    if (!user) return goSignup();
+    const picker = (window as unknown as { showSaveFilePicker?: (o: unknown) => Promise<any> })
+      .showSaveFilePicker;
+    if (!picker) return;
+    setBusy("download");
+    try {
+      const url = await ensureTicket();
+      const handle = await picker({
+        suggestedName: `${book.title}.pdf`,
+        types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }],
+      });
+      const res = await fetch(`${url}&dl=1`);
+      const blob = await res.blob();
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      setSavedNote("الملف اتحفظ في المكان اللي اخترته ✅");
+    } catch (err) {
+      if ((err as { name?: string })?.name !== "AbortError") {
+        toast.error("مقدرناش نحفظ في المكان ده — جرّب زرار التحميل");
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // التحميل بينزل على جهاز المستخدم
+  async function downloadFile() {
+    if (!book) return;
+    if (!user) return goSignup();
+    setBusy("download");
+    try {
+      const url = await ensureTicket();
+      const fileUrl = `${url}&dl=1`;
+      const fileName = `${book.title}.pdf`;
+      // بنجيب الملف كـblob الأول، وبعدها بننزّله من عندنا: كده الاسم مظبوط
+      // والتحميل مضمون على جهاز المستخدم مش يفتح جوه المتصفح.
+      const res = await fetch(fileUrl);
+      if (!res.ok) throw new Error("fetch failed");
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = fileName;
+      a.rel = "noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      setSavedNote("الملف اتحفظ في مجلد التنزيلات على جهازك ✅");
+    } catch {
+      toast.error("مقدرناش ننزّل الملف — جرّب تاني");
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -110,6 +195,12 @@ function PublicBookPage() {
   return (
     <div className="min-h-screen bg-background px-4 py-6" dir="rtl">
       <div className="mx-auto w-full max-w-xl">
+        <Link
+          to={user ? "/library" : "/"}
+          className="mb-3 inline-flex items-center gap-1 rounded-xl bg-card px-3 py-2 text-xs font-bold text-foreground shadow-card"
+        >
+          ← رجوع للمنصة
+        </Link>
         <div className="rounded-2xl bg-card p-5 shadow-card">
           <div className="flex flex-wrap items-center gap-2">
             {book.material_type && book.material_type !== "كتاب" && (
@@ -131,22 +222,37 @@ function PublicBookPage() {
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button
               type="button"
-              disabled={busy}
-              onClick={() => void openFile(true)}
+              disabled={busy !== null}
+              onClick={() => void downloadFile()}
               className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60"
             >
-              تحميل الملف
+              {busy === "download" ? "بيتحمّل…" : "تحميل الملف"}
             </button>
             <button
               type="button"
-              disabled={busy}
-              onClick={() => void openFile(false)}
+              disabled={busy !== null}
+              onClick={() => void readInside()}
               className="inline-flex items-center justify-center rounded-xl bg-secondary px-4 py-3 text-sm font-bold text-secondary-foreground disabled:opacity-60"
             >
-              قراءة في المتصفح
+              {busy === "read" ? "بنفتح…" : "قراءة في المنصة"}
             </button>
           </div>
 
+          {user && typeof window !== "undefined" && "showSaveFilePicker" in window && (
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void saveToChosenPlace()}
+              className="mt-2 w-full text-center text-[11px] text-muted-foreground underline disabled:opacity-60"
+            >
+              أو اختار مكان الحفظ بنفسك
+            </button>
+          )}
+          {savedNote && (
+            <p className="mt-3 rounded-xl bg-success/15 px-3 py-2 text-center text-xs font-bold text-success">
+              {savedNote}
+            </p>
+          )}
           {!user && (
             <p className="mt-3 rounded-xl bg-surface px-3 py-2 text-center text-[11px] text-muted-foreground">
               التحميل والقراءة للطلبة المسجلين — اضغط أي زرار وسجّل دخولك، وهترجع لنفس الكتاب.

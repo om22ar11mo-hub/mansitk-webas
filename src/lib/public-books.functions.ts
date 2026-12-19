@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type PublicBook = {
+  id: string;
   slug: string;
   title: string;
   subject: string;
@@ -25,6 +26,7 @@ const BOOK_FIELDS =
 
 function toPublic(row: any): PublicBook {
   return {
+    id: row.id,
     slug: row.slug,
     title: row.title,
     subject: row.subject,

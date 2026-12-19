@@ -31,6 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>) => ({
     next: typeof search.next === "string" && search.next.startsWith("/") ? search.next : undefined,
+    mode: search.mode === "signup" ? ("signup" as const) : undefined,
   }),
   head: () => ({
     meta: [
@@ -46,7 +47,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
-  const { next } = Route.useSearch();
+  const { next, mode } = Route.useSearch();
   const goAfterAuth = () => {
     if (next) window.location.assign(next);
     else navigate({ to: "/" });
@@ -54,7 +55,7 @@ function AuthPage() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState("login");
+  const [tab, setTab] = useState(mode === "signup" ? "signup" : "login");
 
   // student login
   const [loginPhone, setLoginPhone] = useState("");
@@ -345,6 +346,18 @@ function AuthPage() {
 
       <div className="mx-auto max-w-md px-4 py-6">
         <Tabs value={tab} onValueChange={setTab}>
+          {mode === "signup" && (
+            <p className="mb-3 rounded-xl bg-surface px-3 py-2 text-center text-xs text-muted-foreground">
+              لو عندك حساب،{" "}
+              <button
+                type="button"
+                className="font-bold text-primary underline"
+                onClick={() => setTab("login")}
+              >
+                سجّل دخول
+              </button>
+            </p>
+          )}
           <TabsList className="grid w-full grid-cols-2 bg-surface">
             <TabsTrigger value="login">دخول</TabsTrigger>
             <TabsTrigger value="signup">حساب جديد</TabsTrigger>
@@ -491,10 +504,11 @@ function AuthPage() {
                 </Select>
               )}
 
+              <label className="block text-sm font-bold">إنشاء كلمة سر جديدة</label>
               <PasswordInput
                 value={pass}
                 onChange={setPass}
-                placeholder="كلمة المرور"
+                placeholder="إنشاء كلمة سر جديدة"
                 showRules
               />
 
