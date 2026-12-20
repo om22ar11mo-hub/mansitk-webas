@@ -374,6 +374,7 @@ function Admin() {
         const { error } = await supabase.from("books").insert(item.payload as never);
         if (error) throw new Error(error.message);
         if (user) await logActivity(user.id, "رفع كتاب", String(item.payload.title ?? ""));
+        await announceNewBook(item.payload as { title?: string; subject?: string; grade?: string; material_type?: string });
       }
     });
     if (res.uploaded > 0) {
@@ -475,6 +476,7 @@ function Admin() {
       if (error) throw new Error(error.message);
 
       await logActivity(user.id, "رفع كتاب", title.trim());
+      await announceNewBook(row as { title?: string; subject?: string; grade?: string; material_type?: string });
       clearDraft(BOOK_DRAFT);
       await clearFileDraft(BOOK_FILE_DRAFT);
       setTitle("");
@@ -491,6 +493,29 @@ function Admin() {
       setBusy(false);
       setProgress(null);
     }
+  }
+
+
+  // إشعار واضح لما ينزل ملف جديد: نوع الملف + اسمه
+  async function announceNewBook(row: { title?: string; subject?: string; grade?: string; material_type?: string }) {
+    const kind =
+      row.material_type && row.material_type !== "كتاب"
+        ? row.material_type
+        : "كتاب";
+    const title = String(row.title ?? "").trim();
+    if (!title) return;
+    const parts = [row.subject, row.grade].filter(Boolean).join(" — ");
+    await supabase
+      .from("announcements")
+      .insert({
+        title: `تم نزول ${kind}: ${title}`,
+        content: `${parts ? `${parts}. ` : ""}الملف متاح دلوقتي على منصتك — افتحه من المكتبة أو حمّله بعد تسجيل الدخول.`,
+        created_by: "منصتك",
+      })
+      .then(
+        () => undefined,
+        () => undefined,
+      );
   }
 
   // ---- image upload helper (private bucket + long-lived signed url)

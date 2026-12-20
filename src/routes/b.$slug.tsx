@@ -2,8 +2,9 @@
 // نفسه (مش لينك R2 موقّع) عشان اللينك يفضل ثابت وشغال دايمًا.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { PdfViewer } from "@/components/PdfViewer";
 import { toast } from "sonner";
-import { getBookFileTicket, getPublicBook } from "@/lib/public-books.functions";
+import { getBookFileTicket, getPreviewUrl, getPublicBook } from "@/lib/public-books.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
@@ -73,6 +74,8 @@ function Row({ label, value }: { label: string; value?: string | null }) {
 function PublicBookPage() {
   const { book } = Route.useLoaderData() as { book: any };
   const { user } = useAuth();
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   // عدّاد الزيارات لصفحة الكتاب العامة (مسجل ولا زائر) — مرة واحدة في الجلسة
   useEffect(() => {
     if (!book?.slug) return;
@@ -256,27 +259,70 @@ function PublicBookPage() {
           {meta && <p className="mt-1 text-sm text-muted-foreground">{meta}</p>}
           {book.note && <p className="mt-2 text-xs font-bold text-warning">⚠️ {book.note}</p>}
 
-          {/* كل زرار لوحده في سطر، بارتفاع مريح للصبع، عشان مفيش أي تداخل */}
-          <div className="mt-4 flex flex-col gap-3">
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => void readInside()}
-              style={{ touchAction: "manipulation" }}
-              className="relative z-10 flex min-h-[52px] w-full items-center justify-center rounded-xl bg-primary px-4 text-base font-bold text-primary-foreground disabled:opacity-60"
-            >
-              {busy === "read" ? "بنفتح…" : "قراءة في المنصة"}
-            </button>
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => void downloadFile()}
-              style={{ touchAction: "manipulation" }}
-              className="relative z-10 flex min-h-[52px] w-full items-center justify-center rounded-xl border border-border bg-secondary px-4 text-base font-bold text-secondary-foreground disabled:opacity-60"
-            >
-              {busy === "download" ? "بيتحمّل…" : "تحميل الملف"}
-            </button>
-          </div>
+          {/* الزائر: معاينة محدودة + دعوة واضحة لتسجيل الدخول بدل أي تحويل مفاجئ */}
+          {!user ? (
+            <div className="mt-4 space-y-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewOpen((v) => !v);
+                  if (!previewUrl) {
+                    void getPreviewUrl({ data: { slug: book.slug } })
+                      .then((r) => setPreviewUrl(r.url))
+                      .catch(() => setPreviewUrl(null));
+                  }
+                }}
+                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-base font-bold text-primary-foreground"
+              >
+                👁️ {previewOpen ? "اقفل المعاينة" : "معاينة أول ٣ صفحات"}
+              </button>
+              {previewOpen && (
+                <div className="overflow-hidden rounded-2xl border border-border bg-card">
+                  {previewUrl ? (
+                    <PdfViewer url={previewUrl} maxPages={3} />
+                  ) : (
+                    <p className="p-6 text-center text-xs text-muted-foreground">بنجهّز المعاينة…</p>
+                  )}
+                  <p className="border-t border-border px-3 py-2 text-center text-[11px] text-muted-foreground">
+                    دي معاينة ٣ صفحات بس — الكتاب كامل ({(book.pages ?? 0) || "؟"} صفحة) مع الحساب.
+                  </p>
+                </div>
+              )}
+              <div className="rounded-2xl border border-primary/30 bg-primary/10 p-4 text-center">
+                <p className="text-sm font-extrabold">القراءة الكاملة والتحميل محتاجين حساب</p>
+                <p className="mt-1 text-[11px] leading-6 text-muted-foreground">
+                  حساب مجاني برقم تليفونك في دقيقة — وترجع لنفس الكتاب على طول.
+                </p>
+                <a
+                  href={`/gate?kind=download&next=${encodeURIComponent(`/b/${book.slug}`)}`}
+                  className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-extrabold text-primary-foreground"
+                >
+                  سجّل دخولك وحمّل الملف
+                </a>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-4 flex flex-col gap-3">
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => void readInside()}
+                style={{ touchAction: "manipulation" }}
+                className="relative z-10 flex min-h-[52px] w-full items-center justify-center rounded-xl bg-primary px-4 text-base font-bold text-primary-foreground disabled:opacity-60"
+              >
+                {busy === "read" ? "بنفتح…" : "قراءة في المنصة"}
+              </button>
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => void downloadFile()}
+                style={{ touchAction: "manipulation" }}
+                className="relative z-10 flex min-h-[52px] w-full items-center justify-center rounded-xl border border-border bg-secondary px-4 text-base font-bold text-secondary-foreground disabled:opacity-60"
+              >
+                {busy === "download" ? "بيتحمّل…" : "تحميل الملف"}
+              </button>
+            </div>
+          )}
 
           {user && typeof window !== "undefined" && "showSaveFilePicker" in window && (
             <button
@@ -291,11 +337,6 @@ function PublicBookPage() {
           {savedNote && (
             <p className="mt-3 rounded-xl bg-success/15 px-3 py-2 text-center text-xs font-bold text-success">
               {savedNote}
-            </p>
-          )}
-          {!user && (
-            <p className="mt-3 text-center text-[11px] text-muted-foreground">
-              التحميل محتاج حساب — سجّل دخولك
             </p>
           )}
 

@@ -117,6 +117,18 @@ function Reader() {
     };
   }, []);
 
+  // بنفتكر آخر كتاب فتحه الطالب عشان يبقى على بعد دوسة وهو أوفلاين
+  useEffect(() => {
+    if (!bookId) return;
+    try {
+      const prev = localStorage.getItem("mansitk_last_book");
+      const title = data?.book?.title ?? (prev ? (JSON.parse(prev).title ?? "") : "");
+      localStorage.setItem("mansitk_last_book", JSON.stringify({ id: bookId, title }));
+    } catch {
+      /* التخزين مقفول */
+    }
+  }, [bookId, data?.book?.title]);
+
   useEffect(() => {
     let cancelled = false;
     void (async () => {

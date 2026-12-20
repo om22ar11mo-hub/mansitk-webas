@@ -11,7 +11,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
  * عارض PDF داخل المنصة باستخدام pdf.js.
  * الصفحات بتتجهّز عند الوصول ليها فقط (Lazy) عشان الكتب الكبيرة تفتح بسرعة.
  */
-export function PdfViewer({ url, data }: { url?: string; data?: ArrayBuffer | Uint8Array | null }) {
+export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayBuffer | Uint8Array | null; maxPages?: number }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [progress, setProgress] = useState(0);
@@ -45,7 +45,7 @@ export function PdfViewer({ url, data }: { url?: string; data?: ArrayBuffer | Ui
         };
         const pdf = await task.promise;
         if (cancelled) return;
-        setPages(pdf.numPages);
+        setPages(maxPages ? Math.min(maxPages, pdf.numPages) : pdf.numPages);
         setStatus("ready");
 
         const width = container.clientWidth || 360;
@@ -88,7 +88,8 @@ export function PdfViewer({ url, data }: { url?: string; data?: ArrayBuffer | Ui
           { rootMargin: "1200px 0px" },
         );
 
-        for (let i = 1; i <= pdf.numPages; i++) {
+        const shown = maxPages ? Math.min(maxPages, pdf.numPages) : pdf.numPages;
+        for (let i = 1; i <= shown; i++) {
           const slot = document.createElement("div");
           slot.dataset["page"] = String(i);
           slot.className =

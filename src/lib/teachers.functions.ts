@@ -23,26 +23,77 @@ export type PublicTeacherVideo = {
   createdAt: string | null;
 };
 
-// الرابط اللاتيني: بننقل الاسم العربي لحروف لاتينية + ٨ حروف من الـid، عشان
-// اللينك يبقى آمن في كل المتصفحات والواتساب وجوجل (العربي في المسار بيتلخبط).
-const AR_TO_LATIN: Record<string, string> = {
+// الرابط اللاتيني: بننقل الاسم العربي لحروف لاتينية مقروءة (محمد صلاح →
+// mohamed-salah) + ٨ حروف من الـid عشان يبقى فريد وثابت للأبد.
+const AR_LETTERS: Record<string, string> = {
   ا: "a", أ: "a", إ: "a", آ: "a", ى: "a", ة: "a", ء: "",
   ب: "b", ت: "t", ث: "th", ج: "j", ح: "h", خ: "kh", د: "d", ذ: "dh",
   ر: "r", ز: "z", س: "s", ش: "sh", ص: "s", ض: "d", ط: "t", ظ: "z",
   ع: "a", غ: "gh", ف: "f", ق: "q", ك: "k", ل: "l", م: "m", ن: "n",
-  ه: "h", و: "w", ي: "y", ؤ: "w", ئ: "y", لا: "la",
+  ه: "h", و: "w", ي: "y", ؤ: "w", ئ: "y",
 };
 
-export function teacherSlug(name: string, id: string): string {
-  const latin = (name || "teacher")
-    .trim()
+// أسماء شائعة بنكتبها بالطريقة اللي الناس بتكتبها بيها بالإنجليزي
+const NAME_TOKENS: Record<string, string> = {
+  محمد: "mohamed", احمد: "ahmed", أحمد: "ahmed", محمود: "mahmoud", مصطفى: "mostafa",
+  علي: "ali", عمر: "omar", عمرو: "amr", خالد: "khaled", حسن: "hassan", حسين: "hussein",
+  إبراهيم: "ibrahim", ابراهيم: "ibrahim", عبدالله: "abdullah", عبدالرحمن: "abdulrahman",
+  عبدالواهاب: "abdulwahab", عبدالوهاب: "abdulwahab", عبد: "abd", الرحمن: "rahman",
+  الله: "allah", الدين: "eldin", جمال: "gamal", حسام: "hossam", رمضان: "ramadan",
+  أشرف: "ashraf", طارق: "tarek", صقر: "saqr", صلاح: "salah", صبحي: "sobhy",
+  رضا: "reda", رجب: "ragab", زهران: "zahran", سعيد: "said", حجازي: "hegazy",
+  هلال: "helal", أيمن: "ayman", عيد: "eid", محسن: "mohsen", غنيم: "ghoneim",
+  اسلام: "islam", سعد: "saad", امين: "amin", رضوان: "radwan", مي: "mai",
+  ياسمين: "yasmin", غريب: "gharib", سماح: "samah", مهاب: "mohab", عادل: "adel",
+  منسي: "mansy", المنسي: "mansy", الفاروق: "elfarouk", فاروق: "farouk",
+  الجوهري: "elgohary", الجوهرى: "elgohary", الزيرو: "elzero", الشريف: "elsherif",
+  الشيخ: "elsheikh", السيد: "elsayed", السعيد: "elsaid", ابو: "abu", أبو: "abu",
+  مجدي: "magdy", مجدى: "magdy", سارة: "sara", نور: "nour", نورهان: "nourhan",
+  هبة: "heba", هبه: "heba", رانيا: "rania", دعاء: "doaa", ايمان: "eman", إيمان: "eman",
+  البقري: "elbakry", سليم: "salim", سليمان: "soliman", عثمان: "osman", يوسف: "yousef",
+  مينا: "mina", كريم: "karim", كریم: "karim", شريف: "sherif", مدحت: "medhat",
+  نبيل: "nabil", هشام: "hisham", وليد: "walid", وائل: "wael", سامح: "sameh",
+  سامي: "samy", سامى: "samy", ماهر: "maher", فؤاد: "fouad", عاطف: "atef",
+  صلاح: "salah", رفعت: "refaat", سيد: "sayed", عوض: "awad", عوده: "ouda",
+  جابر: "gaber", صابر: "saber", شعبان: "shaban", عرفه: "arafa", عرفة: "arafa",
+  الشحات: "elshahat", الشحات: "elshahat", متولي: "metwally", عبدالجواد: "abduljawad",
+  عبدالغني: "abdulghany", عبدالعزيز: "abdulaziz", عبدالحميد: "abdulhamid",
+  عبدالفتاح: "abdulfattah", عبدالمنعم: "abdulmoneim", عبدالرحيم: "abdulrahim",
+};
+
+// كلمات مش أسماء (ألقاب/مواد) — بتتشال من الرابط عشان يبقى نضيف
+const DROP_TOKENS = new Set([
+  "مستر", "مس", "مسيو", "ميس", "دكتور", "د", "المهندس", "مهندس", "الأستاذ", "استاذ",
+  "أستاذ", "أ", "ال", "مع", "في", "وعلم", "كلام", "التعليمية", "التعليمي", "اكاديمي",
+  "أكاديمية", "اكاديمية", "القيصر", "عبقري", "افضل", "كورسات", "لتعلم", "جميع",
+  "انواع", "اللغات", "البرمجه", "البرمجة", "التاريخ", "الفيزياء", "الكيمياء",
+  "الرياضيات", "الفلسفة", "الجغرافيا", "النفس", "إنجلش", "انجلش", "لغة", "تانية",
+  "تانيه", "اولى", "ثانية", "ثانوي", "الثانوي", "اعدادي", "والاجتماع", "واجتماع",
+  "المدرسه", "المدرسة", "اللغه", "اللغة",
+]);
+
+function transliterateWord(word: string): string {
+  const direct = NAME_TOKENS[word];
+  if (direct) return direct;
+  return word
     .split("")
-    .map((ch) => (AR_TO_LATIN[ch] !== undefined ? AR_TO_LATIN[ch] : ch))
+    .map((ch) => (AR_LETTERS[ch] !== undefined ? AR_LETTERS[ch] : ch))
     .join("")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 50) || "teacher";
+    .replace(/[^a-z0-9]/g, "");
+}
+
+export function teacherSlug(name: string, id: string): string {
+  const words = (name || "")
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "") // تشكيل
+    .split(/[^\p{L}\p{N}]+/u)
+    .map((w) => w.trim())
+    .filter(Boolean)
+    .filter((w) => !DROP_TOKENS.has(w))
+    .map((w) => (/[\u0600-\u06FF]/.test(w) ? transliterateWord(w) : w.toLowerCase()))
+    .filter(Boolean);
+
+  const latin = words.join("-").replace(/-+/g, "-").replace(/^-+|-+$/g, "").slice(0, 55) || "teacher";
   return `${latin}-${id.slice(0, 8)}`;
 }
 

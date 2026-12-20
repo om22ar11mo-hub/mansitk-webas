@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BaccalaureateRouteImport } from './routes/baccalaureate'
+import { Route as GateRouteImport } from './routes/gate'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -40,6 +41,7 @@ import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticate
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
 import { Route as ApiAiUploadRouteImport } from './routes/api/ai-upload'
 import { Route as ApiBooksListRouteImport } from './routes/api/books-list'
+import { Route as ApiHealthCronRouteImport } from './routes/api/health-cron'
 import { Route as ApiResetCronRouteImport } from './routes/api/reset-cron'
 import { Route as ApiResetOutboxRouteImport } from './routes/api/reset-outbox'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
@@ -69,6 +71,11 @@ const AuthRoute = AuthRouteImport.update({
 const BaccalaureateRoute = BaccalaureateRouteImport.update({
   id: '/baccalaureate',
   path: '/baccalaureate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GateRoute = GateRouteImport.update({
+  id: '/gate',
+  path: '/gate',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HealthzRoute = HealthzRouteImport.update({
@@ -209,6 +216,11 @@ const ApiBooksListRoute = ApiBooksListRouteImport.update({
   path: '/api/books-list',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHealthCronRoute = ApiHealthCronRouteImport.update({
+  id: '/api/health-cron',
+  path: '/api/health-cron',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiResetCronRoute = ApiResetCronRouteImport.update({
   id: '/api/reset-cron',
   path: '/api/reset-cron',
@@ -273,6 +285,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/baccalaureate': typeof BaccalaureateRoute
+  '/gate': typeof GateRoute
   '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
   '/mcp': typeof McpRoute
@@ -300,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/health-cron': typeof ApiHealthCronRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/b/$slug': typeof BSlugRoute
@@ -316,6 +330,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/baccalaureate': typeof BaccalaureateRoute
+  '/gate': typeof GateRoute
   '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
   '/mcp': typeof McpRoute
@@ -343,6 +358,7 @@ export interface FileRoutesByTo {
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/health-cron': typeof ApiHealthCronRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/b/$slug': typeof BSlugRoute
@@ -361,6 +377,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/baccalaureate': typeof BaccalaureateRoute
+  '/gate': typeof GateRoute
   '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
   '/mcp': typeof McpRoute
@@ -388,6 +405,7 @@ export interface FileRoutesById {
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/health-cron': typeof ApiHealthCronRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/b/$slug': typeof BSlugRoute
@@ -406,6 +424,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/baccalaureate'
+    | '/gate'
     | '/healthz'
     | '/library'
     | '/mcp'
@@ -433,6 +452,7 @@ export interface FileRouteTypes {
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/health-cron'
     | '/api/reset-cron'
     | '/api/reset-outbox'
     | '/b/$slug'
@@ -449,6 +469,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/baccalaureate'
+    | '/gate'
     | '/healthz'
     | '/library'
     | '/mcp'
@@ -476,6 +497,7 @@ export interface FileRouteTypes {
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/health-cron'
     | '/api/reset-cron'
     | '/api/reset-outbox'
     | '/b/$slug'
@@ -493,6 +515,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/baccalaureate'
+    | '/gate'
     | '/healthz'
     | '/library'
     | '/mcp'
@@ -520,6 +543,7 @@ export interface FileRouteTypes {
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/health-cron'
     | '/api/reset-cron'
     | '/api/reset-outbox'
     | '/b/$slug'
@@ -538,6 +562,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   BaccalaureateRoute: typeof BaccalaureateRoute
+  GateRoute: typeof GateRoute
   HealthzRoute: typeof HealthzRoute
   LibraryRoute: typeof LibraryRoute
   McpRoute: typeof McpRoute
@@ -552,6 +577,7 @@ export interface RootRouteChildren {
   ApiAiStreamRoute: typeof ApiAiStreamRoute
   ApiAiUploadRoute: typeof ApiAiUploadRoute
   ApiBooksListRoute: typeof ApiBooksListRoute
+  ApiHealthCronRoute: typeof ApiHealthCronRoute
   ApiResetCronRoute: typeof ApiResetCronRoute
   ApiResetOutboxRoute: typeof ApiResetOutboxRoute
   BSlugRoute: typeof BSlugRoute
@@ -589,6 +615,13 @@ declare module '@tanstack/react-router' {
       path: '/baccalaureate'
       fullPath: '/baccalaureate'
       preLoaderRoute: typeof BaccalaureateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gate': {
+      id: '/gate'
+      path: '/gate'
+      fullPath: '/gate'
+      preLoaderRoute: typeof GateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/healthz': {
@@ -780,6 +813,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBooksListRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/health-cron': {
+      id: '/api/health-cron'
+      path: '/api/health-cron'
+      fullPath: '/api/health-cron'
+      preLoaderRoute: typeof ApiHealthCronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/reset-cron': {
       id: '/api/reset-cron'
       path: '/api/reset-cron'
@@ -908,6 +948,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   BaccalaureateRoute: BaccalaureateRoute,
+  GateRoute: GateRoute,
   HealthzRoute: HealthzRoute,
   LibraryRoute: LibraryRoute,
   McpRoute: McpRoute,
@@ -923,6 +964,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiStreamRoute: ApiAiStreamRoute,
   ApiAiUploadRoute: ApiAiUploadRoute,
   ApiBooksListRoute: ApiBooksListRoute,
+  ApiHealthCronRoute: ApiHealthCronRoute,
   ApiResetCronRoute: ApiResetCronRoute,
   ApiResetOutboxRoute: ApiResetOutboxRoute,
   BSlugRoute: BSlugRoute,

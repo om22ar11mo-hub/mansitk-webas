@@ -10,10 +10,20 @@ export const Route = createFileRoute("/_authenticated")({
     // first pixel of the app could render. Data stays protected by RLS, and the
     // subscription below sends the student to /auth the moment the session dies.
     const { data } = await supabase.auth.getSession();
-    // الصفحات دي مفتوحة للزائر عشان جوجل والزوار يشوفوا المحتوى
-    const PUBLIC_PATHS = ["/", "/library"];
-    if (!data.session?.user && !PUBLIC_PATHS.includes(location.pathname)) {
-      throw redirect({ to: "/auth" });
+    // الزائر بيتفرج على كل صفحات التصفح من غير ما نحوله لتسجيل الدخول.
+    // الأفعال بس هي اللي بتطلب حساب، وبنشرحله قبل ما يروح لصفحة الدخول.
+    if (!data.session?.user) {
+      const path = location.pathname + (location.searchStr ?? "");
+      const kind = /^\/videos\//.test(location.pathname)
+        ? "video"
+        : /^\/read\//.test(location.pathname)
+          ? "read"
+          : /^\/(chat|ai|messages)/.test(location.pathname)
+            ? "chat"
+            : "browse";
+      // الفيديو بس هو اللي بيروح على تسجيل الدخول مباشرة (زي ما عمر طلب)
+      if (kind === "video") throw redirect({ to: "/auth", search: { next: path } as never });
+      throw redirect({ to: "/gate", search: { kind, next: path } as never });
     }
     return { user: data.session?.user ?? null };
   },

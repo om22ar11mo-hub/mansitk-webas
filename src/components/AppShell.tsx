@@ -280,9 +280,29 @@ export function OfflineBanner() {
     };
   }, []);
   if (online) return null;
+  let last: { id: string; title: string } | null = null;
+  try {
+    const raw = localStorage.getItem("mansitk_last_book");
+    if (raw) last = JSON.parse(raw);
+  } catch {
+    last = null;
+  }
   return (
     <div className="mx-4 mt-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-center text-[11px] text-amber-200">
-      مفيش نت دلوقتي — بتشوف آخر نسخة محفوظة. أول ما الاتصال يرجع هيتحدث لوحده.
+      <p>مفيش نت دلوقتي — بتشوف آخر نسخة محفوظة. أول ما الاتصال يرجع هيتحدث لوحده.</p>
+      <div className="mt-2 flex flex-wrap justify-center gap-2">
+        {last?.id && (
+          <a
+            href={`/read/${last.id}`}
+            className="rounded-lg bg-amber-500/25 px-3 py-1.5 font-bold text-amber-100"
+          >
+            افتح آخر كتاب{last.title ? `: ${last.title.slice(0, 24)}` : ""}
+          </a>
+        )}
+        <a href="/offline" className="rounded-lg bg-amber-500/15 px-3 py-1.5 font-bold text-amber-100">
+          اللي حمّلته
+        </a>
+      </div>
     </div>
   );
 }

@@ -107,3 +107,19 @@ export const getBookFileTicket = createServerFn({ method: "POST" })
     const { t, exp } = createFileTicket(data.slug);
     return { url: `/api/book-file/${data.slug}?t=${t}&exp=${exp}` };
   });
+
+/** لينك معاينة قصير الأجل للزائر: بيفتح دقيقتين، والواجهة بتعرض أول ٣ صفحات بس. */
+export const getPreviewUrl = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ slug: z.string().trim().min(1).max(64) }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { presignR2Url } = await import("@/lib/r2.server");
+    const { data: row } = await supabaseAdmin
+      .from("books")
+      .select("file_url")
+      .eq("slug", data.slug)
+      .maybeSingle();
+    if (!row?.file_url) return { url: null as string | null };
+    const url = await presignR2Url(row.file_url, { method: "GET", expiresInSeconds: 120 });
+    return { url };
+  });

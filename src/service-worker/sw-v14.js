@@ -5,7 +5,7 @@
    - قشرة التطبيق (HTML + JS + CSS) بتتخزن عند التثبيت، مش عند أول زيارة،
      عشان التطبيق يفتح من غير نت زي أي تطبيق متثبت.
 */
-const VERSION = "v15";
+const VERSION = "v16";
 const SHELL = `mansitk-shell-${VERSION}`;
 const BOOKS = "mansitk-books"; // بيانات المستخدم — مبنمسحهاش أبدًا
 const SHELL_HTML = "/__shell.html"; // نسخة HTML للتطبيق كله لما الصفحة المطلوبة مش متخزنة
@@ -79,7 +79,17 @@ self.addEventListener("message", (event) => {
     );
   }
   if (data && data.type === "WARM_SHELL") {
-    event.waitUntil(caches.open(SHELL).then((c) => warmShell(c)).catch(() => undefined));
+    event.waitUntil(
+      caches
+        .open(SHELL)
+        .then(async (c) => {
+          // المانيفست بيتغير مع كل deploy — بنجيب أسماء الملفات الجديدة
+          // وبنخزّنها، عشان أي deploy جديد مايكسرش الفتح أوفلاين.
+          await cacheAllAssets(c);
+          await warmShell(c);
+        })
+        .catch(() => undefined),
+    );
   }
 });
 
