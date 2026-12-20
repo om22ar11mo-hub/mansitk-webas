@@ -270,8 +270,8 @@ function PublicBookPage() {
             </p>
           )}
           {!user && (
-            <p className="mt-3 rounded-xl bg-surface px-3 py-2 text-center text-[11px] text-muted-foreground">
-              التحميل والقراءة للطلبة المسجلين — اضغط أي زرار وسجّل دخولك، وهترجع لنفس الكتاب.
+            <p className="mt-3 text-center text-[11px] text-muted-foreground">
+              التحميل محتاج حساب — سجّل دخولك
             </p>
           )}
 

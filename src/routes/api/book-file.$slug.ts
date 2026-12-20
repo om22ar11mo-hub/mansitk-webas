@@ -57,6 +57,18 @@ export const Route = createFileRoute("/api/book-file/$slug")({
         const { verifyFileTicket } = await import("@/lib/file-ticket.server");
         const search = new URL(request.url).searchParams;
         if (!verifyFileTicket(params.slug, search.get("t"), search.get("exp"))) {
+          // لو حد فتح الرابط ده في المتصفح مباشرة (زائر أو جلسة منتهية) منرميلوش
+          // نص ٤٠١ خام — بنحوّله على صفحة الدخول ويرجع لنفس الكتاب بعدها.
+          const accept = request.headers.get("accept") ?? "";
+          if (accept.includes("text/html")) {
+            return new Response(null, {
+              status: 302,
+              headers: {
+                Location: `/auth?next=${encodeURIComponent(`/b/${params.slug}`)}`,
+                "Cache-Control": "no-store",
+              },
+            });
+          }
           return new Response("الملف ده متاح لحساب مسجّل بس — سجّل دخولك الأول", {
             status: 401,
             headers: { "Content-Type": "text/plain; charset=utf-8" },
