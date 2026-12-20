@@ -267,3 +267,204 @@ export const adminSendResetLink = createServerFn({ method: "POST" })
 
     return { ok: true as const, status: "link_ready", reused: Boolean(existing?.id) };
   });
+
+/**
+ * زرار واتساب في لوحة الإدارة: بيرجّع لينك wa.me جاهز فيه الرسالة واللينك.
+ * - للأدمن بس.
+ * - اللينك بيتقرأ من السيرفر بمفتاح الخدمة (مش من المتصفح)، وبيتبعت للأدمن
+ *   لحظة الضغط بس، ومش بيرجع في قائمة الطلبات.
+ * - لو اللينك قديم/مش جاهز/مبعوت قبل كده، مبنرجّعش لينك خالص.
+ */
+export const adminResetWhatsAppUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { data: role } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!role) throw new Error("Forbidden");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from("password_reset_requests")
+      .select("id, phone, recovery_link, link_created_at, status")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) return { ok: false as const, reason: "error" as const };
+    if (!row?.recovery_link || row.status !== "link_ready" || !row.link_created_at) {
+      return { ok: false as const, reason: "no_link" as const };
+    }
+    const ageMs = Date.now() - new Date(row.link_created_at).getTime();
+    if (!Number.isFinite(ageMs) || ageMs > 24 * 60 * 60 * 1000) {
+      return { ok: false as const, reason: "expired" as const };
+    }
+
+    let digits = String(row.phone ?? "").replace(/\D/g, "");
+    if (digits.startsWith("00")) digits = digits.slice(2);
+    if (!digits.startsWith("20")) {
+      digits = digits.startsWith("0") ? `20${digits.slice(1)}` : digits.length === 10 ? `20${digits}` : digits;
+    }
+    const text =
+      "أهلاً 👋 ده لينك استرجاع كلمة السر بتاعك على منصة منصتك. " +
+      `اللينك صالح ٢٤ ساعة:\n${row.recovery_link}`;
+    return {
+      ok: true as const,
+      url: `https://wa.me/${digits}?text=${encodeURIComponent(text)}`,
+    };
+  });
+
+/** بيولّد كلمة سر مقروءة: حروف وأرقام من غير المتشابهة (0/O, 1/l/I). */
+function makeReadablePassword(length = 10): string {
+  const letters = "abcdefghjkmnpqrstuvwxyz";
+  const digits = "23456789";
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  let out = "";
+  for (let i = 0; i < length; i += 1) {
+    // ٣ أرقام و٧ حروف بالتقريب، وبنخلط بينهم
+    const useDigit = i % 3 === 2;
+    const alphabet = useDigit ? digits : letters;
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out;
+}
+
+/**
+ * توليد كلمة سر لطالب موجود (بالرقم). للأدمن فقط.
+ * مبنعملش حساب جديد لو الرقم مش مسجّل — بنرجّع سبب واضح.
+ */
+export const adminGenerateStudentPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        name: z.string().trim().max(80).optional(),
+        phone: z.string().trim().min(8).max(20),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: role } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!role) throw new Error("Forbidden");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const phone = data.phone.replace(/\D/g, "");
+    if (!phone) return { ok: false as const, reason: "bad_phone" as const };
+
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("id, name, phone")
+      .eq("phone", phone)
+      .maybeSingle();
+    if (!profile?.id) return { ok: false as const, reason: "no_account" as const };
+
+    const password = makeReadablePassword(10);
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(profile.id, { password });
+    if (error) return { ok: false as const, reason: "update_failed" as const };
+
+    await supabaseAdmin
+      .from("activity")
+      .insert({
+        user_id: context.userId,
+        event: "ولّد كلمة سر",
+        detail: `${profile.name ?? data.name ?? ""} — ${phone}`.trim(),
+      })
+      .then(() => undefined, () => undefined);
+
+    const intl = phone.startsWith("20") ? phone : phone.startsWith("0") ? `20${phone.slice(1)}` : `20${phone}`;
+    const text =
+      `أهلاً ${profile.name || data.name || ""} 👋\n` +
+      `كلمة السر بتاعتك على منصة منصتك هي: ${password}\n` +
+      `تقدر تغيّرها بعد ما تدخل من «حسابي».\n` +
+      `لو مش إنت اللي طلبتها، كلّمنا على واتساب.`;
+    return {
+      ok: true as const,
+      password,
+      name: profile.name ?? data.name ?? "",
+      phone,
+      url: `https://wa.me/${intl}?text=${encodeURIComponent(text)}`,
+    };
+  });
+
+/**
+ * توليد لينك استرجاع من لوحة الإدارة بمدة صلاحية يختارها الأدمن (بالساعات).
+ * Supabase نفسه بيخلي أقصى مدة ٢٤ ساعة (إعداد المشروع)، فالأدمن يقدر يقصّر بس
+ * مش يطوّل. المدة بتتحط في اللينك نفسه (&exp=) والتطبيق بيرفضه بعدها.
+ */
+export const adminGenerateResetLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        name: z.string().trim().max(80).optional(),
+        phone: z.string().trim().min(8).max(20),
+        hours: z.number().int().min(1).max(24),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: role } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!role) throw new Error("Forbidden");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const phone = data.phone.replace(/\D/g, "");
+    const email = phoneToEmail(phone);
+
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("id, name, phone")
+      .eq("phone", phone)
+      .maybeSingle();
+    if (!profile?.id) return { ok: false as const, reason: "no_account" as const };
+
+    const { data: gen, error } = await supabaseAdmin.auth.admin.generateLink({
+      type: "recovery",
+      email,
+      options: { redirectTo: `${SITE}/reset-password` },
+    });
+    const hashed = gen?.properties?.hashed_token;
+    if (error || !hashed) return { ok: false as const, reason: "generate_failed" as const };
+
+    const expiresAt = Date.now() + data.hours * 60 * 60 * 1000;
+    const link = `${SITE}/reset-password?token_hash=${hashed}&type=recovery&exp=${expiresAt}`;
+
+    await supabaseAdmin.from("password_reset_requests").insert({
+      name: profile.name || data.name || "طالب",
+      phone,
+      status: "link_ready",
+      user_id: profile.id,
+      email,
+      recovery_link: link,
+      link_created_at: new Date().toISOString(),
+      attempts: 1,
+      note: `لينك من لوحة الإدارة — صالح ${data.hours} ساعة`,
+    });
+
+    const intl = phone.startsWith("20") ? phone : phone.startsWith("0") ? `20${phone.slice(1)}` : `20${phone}`;
+    const text =
+      `أهلاً ${profile.name || data.name || ""} 👋\n` +
+      `ده لينك استرجاع كلمة السر بتاعك على منصة منصتك. ` +
+      `اللينك صالح ${data.hours} ساعة:\n${link}`;
+    return {
+      ok: true as const,
+      link,
+      hours: data.hours,
+      expiresAt,
+      name: profile.name || data.name || "",
+      phone,
+      url: `https://wa.me/${intl}?text=${encodeURIComponent(text)}`,
+    };
+  });

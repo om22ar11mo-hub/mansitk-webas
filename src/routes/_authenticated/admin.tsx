@@ -51,9 +51,39 @@ import { TRACKS, trackLabel, tracksForGrade, sectionsForType } from "@/lib/track
 import { AdminQuizzes, AdminDirectMessages, AdminProgress, AdminAiUsage, AdminAiAssistantBox } from "@/components/AdminExtras";
 import { AdminReviews, BooksStats } from "@/components/AdminReviews";
 import { AdminBookEvents } from "@/components/AdminBookEvents";
-import { adminSendResetLink } from "@/lib/password-reset.functions";
+import {
+  adminSendResetLink,
+  adminResetWhatsAppUrl,
+  adminGenerateResetLink,
+} from "@/lib/password-reset.functions";
 
 
+
+/** ٠١٠٩٦٦٤٢٢٨١ → 201096642281 (صيغة واتساب الدولية) */
+function waNumber(phone: string | null | undefined): string {
+  let d = (phone ?? "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("20")) return d;
+  if (d.startsWith("0")) return `20${d.slice(1)}`;
+  if (d.length === 10 && d.startsWith("1")) return `20${d}`;
+  return d;
+}
+
+/** اللينك صالح ٢٤ ساعة وبس، وبيتبعت وهو لسه طازة */
+function resetLinkFresh(r: { link_created_at?: string | null; status?: string }) {
+  // اللينك نفسه مش بيرجع للمتصفح في القائمة — بيتجاب من السيرفر لحظة الضغط
+  if (r.status !== "link_ready" || !r.link_created_at) return false;
+  const made = new Date(r.link_created_at).getTime();
+  if (!Number.isFinite(made)) return false;
+  return Date.now() - made < 24 * 60 * 60 * 1000;
+}
+
+function resetWhatsAppUrl(phone: string | null | undefined, link: string): string {
+  const text =
+    `أهلاً 👋 ده لينك استرجاع كلمة السر بتاعك على منصة منصتك. ` +
+    `اللينك صالح ٢٤ ساعة:\n${link}`;
+  return `https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(text)}`;
+}
 
 function errorText(e: unknown, fallback: string) {
   const msg = e instanceof Error ? e.message : String(e ?? "");
@@ -141,6 +171,14 @@ function Admin() {
   });
 
   const [resetQ, setResetQ] = useState("");
+  const [genName, setGenName] = useState("");
+  const [genPhone, setGenPhone] = useState("");
+  const [genHours, setGenHours] = useState(24);
+  const [genBusy, setGenBusy] = useState(false);
+  const [genResult, setGenResult] = useState<
+    | { ok: true; link: string; hours: number; name: string; phone: string; url: string }
+    | null
+  >(null);
 
   async function sendResetLink(name: string | null, phone: string | null) {
     if (!phone) return toast.error("الطالب مش مسجّل رقم");
@@ -785,6 +823,7 @@ function Admin() {
             <TabsTrigger value="reviews" className="shrink-0 px-3">المراجعات</TabsTrigger>
             <TabsTrigger value="ai-convos" className="shrink-0 px-3">محادثات أبو العريف ✨</TabsTrigger>
             <TabsTrigger value="students" className="shrink-0 px-3">الطلاب</TabsTrigger>
+            <TabsTrigger value="passwords" className="shrink-0 px-3">لينك استرجاع 🔗</TabsTrigger>
             {isSuperAdmin && (
               <TabsTrigger value="watch" className="shrink-0 px-3">
                 المتابعة{onlineCount ? ` (${onlineCount})` : ""}
@@ -1970,6 +2009,107 @@ function Admin() {
         </TabsContent>
 
         {/* PASSWORD RESET REQUESTS */}
+        <TabsContent value="passwords" className="space-y-3">
+          <div className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
+            <p className="text-sm font-extrabold">🔗 توليد لينك استرجاع</p>
+            <p className="text-[11px] leading-5 text-muted-foreground">
+              بيدوّر على الطالب برقمه، بيولّد لينك استرجاع حقيقي صالح للمدة اللي تختارها،
+              وبيطلع زرار واتساب فيه اللينك جاهز. مش بيعمل حساب جديد لو الرقم مش مسجّل.
+            </p>
+            <Input
+              placeholder="اسم الطالب (اختياري)"
+              value={genName}
+              onChange={(e) => setGenName(e.target.value)}
+            />
+            <Input
+              placeholder="رقم التليفون — مثال 01096642281"
+              value={genPhone}
+              onChange={(e) => setGenPhone(e.target.value)}
+              inputMode="tel"
+              dir="ltr"
+            />
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold">صلاحية اللينك (ساعات)</span>
+              <Input
+                type="number"
+                min={1}
+                max={24}
+                value={genHours}
+                onChange={(e) => setGenHours(Math.max(1, Math.min(24, Number(e.target.value) || 1)))}
+                className="w-24 text-center"
+                dir="ltr"
+              />
+            </div>
+            <Button
+              className="w-full"
+              disabled={genBusy || genPhone.replace(/\D/g, "").length < 8}
+              onClick={async () => {
+                setGenBusy(true);
+                setGenResult(null);
+                try {
+                  const res = await adminGenerateResetLink({
+                    data: { name: genName.trim() || undefined, phone: genPhone.trim(), hours: genHours },
+                  });
+                  if (!res.ok) {
+                    toast.error(
+                      res.reason === "no_account"
+                        ? "الرقم ده مش مسجّل في المنصة"
+                        : "تعذّر توليد اللينك — جرّب تاني",
+                    );
+                    return;
+                  }
+                  setGenResult(res);
+                  await logActivity(user?.id, "ولّد لينك استرجاع", `${res.name} — ${res.phone}`);
+                  toast.success("اللينك اتولّد");
+                } catch {
+                  toast.error("تعذّر توليد اللينك");
+                } finally {
+                  setGenBusy(false);
+                }
+              }}
+            >
+              {genBusy ? "بنولّد…" : "ولّد اللينك"}
+            </Button>
+          </div>
+
+          {genResult?.ok && (
+            <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
+              <p className="text-xs text-muted-foreground">
+                الطالب: <span className="font-bold text-foreground">{genResult.name || "طالب"}</span>{" "}
+                <span dir="ltr">· {genResult.phone}</span>
+              </p>
+              <div className="rounded-xl bg-surface px-3 py-3">
+                <p className="text-[11px] text-muted-foreground">
+                  لينك الاسترجاع — صالح {genResult.hours} ساعة
+                </p>
+                <p className="mt-1 break-all text-[11px] font-bold" dir="ltr">
+                  {genResult.link}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(genResult.link);
+                      toast.success("اللينك اتنسخ");
+                    } catch {
+                      toast.error("مقدرناش ننسخ — انسخه بإيدك من فوق");
+                    }
+                  }}
+                >
+                  انسخ اللينك
+                </Button>
+                <Button asChild>
+                  <a href={genResult.url} target="_blank" rel="noreferrer">
+                    ابعت على واتساب
+                  </a>
+                </Button>
+              </div>
+            </div>
+          )}
+        </TabsContent>
+
         <TabsContent value="resets" className="space-y-2">
           <div className="space-y-2 rounded-2xl bg-card p-3 shadow-card">
             <p className="text-sm font-extrabold">🔑 ابعت لينك استرجاع لطالب</p>
@@ -2044,15 +2184,53 @@ function Admin() {
                   {new Date(r.created_at).toLocaleString("ar-EG")}
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Button size="sm" variant="secondary" asChild>
-                    <a
-                      href={`https://wa.me/2${(r.phone ?? "").replace(/\D/g, "")}`}
-                      target="_blank"
-                      rel="noreferrer"
+                  {resetLinkFresh(r) ? (
+                    <Button
+                      size="sm"
+                      onClick={async () => {
+                        // اللينك بيتجاب من السيرفر لحظة الضغط بس (مش في القائمة)
+                        try {
+                          const res = await adminResetWhatsAppUrl({ data: { id: r.id } });
+                          if (!res.ok) {
+                            toast.error(
+                              res.reason === "expired"
+                                ? "اللينك خلص — اعمل واحد جديد"
+                                : "مفيش لينك جاهز للطلب ده",
+                            );
+                            return;
+                          }
+                          window.open(res.url, "_blank", "noopener,noreferrer");
+                          const { error } = await supabase
+                            .from("password_reset_requests")
+                            .update({ status: "sent", updated_at: new Date().toISOString() })
+                            .eq("id", r.id);
+                          if (!error) {
+                            await logActivity(user?.id, "بعت لينك استرجاع على واتساب", r.phone ?? "");
+                            resets.refetch();
+                          }
+                        } catch {
+                          toast.error("تعذّر تجهيز لينك الواتساب");
+                        }
+                      }}
                     >
-                      واتساب الطالب
-                    </a>
-                  </Button>
+                      واتساب + اللينك
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="secondary" disabled className="text-[11px]">
+                      {r.status === "sent" || r.status === "done"
+                        ? "اتبعت بالفعل"
+                        : "اللينك خلص — اعمل واحد جديد"}
+                    </Button>
+                  )}
+                  {!resetLinkFresh(r) && r.status !== "no_account" && r.status !== "failed" && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void sendResetLink(r.name, r.phone)}
+                    >
+                      لينك جديد
+                    </Button>
+                  )}
                   {r.status !== "sent" && r.status !== "done" && (
                     <Button
                       size="sm"

@@ -23,6 +23,8 @@ export const Route = createFileRoute("/reset-password")({
 function ResetPasswordPage() {
   const navigate = useNavigate();
   const [ready, setReady] = useState(false);
+  // لينك الأدمن ممكن يبقى له صلاحية أقصر من ٢٤ ساعة (&exp=)
+  const [expiredByAdmin, setExpiredByAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pass, setPass] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -35,6 +37,11 @@ function ResetPasswordPage() {
       const params = new URLSearchParams(window.location.search);
       const tokenHash = params.get("token_hash");
       const type = params.get("type");
+      const exp = Number(params.get("exp") ?? 0);
+      if (exp && Number.isFinite(exp) && Date.now() > exp) {
+        if (!cancelled) setExpiredByAdmin(true);
+        return;
+      }
       if (tokenHash && type) {
         const { error } = await supabase.auth.verifyOtp({
           token_hash: tokenHash,
@@ -103,7 +110,11 @@ function ResetPasswordPage() {
     <AppShell>
       <SectionTitle icon="🔑" title="حط باسورد جديد" />
       <form onSubmit={submit} className="mx-auto mt-4 max-w-md space-y-3 rounded-2xl bg-card p-4 shadow-card">
-        {!ready ? (
+        {expiredByAdmin ? (
+          <p className="text-sm text-muted-foreground">
+            اللينك ده انتهت صلاحيته. اطلب من المدرّس أو الدعم يبعتلك لينك جديد.
+          </p>
+        ) : !ready ? (
           <p className="text-sm text-muted-foreground">
             اللينك مش صالح أو انتهت صلاحيته. اطلب لينك جديد من صفحة الدخول ← «نسيت كلمة السر».
           </p>
