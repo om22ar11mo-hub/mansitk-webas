@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -572,6 +572,26 @@ function Admin() {
     toast.success(`خلّصت ${done} معاينة${failed ? ` — ${failed} فشلوا` : ""}`);
   }
 
+  // بيشتغل لوحده أول ما الأدمن يفتح المحتوى: بيكمّل معاينات الملفات القديمة
+  // على دفعات لحد ما تخلص، من غير ما حد يدوس كل شوية.
+  const autoPreviewsStarted = useRef(false);
+  useEffect(() => {
+    if (!isAdmin || autoPreviewsStarted.current || previewProgress) return;
+    autoPreviewsStarted.current = true;
+    void (async () => {
+      for (let round = 0; round < 60; round++) {
+        const { data } = await supabase
+          .from("books")
+          .select("id")
+          .is("preview_url", null)
+          .limit(1);
+        if (!data || data.length === 0) break;
+        await backfillPreviews(10);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin]);
+
   // ---- image upload helper (private bucket + long-lived signed url)
   async function uploadImage(file: File, prefix: string) {
     const path = `${prefix}/${safeFileName(file.name)}`;
@@ -956,7 +976,7 @@ function Admin() {
                   : "معاينات الزوار (٣ صفحات) للملفات القديمة"}
               </span>
               <Button size="sm" variant="secondary" disabled={!!previewProgress} onClick={() => void backfillPreviews(20)}>
-                ولّد ٢٠ معاينة
+                ولّد معاينات
               </Button>
             </div>
             <h3 className="font-extrabold">📤 رفع كتاب PDF</h3>
