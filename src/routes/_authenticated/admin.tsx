@@ -586,7 +586,7 @@ function Admin() {
           .is("preview_url", null)
           .limit(1);
         if (!data || data.length === 0) break;
-        await backfillPreviews(10);
+        await backfillPreviews(20);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
