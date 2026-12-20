@@ -35,8 +35,102 @@ function Chat() {
   const { user, profile, isAdmin } = useAuth();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [text, setText] = useState("");
+  // ---- رياكشنز ----
+  const EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+  const [reactions, setReactions] = useState<{ message_id: string; user_id: string; emoji: string }[]>([]);
+  const [barFor, setBarFor] = useState<string | null>(null);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const callClearChat = useServerFn(clearChat);
+
+  // تحميل الرياكشنز + التحديث اللحظي
+  useEffect(() => {
+    supabase
+      .from("chat_reactions")
+      .select("message_id, user_id, emoji")
+      .limit(2000)
+      .then(({ data }) => setReactions((data as typeof reactions) ?? []));
+
+    const ch = supabase
+      .channel(`chat-reactions-${Math.random().toString(36).slice(2)}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "chat_reactions" },
+        () => {
+          void supabase
+            .from("chat_reactions")
+            .select("message_id, user_id, emoji")
+            .limit(2000)
+            .then(({ data }) => setReactions((data as typeof reactions) ?? []));
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(ch);
+    };
+  }, []);
+
+  async function toggleReaction(messageId: string, emoji: string) {
+    if (!user) return;
+    const mine = reactions.find((r) => r.message_id === messageId && r.user_id === user.id);
+    if (mine && mine.emoji === emoji) {
+      setReactions((rs) => rs.filter((r) => !(r.message_id === messageId && r.user_id === user.id)));
+      const { error } = await supabase
+        .from("chat_reactions")
+        .delete()
+        .eq("message_id", messageId)
+        .eq("user_id", user.id);
+      if (error) toast.error("تعذّر إلغاء الرياكشن");
+      return;
+    }
+    setReactions((rs) => [
+      ...rs.filter((r) => !(r.message_id === messageId && r.user_id === user.id)),
+      { message_id: messageId, user_id: user.id, emoji },
+    ]);
+    const { error } = await supabase
+      .from("chat_reactions")
+      .upsert({ message_id: messageId, user_id: user.id, emoji }, { onConflict: "message_id,user_id" });
+    if (error) toast.error("تعذّر تسجيل الرياكشن");
+  }
+
+  function reactionChips(messageId: string) {
+    const rows = reactions.filter((r) => r.message_id === messageId);
+    if (rows.length === 0) return null;
+    const byEmoji = new Map<string, { count: number; mine: boolean }>();
+    for (const r of rows) {
+      const cur = byEmoji.get(r.emoji) ?? { count: 0, mine: false };
+      cur.count += 1;
+      if (user && r.user_id === user.id) cur.mine = true;
+      byEmoji.set(r.emoji, cur);
+    }
+    return (
+      <div className="mt-1 flex flex-wrap gap-1">
+        {[...byEmoji.entries()].map(([emoji, info]) => (
+          <button
+            key={emoji}
+            type="button"
+            onClick={() => void toggleReaction(messageId, emoji)}
+            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+              info.mine ? "bg-primary/25 text-primary" : "bg-surface-2 text-muted-foreground"
+            }`}
+          >
+            {emoji} {info.count}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  function openBar(messageId: string) {
+    setBarFor((cur) => (cur === messageId ? null : messageId));
+  }
+
+  useEffect(() => {
+    if (!barFor) return;
+    const close = () => setBarFor(null);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [barFor]);
 
   useEffect(() => {
     supabase
@@ -160,13 +254,51 @@ function Chat() {
                     </button>
                   </div>
                 )}
-                <div
-                  className={`rounded-2xl px-3 py-2 ${
-                    mine ? "bg-primary text-primary-foreground" : "bg-surface-2 text-foreground"
-                  }`}
-                >
-                  {!mine && <p className="text-[11px] font-bold opacity-70">{m.name}</p>}
-                  <p className="text-sm leading-relaxed">{m.text}</p>
+                <div className="relative">
+                  <div
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      openBar(m.id);
+                    }}
+                    onTouchStart={() => {
+                      if (pressTimer.current) clearTimeout(pressTimer.current);
+                      pressTimer.current = setTimeout(() => openBar(m.id), 450);
+                    }}
+                    onTouchEnd={() => {
+                      if (pressTimer.current) clearTimeout(pressTimer.current);
+                    }}
+                    onTouchMove={() => {
+                      if (pressTimer.current) clearTimeout(pressTimer.current);
+                    }}
+                    className={`select-none rounded-2xl px-3 py-2 ${
+                      mine ? "bg-primary text-primary-foreground" : "bg-surface-2 text-foreground"
+                    }`}
+                  >
+                    {!mine && <p className="text-[11px] font-bold opacity-70">{m.name}</p>}
+                    <p className="text-sm leading-relaxed">{m.text}</p>
+                  </div>
+                  {reactionChips(m.id)}
+                  {barFor === m.id && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute bottom-full z-20 mb-1 flex gap-1 rounded-full bg-card px-2 py-1 shadow-card"
+                    >
+                      {EMOJIS.map((emoji) => (
+                        <button
+                          key={emoji}
+                          type="button"
+                          aria-label={`رياكشن ${emoji}`}
+                          onClick={() => {
+                            void toggleReaction(m.id, emoji);
+                            setBarFor(null);
+                          }}
+                          className="rounded-full px-1.5 py-1 text-lg leading-none hover:bg-surface-2"
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 {mine && (
                   <button
