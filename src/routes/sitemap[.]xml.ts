@@ -48,11 +48,27 @@ export const Route = createFileRoute("/sitemap.xml")({
           landingEntries = [];
         }
 
+        // صفحات المدرسين
+        let teacherEntries: SitemapEntry[] = [];
+        try {
+          const { listPublicTeachers } = await import("@/lib/teachers.functions");
+          const teachers = await listPublicTeachers();
+          teacherEntries = teachers.map((t) => ({
+            path: `/teacher/${encodeURIComponent(t.slug)}`,
+            changefreq: "weekly" as const,
+            priority: "0.6",
+          }));
+        } catch {
+          teacherEntries = [];
+        }
+
         const entries: SitemapEntry[] = [
           { path: "/", changefreq: "daily", priority: "1.0" },
           { path: "/library", changefreq: "daily", priority: "0.9" },
           { path: "/baccalaureate", changefreq: "daily", priority: "0.9" },
           { path: "/thanawya", changefreq: "daily", priority: "0.9" },
+          { path: "/teachers", changefreq: "weekly", priority: "0.7" },
+          ...teacherEntries,
           ...landingEntries,
           ...bookEntries,
           { path: "/auth", changefreq: "monthly", priority: "0.4" },

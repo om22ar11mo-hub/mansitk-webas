@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,21 +8,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { logActivity } from "@/lib/activity";
 import { LazyAvatar } from "@/components/LazyAvatar";
 
-export const Route = createFileRoute("/_authenticated/teachers/")({
-  head: () => ({
-    meta: [
-      { title: "المدرسون | منصتك" },
-      { name: "description", content: "قنوات وكورسات أفضل المدرسين في كل المواد على منصتك." },
-      { property: "og:title", content: "المدرسون | منصتك" },
-      { property: "og:description", content: "قنوات وكورسات شرح لأفضل المدرسين." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
-  component: Teachers,
-});
 
-function Teachers() {
+export default function Teachers() {
   const { user } = useAuth();
   const { data } = useQuery({
     queryKey: ["youtube_links"],

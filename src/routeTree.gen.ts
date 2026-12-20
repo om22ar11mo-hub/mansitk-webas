@@ -19,6 +19,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SwV14DotjsRouteImport } from './routes/sw-v14[.]js'
+import { Route as TeachersRouteImport } from './routes/teachers'
 import { Route as ThanawyaRouteImport } from './routes/thanawya'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
@@ -41,10 +42,10 @@ import { Route as ApiBooksListRouteImport } from './routes/api/books-list'
 import { Route as ApiResetCronRouteImport } from './routes/api/reset-cron'
 import { Route as ApiResetOutboxRouteImport } from './routes/api/reset-outbox'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
+import { Route as TeacherSlugRouteImport } from './routes/teacher.$slug'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_authenticated/courses.$courseId'
 import { Route as AuthenticatedReadBookIdRouteImport } from './routes/_authenticated/read.$bookId'
-import { Route as AuthenticatedTeachersIndexRouteImport } from './routes/_authenticated/teachers.index'
 import { Route as AuthenticatedTeachersTeacherIdRouteImport } from './routes/_authenticated/teachers.$teacherId'
 import { Route as AuthenticatedVideosVideoIdRouteImport } from './routes/_authenticated/videos.$videoId'
 import { Route as ApiBookFileSlugRouteImport } from './routes/api/book-file.$slug'
@@ -97,6 +98,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const SwV14DotjsRoute = SwV14DotjsRouteImport.update({
   id: '/sw-v14.js',
   path: '/sw-v14.js',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeachersRoute = TeachersRouteImport.update({
+  id: '/teachers',
+  path: '/teachers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ThanawyaRoute = ThanawyaRouteImport.update({
@@ -212,6 +218,11 @@ const BSlugRoute = BSlugRouteImport.update({
   path: '/b/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeacherSlugRoute = TeacherSlugRouteImport.update({
+  id: '/teacher/$slug',
+  path: '/teacher/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const Char91DotmcpChar93InvokeToolToolRoute =
   Char91DotmcpChar93InvokeToolToolRouteImport.update({
     id: '/.mcp/invoke-tool/$tool',
@@ -229,12 +240,6 @@ const AuthenticatedReadBookIdRoute = AuthenticatedReadBookIdRouteImport.update({
   path: '/read/$bookId',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedTeachersIndexRoute =
-  AuthenticatedTeachersIndexRouteImport.update({
-    id: '/teachers/',
-    path: '/teachers/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedTeachersTeacherIdRoute =
   AuthenticatedTeachersTeacherIdRouteImport.update({
     id: '/teachers/$teacherId',
@@ -268,6 +273,7 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
+  '/teachers': typeof TeachersRoute
   '/thanawya': typeof ThanawyaRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -290,6 +296,7 @@ export interface FileRoutesByFullPath {
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/b/$slug': typeof BSlugRoute
+  '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
@@ -297,7 +304,6 @@ export interface FileRoutesByFullPath {
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
-  '/teachers/': typeof AuthenticatedTeachersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -309,6 +315,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
+  '/teachers': typeof TeachersRoute
   '/thanawya': typeof ThanawyaRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -331,6 +338,7 @@ export interface FileRoutesByTo {
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/b/$slug': typeof BSlugRoute
+  '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
@@ -338,7 +346,6 @@ export interface FileRoutesByTo {
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
-  '/teachers': typeof AuthenticatedTeachersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -352,6 +359,7 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
+  '/teachers': typeof TeachersRoute
   '/thanawya': typeof ThanawyaRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -374,6 +382,7 @@ export interface FileRoutesById {
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/b/$slug': typeof BSlugRoute
+  '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/_authenticated/read/$bookId': typeof AuthenticatedReadBookIdRoute
@@ -381,7 +390,6 @@ export interface FileRoutesById {
   '/_authenticated/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/library_/$subject/$grade': typeof LibrarySubjectGradeRoute
-  '/_authenticated/teachers/': typeof AuthenticatedTeachersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -395,6 +403,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/sw-v14.js'
+    | '/teachers'
     | '/thanawya'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
@@ -417,6 +426,7 @@ export interface FileRouteTypes {
     | '/api/reset-cron'
     | '/api/reset-outbox'
     | '/b/$slug'
+    | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
@@ -424,7 +434,6 @@ export interface FileRouteTypes {
     | '/videos/$videoId'
     | '/api/book-file/$slug'
     | '/library/$subject/$grade'
-    | '/teachers/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -436,6 +445,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/sw-v14.js'
+    | '/teachers'
     | '/thanawya'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
@@ -458,6 +468,7 @@ export interface FileRouteTypes {
     | '/api/reset-cron'
     | '/api/reset-outbox'
     | '/b/$slug'
+    | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
@@ -465,7 +476,6 @@ export interface FileRouteTypes {
     | '/videos/$videoId'
     | '/api/book-file/$slug'
     | '/library/$subject/$grade'
-    | '/teachers'
   id:
     | '__root__'
     | '/'
@@ -478,6 +488,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/sw-v14.js'
+    | '/teachers'
     | '/thanawya'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
@@ -500,6 +511,7 @@ export interface FileRouteTypes {
     | '/api/reset-cron'
     | '/api/reset-outbox'
     | '/b/$slug'
+    | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/courses/$courseId'
     | '/_authenticated/read/$bookId'
@@ -507,7 +519,6 @@ export interface FileRouteTypes {
     | '/_authenticated/videos/$videoId'
     | '/api/book-file/$slug'
     | '/library_/$subject/$grade'
-    | '/_authenticated/teachers/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -521,6 +532,7 @@ export interface RootRouteChildren {
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SwV14DotjsRoute: typeof SwV14DotjsRoute
+  TeachersRoute: typeof TeachersRoute
   ThanawyaRoute: typeof ThanawyaRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -530,6 +542,7 @@ export interface RootRouteChildren {
   ApiResetCronRoute: typeof ApiResetCronRoute
   ApiResetOutboxRoute: typeof ApiResetOutboxRoute
   BSlugRoute: typeof BSlugRoute
+  TeacherSlugRoute: typeof TeacherSlugRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiBookFileSlugRoute: typeof ApiBookFileSlugRoute
   LibrarySubjectGradeRoute: typeof LibrarySubjectGradeRoute
@@ -605,6 +618,13 @@ declare module '@tanstack/react-router' {
       path: '/sw-v14.js'
       fullPath: '/sw-v14.js'
       preLoaderRoute: typeof SwV14DotjsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teachers': {
+      id: '/teachers'
+      path: '/teachers'
+      fullPath: '/teachers'
+      preLoaderRoute: typeof TeachersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/thanawya': {
@@ -761,6 +781,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/teacher/$slug': {
+      id: '/teacher/$slug'
+      path: '/teacher/$slug'
+      fullPath: '/teacher/$slug'
+      preLoaderRoute: typeof TeacherSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.mcp/invoke-tool/$tool': {
       id: '/.mcp/invoke-tool/$tool'
       path: '/.mcp/invoke-tool/$tool'
@@ -780,13 +807,6 @@ declare module '@tanstack/react-router' {
       path: '/read/$bookId'
       fullPath: '/read/$bookId'
       preLoaderRoute: typeof AuthenticatedReadBookIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/teachers/': {
-      id: '/_authenticated/teachers/'
-      path: '/teachers'
-      fullPath: '/teachers/'
-      preLoaderRoute: typeof AuthenticatedTeachersIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/teachers/$teacherId': {
@@ -838,7 +858,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReadBookIdRoute: typeof AuthenticatedReadBookIdRoute
   AuthenticatedTeachersTeacherIdRoute: typeof AuthenticatedTeachersTeacherIdRoute
   AuthenticatedVideosVideoIdRoute: typeof AuthenticatedVideosVideoIdRoute
-  AuthenticatedTeachersIndexRoute: typeof AuthenticatedTeachersIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -859,7 +878,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedReadBookIdRoute: AuthenticatedReadBookIdRoute,
   AuthenticatedTeachersTeacherIdRoute: AuthenticatedTeachersTeacherIdRoute,
   AuthenticatedVideosVideoIdRoute: AuthenticatedVideosVideoIdRoute,
-  AuthenticatedTeachersIndexRoute: AuthenticatedTeachersIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -876,6 +894,7 @@ const rootRouteChildren: RootRouteChildren = {
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SwV14DotjsRoute: SwV14DotjsRoute,
+  TeachersRoute: TeachersRoute,
   ThanawyaRoute: ThanawyaRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
@@ -886,6 +905,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiResetCronRoute: ApiResetCronRoute,
   ApiResetOutboxRoute: ApiResetOutboxRoute,
   BSlugRoute: BSlugRoute,
+  TeacherSlugRoute: TeacherSlugRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiBookFileSlugRoute: ApiBookFileSlugRoute,
   LibrarySubjectGradeRoute: LibrarySubjectGradeRoute,

@@ -40,9 +40,12 @@ export function PublicHome({ initialBooks }: { initialBooks?: Pub[] } = {}) {
       <header className="mx-auto max-w-3xl text-center">
         <p className="text-4xl">📚</p>
         <h1 className="mt-2 text-2xl font-extrabold">منصتك</h1>
+        <p className="mt-1 text-[12px] font-bold text-primary">
+          منصة عمر وعلاء التعليمية · Mansitk
+        </p>
         <p className="mt-2 text-sm leading-7 text-muted-foreground">
-          مكتبة مذكرات وكتب PDF وفيديوهات شرح لطلاب البكالوريا والثانوية العامة في مصر.
-          حمّل الملفات، اقرأها في المنصة، واسأل المساعد الذكي في أي وقت.
+          منصتك (منصة عمر وعلاء) مكتبة مذكرات وكتب PDF وفيديوهات شرح لطلاب البكالوريا والثانوية
+          العامة في مصر، ومعاها مساعد ذكي يجاوبك في أي وقت. حمّل الملفات أو اقرأها جوه المنصة.
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <Link
