@@ -46,13 +46,38 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 /**
  * HTML عمره ما يتخزّن في المتصفح: كل deploy بيغيّر أسماء ملفات الـJS، فلو
- * المتصفح (أو الكاش) رجّع HTML قديم، الصفحة بتطلب ملفات مش موجودة وترمي خطأ.
+ * المتصفح رجّع HTML قديم، الصفحة بتطلب ملفات مش موجودة وترمي خطأ.
+ * استثناء: الصفحات العامة (مفيش فيها أي بيانات شخصية) بتتخزّن على حافة
+ * الشبكة ٦٠ ثانية عشان الضغط مايوصلش للسيرفر وقاعدة البيانات كل مرة.
  */
-function withHtmlNoStore(response: Response): Response {
+const PUBLIC_HTML: RegExp[] = [
+  /^\/$/,
+  /^\/library$/,
+  /^\/library\/[^/]+\/[^/]+$/,
+  /^\/baccalaureate$/,
+  /^\/thanawya$/,
+  /^\/teachers$/,
+  /^\/teacher\/[^/]+$/,
+  /^\/b\/[^/]+$/,
+];
+const PUBLIC_CACHE_SECONDS = 60;
+
+function isPublicHtml(pathname: string): boolean {
+  return PUBLIC_HTML.some((re) => re.test(pathname));
+}
+
+function withHtmlNoStore(response: Response, pathname: string): Response {
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("text/html")) return response;
   const headers = new Headers(response.headers);
-  headers.set("cache-control", "no-store, max-age=0, must-revalidate");
+  if (isPublicHtml(pathname) && response.status === 200) {
+    headers.set(
+      "cache-control",
+      `public, max-age=0, s-maxage=${PUBLIC_CACHE_SECONDS}, stale-while-revalidate=300`,
+    );
+  } else {
+    headers.set("cache-control", "no-store, max-age=0, must-revalidate");
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -76,12 +101,34 @@ function withServiceWorkerHeaders(response: Response, pathname: string): Respons
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const pathname = new URL(request.url).pathname;
+    // كاش الحافة للصفحات العامة: بيوفّر رندر SSR واستعلامات الداتابيز المتكررة
+    const cacheable = request.method === "GET" && isPublicHtml(pathname);
+    const edgeCache = (globalThis as any).caches?.default as
+      | { match: (r: Request) => Promise<Response | undefined>; put: (r: Request, res: Response) => Promise<void> }
+      | undefined;
+
+    if (cacheable && edgeCache) {
+      try {
+        const hit = await edgeCache.match(request);
+        if (hit) return withServiceWorkerHeaders(hit, pathname);
+      } catch {
+        /* الكاش مش متاح — بنكمل عادي */
+      }
+    }
+
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      const pathname = new URL(request.url).pathname;
-      return withServiceWorkerHeaders(withHtmlNoStore(normalized), pathname);
+      const finalResponse = withServiceWorkerHeaders(withHtmlNoStore(normalized, pathname), pathname);
+      if (cacheable && edgeCache && finalResponse.status === 200) {
+        const toCache = finalResponse.clone();
+        const put = edgeCache.put(request, toCache).catch(() => undefined);
+        const waitUntil = (ctx as any)?.waitUntil;
+        if (typeof waitUntil === "function") waitUntil.call(ctx, put);
+      }
+      return finalResponse;
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

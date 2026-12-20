@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BaccalaureateRouteImport } from './routes/baccalaureate'
+import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -68,6 +69,11 @@ const AuthRoute = AuthRouteImport.update({
 const BaccalaureateRoute = BaccalaureateRouteImport.update({
   id: '/baccalaureate',
   path: '/baccalaureate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HealthzRoute = HealthzRouteImport.update({
+  id: '/healthz',
+  path: '/healthz',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LibraryRoute = LibraryRouteImport.update({
@@ -267,6 +273,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/baccalaureate': typeof BaccalaureateRoute
+  '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -309,6 +316,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/baccalaureate': typeof BaccalaureateRoute
+  '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -353,6 +361,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/baccalaureate': typeof BaccalaureateRoute
+  '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -397,6 +406,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/baccalaureate'
+    | '/healthz'
     | '/library'
     | '/mcp'
     | '/reset-password'
@@ -439,6 +449,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/baccalaureate'
+    | '/healthz'
     | '/library'
     | '/mcp'
     | '/reset-password'
@@ -482,6 +493,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/baccalaureate'
+    | '/healthz'
     | '/library'
     | '/mcp'
     | '/reset-password'
@@ -526,6 +538,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   BaccalaureateRoute: typeof BaccalaureateRoute
+  HealthzRoute: typeof HealthzRoute
   LibraryRoute: typeof LibraryRoute
   McpRoute: typeof McpRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -576,6 +589,13 @@ declare module '@tanstack/react-router' {
       path: '/baccalaureate'
       fullPath: '/baccalaureate'
       preLoaderRoute: typeof BaccalaureateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/healthz': {
+      id: '/healthz'
+      path: '/healthz'
+      fullPath: '/healthz'
+      preLoaderRoute: typeof HealthzRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/library': {
@@ -888,6 +908,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   BaccalaureateRoute: BaccalaureateRoute,
+  HealthzRoute: HealthzRoute,
   LibraryRoute: LibraryRoute,
   McpRoute: McpRoute,
   ResetPasswordRoute: ResetPasswordRoute,
