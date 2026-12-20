@@ -20,34 +20,55 @@ export const recordPageView = createServerFn({ method: "POST" })
 export const pageViewStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: role } = await context.supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", context.userId)
-      .eq("role", "admin")
-      .maybeSingle();
-    if (!role) throw new Error("Forbidden");
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    try {
+      const { data: role } = await supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", context.userId)
+        .eq("role", "admin")
+        .maybeSingle();
+      if (!role) return { ok: false as const, error: "forbidden", guestsAll: 0, guestsToday: 0, usersAll: 0, usersToday: 0 };
 
-    const count = async (isGuest: boolean, since?: string) => {
-      let q = supabaseAdmin
-        .from("page_views")
-        .select("id", { count: "exact", head: true })
-        .eq("is_guest", isGuest);
-      if (since) q = q.gte("created_at", since);
-      const { count: n } = await q;
-      return n ?? 0;
-    };
+      // "النهارده" بتوقيت القاهرة مش UTC
+      const cairoDay = (d: Date | string) =>
+        new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Africa/Cairo",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date(d));
+      const today = cairoDay(new Date());
 
-    const since = startOfDay.toISOString();
-    const [guestsAll, guestsToday, usersAll, usersToday] = await Promise.all([
-      count(true),
-      count(true, since),
-      count(false),
-      count(false, since),
-    ]);
-    return { guestsAll, guestsToday, usersAll, usersToday };
+      const rows = async (isGuest: boolean) => {
+        const { data, error } = await supabaseAdmin
+          .from("page_views")
+          .select("created_at")
+          .eq("is_guest", isGuest)
+          .order("created_at", { ascending: false })
+          .limit(20000);
+        if (error) return { all: 0, today: 0, error: error.message };
+        const list = data ?? [];
+        return { all: list.length, today: list.filter((r) => cairoDay(r.created_at) === today).length, error: "" };
+      };
+
+      const [g, u] = await Promise.all([rows(true), rows(false)]);
+      return {
+        ok: true as const,
+        error: g.error || u.error || "",
+        guestsAll: g.all,
+        guestsToday: g.today,
+        usersAll: u.all,
+        usersToday: u.today,
+      };
+    } catch (e) {
+      return {
+        ok: false as const,
+        error: e instanceof Error ? e.message : "unknown",
+        guestsAll: 0,
+        guestsToday: 0,
+        usersAll: 0,
+        usersToday: 0,
+      };
+    }
   });

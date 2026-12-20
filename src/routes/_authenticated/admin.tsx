@@ -46,6 +46,7 @@ import { saveFileDraft, readFileDraft, clearFileDraft } from "@/lib/file-drafts"
 import { deletePlatformFile } from "@/lib/api/storage.functions";
 
 import { humanDuration } from "@/lib/page-names";
+import { pageViewStats } from "@/lib/page-views.functions";
 import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip } from "lucide-react";
 import { TRACKS, trackLabel, tracksForGrade, sectionsForType } from "@/lib/tracks";
 import { AdminQuizzes, AdminDirectMessages, AdminProgress, AdminAiUsage, AdminAiAssistantBox } from "@/components/AdminExtras";
@@ -2018,6 +2019,11 @@ function Admin() {
         <TabsContent value="passwords" className="space-y-3">
           <div className="rounded-2xl bg-card p-4 shadow-card">
             <p className="text-sm font-extrabold">👀 زوار الصفحات العامة</p>
+            {views.isError && (
+              <p className="mt-1 text-[10px] text-destructive">
+                {views.error instanceof Error ? views.error.message : "تعذّر تحميل الأرقام"}
+              </p>
+            )}
             <div className="mt-3 grid grid-cols-2 gap-2 text-center">
               <div className="rounded-xl bg-surface px-2 py-3">
                 <p className="text-xl font-extrabold">{views.data?.guestsAll ?? "—"}</p>
