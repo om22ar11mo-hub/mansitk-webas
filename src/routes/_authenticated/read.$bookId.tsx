@@ -152,6 +152,8 @@ function Reader() {
     void (async () => {
       const ok = await cacheBookSilently(data.book.id, data.book.title, data.url);
       if (!alive || !ok) return;
+      // نسجّل إن الكتاب اتحمّل — عشان الأجهزة التانية تعرف إن عنده كتب محفوظة
+      void countBookDownload(data.book.id);
       setSaved(true);
       setSavedSize(0);
       const blob = await getSavedBlob(bookId);

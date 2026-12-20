@@ -31,3 +31,18 @@ export const recordBookEvent = createServerFn({ method: "POST" })
     }
     return { ok: true, duplicated: false };
   });
+
+/** عدد الكتب اللي الطالب حمّلها (من أي جهاز) — بيستخدمها تنبيه «عندك كتب على جهاز تاني». */
+export const myDownloadedBookCount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("book_events")
+      .select("book_id")
+      .eq("user_id", context.userId)
+      .eq("event_type", "download")
+      .limit(500);
+    if (error) return { ok: false as const, count: 0 };
+    return { ok: true as const, count: new Set((data ?? []).map((r) => r.book_id)).size };
+  });

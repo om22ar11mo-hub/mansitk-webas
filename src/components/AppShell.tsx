@@ -23,6 +23,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 const QuickNotes = lazy(() =>
   import("@/components/QuickNotes").then((m) => ({ default: m.QuickNotes })),
 );
+import { SavedElsewhereNotice } from "@/components/SavedElsewhereNotice";
 import { useUnreadAnnouncements } from "@/hooks/use-announcements-unread";
 import { useAdminUnreadDMs } from "@/hooks/use-direct-messages";
 import { usePresenceTracker } from "@/hooks/use-presence";
@@ -31,7 +32,6 @@ const TrackSetupModal = lazy(() =>
 );
 import { InAppBanner } from "@/components/InAppBanner";
 import { InstallButton, PwaTip } from "@/components/InstallPwa";
-import { useSingleDevice } from "@/hooks/use-single-device";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -55,7 +55,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { count: unreadCount } = useUnreadAnnouncements();
   const { count: adminDmsCount } = useAdminUnreadDMs(isAdmin);
 
-  useSingleDevice();
   usePresenceTracker();
 
   return (
@@ -130,6 +129,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!isPublicBookPage && <PwaTip />}
 
       <main className="mx-auto max-w-3xl px-4 py-4">{children}</main>
+
+      {/* تنبيه «عندك كتب على جهاز تاني» — بيظهر على الجهاز الجديد بس */}
+      <SavedElsewhereNotice />
 
       <FloatingSpeedDial />
 
