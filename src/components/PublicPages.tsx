@@ -24,18 +24,19 @@ function useTrackView(path: string) {
 
 type Pub = { id: string; slug: string; title: string; subject?: string | null; grade?: string | null; material_type?: string | null };
 
-/** الصفحة الرئيسية العامة — للزائر اللي مش مسجّل. */
-export function PublicHome() {
+/** الصفحة الرئيسية العامة — للزائر اللي مش مسجّل (وبتترندر على السيرفر). */
+export function PublicHome({ initialBooks }: { initialBooks?: Pub[] } = {}) {
   useTrackView("/");
-  const [books, setBooks] = useState<Pub[]>([]);
+  const [books, setBooks] = useState<Pub[]>(initialBooks ?? []);
   useEffect(() => {
+    if (initialBooks && initialBooks.length > 0) return;
     void listPublicBooks()
       .then((rows) => setBooks((rows as Pub[]).slice(0, 8)))
       .catch(() => undefined);
-  }, []);
+  }, [initialBooks]);
 
   return (
-    <div dir="rtl" className="min-h-screen bg-background px-4 pb-10 pt-6">
+    <div dir="rtl" className="mtk-public min-h-screen bg-background px-4 pb-10 pt-6">
       <header className="mx-auto max-w-3xl text-center">
         <p className="text-4xl">📚</p>
         <h1 className="mt-2 text-2xl font-extrabold">منصتك</h1>
@@ -101,15 +102,16 @@ export function PublicHome() {
 }
 
 /** نسخة المكتبة العامة — عرض بس، والتحميل محتاج حساب. */
-export function PublicLibrary() {
+export function PublicLibrary({ initialBooks }: { initialBooks?: Pub[] } = {}) {
   useTrackView("/library");
-  const [books, setBooks] = useState<Pub[]>([]);
+  const [books, setBooks] = useState<Pub[]>(initialBooks ?? []);
   const [q, setQ] = useState("");
   useEffect(() => {
+    if (initialBooks && initialBooks.length > 0) return;
     void listPublicBooks()
       .then((rows) => setBooks(rows as Pub[]))
       .catch(() => undefined);
-  }, []);
+  }, [initialBooks]);
 
   const shown = books.filter((b) => {
     const t = q.trim();
@@ -118,7 +120,7 @@ export function PublicLibrary() {
   });
 
   return (
-    <div dir="rtl" className="min-h-screen bg-background px-4 pb-10 pt-6">
+    <div dir="rtl" className="mtk-public min-h-screen bg-background px-4 pb-10 pt-6">
       <div className="mx-auto max-w-3xl">
         <div className="flex items-center justify-between">
           <h1 className="text-lg font-extrabold">مكتبة منصتك</h1>

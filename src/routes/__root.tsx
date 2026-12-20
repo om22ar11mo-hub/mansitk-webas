@@ -246,6 +246,7 @@ const BOOT_CSS = `
 #mtk-boot .mtk-cards{display:flex;flex-direction:column;gap:8px;width:min(320px,86vw);margin-top:10px}
 #mtk-boot .mtk-card{height:44px;border-radius:14px;background:rgba(255,255,255,.06);animation:mtk-pulse 1.4s ease-in-out infinite}
 #mtk-boot .mtk-card:nth-child(2){animation-delay:.18s}
+html.mtk-has-session .mtk-public{display:none}
 #mtk-boot .mtk-card:nth-child(3){animation-delay:.36s}
 @keyframes mtk-pulse{0%,100%{opacity:.45}50%{opacity:.9}}
 @media (prefers-reduced-motion:reduce){#mtk-boot .mtk-bar span,#mtk-boot .mtk-card{animation:none}}
@@ -293,7 +294,8 @@ function RootShell({ children }: { children: ReactNode }) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              'try{if(sessionStorage.getItem("mansitk_booted_v1")==="1"){document.documentElement.classList.add("mtk-booted");}}catch(e){}',
+              'try{if(sessionStorage.getItem("mansitk_booted_v1")==="1"){document.documentElement.classList.add("mtk-booted");}}catch(e){}' +
+              ';try{if(Object.keys(localStorage).some(function(k){return k.indexOf("sb-")===0&&k.indexOf("-auth-token")>0;})){document.documentElement.classList.add("mtk-has-session");}}catch(e){}',
           }}
         />
         {/* تعافي من نسخة قديمة بعد deploy: بيشتغل قبل أي React، عشان حتى لو

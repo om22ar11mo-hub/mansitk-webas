@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -14,21 +14,6 @@ import { PublicHome } from "@/components/PublicPages";
 
 const COVER = "https://www.mansitk.workers.dev/og-image.png";
 
-export const Route = createFileRoute("/_authenticated/")({
-  head: () => ({
-    meta: [
-      { title: "الرئيسية | منصتك" },
-      { name: "description", content: "الصفحة الرئيسية لمنصتك: الكتب، المدرسون، الآيات والأحاديث." },
-      { property: "og:title", content: "منصتك | منصتك التعليمية" },
-      { property: "og:description", content: "كل أدوات المذاكرة في مكان واحد على منصتك." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: COVER },
-      { name: "twitter:image", content: COVER },
-    ],
-  }),
-  component: Home,
-});
 
 
 const TILES = [
@@ -43,7 +28,7 @@ const TILES = [
 ] as const;
 
 
-function Home() {
+export default function Home() {
   const { user, loading } = useAuth();
   if (!loading && !user) return <PublicHome />;
   const { profile } = useAuth();

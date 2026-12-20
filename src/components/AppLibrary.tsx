@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Download, BookOpen, HardDrive, CheckCircle2 } from "lucide-react";
@@ -43,19 +43,8 @@ const MATERIAL_TYPES = [
   "تقييمات",
 ] as const;
 
-export const Route = createFileRoute("/_authenticated/library")({
-  head: () => ({
-    meta: [
-      { title: "مكتبة الملفات — مذكرات وكتب PDF بكالوريا وثانوية | منصتك" },
-      { name: "description", content: "حمّل كتب ومذكرات PDF لكل المواد من مكتبة منصتك." },
-      { property: "og:title", content: "مكتبة الملفات | منصتك" },
-      { property: "og:description", content: "مكتبة كتب ومذكرات PDF للطلاب." },
-    ],
-  }),
-  component: Library,
-});
 
-function Library() {
+export default function Library() {
   const { user, loading: authLoading } = useAuth();
   if (!authLoading && !user) return <PublicLibrary />;
   const { profile } = useAuth();
