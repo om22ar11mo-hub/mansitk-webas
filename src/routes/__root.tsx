@@ -188,10 +188,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "google-site-verification", content: "FBkauS7ZjoWwER_2O-eZr-ocyG25x-v011NdDj0d0I8" },
       { name: "google-site-verification", content: "_lTvQ4F31r10UbQBfq9ia--y3hn42G8Ql2gN_-eUPM4" },
-      { title: "منصتك | www.mansitk.workers.dev" },
+      { title: "منصتك | مذكرات وكتب PDF وفيديوهات بكالوريا وثانوية عامة" },
       {
         name: "description",
-        content: "منصتك - منصة عمرو وعلاء التعليمية: مكتبة كتب ومذكرات PDF، قنوات كبار المدرسين، فيديوهات وشروحات، ومساعد ذكي للطلاب لدعم المذاكرة.",
+        content: "منصتك — مكتبة مذكرات وكتب PDF وفيديوهات شرح لطلاب البكالوريا والثانوية العامة في مصر، مع مساعد ذكي للمذاكرة.",
       },
       {
         name: "keywords",
@@ -251,6 +251,8 @@ const BOOT_CSS = `
 @media (prefers-reduced-motion:reduce){#mtk-boot .mtk-bar span,#mtk-boot .mtk-card{animation:none}}
 `;
 
+const JSON_LD = `{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.mansitk.workers.dev/#org","name":"منصتك","alternateName":["منصة منصتك","منصتك التعليمية"],"url":"https://www.mansitk.workers.dev/","logo":"https://www.mansitk.workers.dev/icons/icon-512.png","description":"منصة تعليمية مصرية للبكالوريا والثانوية العامة: مذكرات وكتب PDF، فيديوهات شرح، ومساعد ذكي."},{"@type":"WebSite","@id":"https://www.mansitk.workers.dev/#site","name":"منصتك","url":"https://www.mansitk.workers.dev/","inLanguage":"ar","publisher":{"@id":"https://www.mansitk.workers.dev/#org"},"description":"مكتبة مذكرات وكتب PDF وفيديوهات شرح لطلاب البكالوريا والثانوية العامة.","potentialAction":{"@type":"SearchAction","target":"https://www.mansitk.workers.dev/search?q={search_term_string}","query-input":"required name=search_term_string"}}]}`;
+
 const RECOVERY_SCRIPT = `(function(){try{
 var KEY="mansitk_chunk_recover_v1";
 function canRecover(){try{if(navigator.onLine===false)return false;var c=navigator.connection;if(c&&/(^|-)2g$/.test(c.effectiveType||""))return false;var last=Number(sessionStorage.getItem(KEY)||0)||0;if(Date.now()-last<15000)return false;sessionStorage.setItem(KEY,String(Date.now()));return true;}catch(e){return false;}}
@@ -297,6 +299,7 @@ function RootShell({ children }: { children: ReactNode }) {
         {/* تعافي من نسخة قديمة بعد deploy: بيشتغل قبل أي React، عشان حتى لو
             الصفحة ما اشتغلتش خالص (ملفات JS قديمة/مش موجودة) تتحدّث لوحدها مرة. */}
         <script dangerouslySetInnerHTML={{ __html: RECOVERY_SCRIPT }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON_LD }} />
       </head>
       <body>
         {children}

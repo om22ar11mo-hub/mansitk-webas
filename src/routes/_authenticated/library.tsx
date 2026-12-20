@@ -45,7 +45,7 @@ const MATERIAL_TYPES = [
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
     meta: [
-      { title: "مكتبة الملفات | منصتك" },
+      { title: "مكتبة الملفات — مذكرات وكتب PDF بكالوريا وثانوية | منصتك" },
       { name: "description", content: "حمّل كتب ومذكرات PDF لكل المواد من مكتبة منصتك." },
       { property: "og:title", content: "مكتبة الملفات | منصتك" },
       { property: "og:description", content: "مكتبة كتب ومذكرات PDF للطلاب." },

@@ -22,12 +22,14 @@ export const Route = createFileRoute("/b/$slug")({
   },
   head: ({ loaderData, params }) => {
     const b = (loaderData as { book: any } | undefined)?.book;
-    const title = b ? `${b.title} | منصتك` : "الكتاب مش موجود | منصتك";
+    const title = b
+      ? `${b.title}${b.subject ? ` — ${b.subject}` : ""} | منصتك`
+      : "الكتاب مش موجود | منصتك";
     const parts = b
       ? [b.subject, b.grade, b.section, b.term, b.material_type && b.material_type !== "كتاب" ? b.material_type : null]
       : [];
     const description = b
-      ? `${parts.filter(Boolean).join(" · ")} — اقرأ وحمّل الملف مجانًا من مكتبة منصتك.`
+      ? `${parts.filter(Boolean).join(" · ")} — اقرأ وحمّل «${b.title}» من مكتبة منصتك: مذكرات وكتب PDF للبكالوريا والثانوية العامة.`
       : "الملف ده مش موجود على منصتك.";
     return {
       meta: [
