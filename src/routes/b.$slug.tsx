@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { getBookFileTicket, getPublicBook } from "@/lib/public-books.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell } from "@/components/AppShell";
+import { supabase } from "@/integrations/supabase/client";
 
 const SITE = "https://www.mansitk.workers.dev";
 const OG_IMAGE = `${SITE}/og-image.png`;
@@ -66,6 +67,21 @@ function Row({ label, value }: { label: string; value?: string | null }) {
 function PublicBookPage() {
   const { book } = Route.useLoaderData() as { book: any };
   const { user } = useAuth();
+  // عدّاد الزيارات لصفحة الكتاب العامة (مسجل ولا زائر) — مرة واحدة في الجلسة
+  useEffect(() => {
+    if (!book?.slug) return;
+    const key = `mansitk_pv_b_${book.slug}`;
+    try {
+      if (sessionStorage.getItem(key) === "1") return;
+      sessionStorage.setItem(key, "1");
+    } catch {
+      /* ignore */
+    }
+    void supabase
+      .from("page_views")
+      .insert({ path: `/b/${book.slug}`, is_guest: !user })
+      .then(() => undefined, () => undefined);
+  }, [book?.slug, user]);
   const navigate = useNavigate();
   const [busy, setBusy] = useState<"read" | "download" | null>(null);
   const [ticket, setTicket] = useState<string | null>(null);

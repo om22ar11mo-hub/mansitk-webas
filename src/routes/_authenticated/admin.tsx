@@ -170,6 +170,12 @@ function Admin() {
     },
   });
 
+  const views = useQuery({
+    queryKey: ["admin", "page-views"],
+    enabled: isAdmin,
+    queryFn: () => pageViewStats(),
+    refetchInterval: 60_000,
+  });
   const [resetQ, setResetQ] = useState("");
   const [genName, setGenName] = useState("");
   const [genPhone, setGenPhone] = useState("");
@@ -2010,6 +2016,27 @@ function Admin() {
 
         {/* PASSWORD RESET REQUESTS */}
         <TabsContent value="passwords" className="space-y-3">
+          <div className="rounded-2xl bg-card p-4 shadow-card">
+            <p className="text-sm font-extrabold">👀 زوار الصفحات العامة</p>
+            <div className="mt-3 grid grid-cols-2 gap-2 text-center">
+              <div className="rounded-xl bg-surface px-2 py-3">
+                <p className="text-xl font-extrabold">{views.data?.guestsAll ?? "—"}</p>
+                <p className="text-[11px] text-muted-foreground">زوار غير مسجلين (إجمالي)</p>
+              </div>
+              <div className="rounded-xl bg-surface px-2 py-3">
+                <p className="text-xl font-extrabold">{views.data?.guestsToday ?? "—"}</p>
+                <p className="text-[11px] text-muted-foreground">زوار غير مسجلين (النهارده)</p>
+              </div>
+              <div className="rounded-xl bg-surface px-2 py-3">
+                <p className="text-xl font-extrabold">{views.data?.usersAll ?? "—"}</p>
+                <p className="text-[11px] text-muted-foreground">مسجلين شافوا الصفحات العامة (إجمالي)</p>
+              </div>
+              <div className="rounded-xl bg-surface px-2 py-3">
+                <p className="text-xl font-extrabold">{views.data?.usersToday ?? "—"}</p>
+                <p className="text-[11px] text-muted-foreground">مسجلين (النهارده)</p>
+              </div>
+            </div>
+          </div>
           <div className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
             <p className="text-sm font-extrabold">🔗 توليد لينك استرجاع</p>
             <p className="text-[11px] leading-5 text-muted-foreground">

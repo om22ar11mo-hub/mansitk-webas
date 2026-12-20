@@ -1,11 +1,32 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { listPublicBooks } from "@/lib/public-books.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+
+/** يسجّل الزيارة مرة واحدة في الجلسة لكل مسار. */
+function useTrackView(path: string) {
+  const { user } = useAuth();
+  useEffect(() => {
+    const key = `mansitk_pv_${path}`;
+    try {
+      if (sessionStorage.getItem(key) === "1") return;
+      sessionStorage.setItem(key, "1");
+    } catch {
+      /* ignore */
+    }
+    void supabase
+      .from("page_views")
+      .insert({ path, is_guest: !user })
+      .then(() => undefined, () => undefined);
+  }, [path, user]);
+}
 
 type Pub = { id: string; slug: string; title: string; subject?: string | null; grade?: string | null; material_type?: string | null };
 
 /** الصفحة الرئيسية العامة — للزائر اللي مش مسجّل. */
 export function PublicHome() {
+  useTrackView("/");
   const [books, setBooks] = useState<Pub[]>([]);
   useEffect(() => {
     void listPublicBooks()
@@ -81,6 +102,7 @@ export function PublicHome() {
 
 /** نسخة المكتبة العامة — عرض بس، والتحميل محتاج حساب. */
 export function PublicLibrary() {
+  useTrackView("/library");
   const [books, setBooks] = useState<Pub[]>([]);
   const [q, setQ] = useState("");
   useEffect(() => {
