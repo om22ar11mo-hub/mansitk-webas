@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Download, BookOpen, HardDrive, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
+import { PublicLibrary } from "@/components/PublicPages";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -55,6 +56,8 @@ export const Route = createFileRoute("/_authenticated/library")({
 });
 
 function Library() {
+  const { user, loading: authLoading } = useAuth();
+  if (!authLoading && !user) return <PublicLibrary />;
   const { profile } = useAuth();
   const [q, setQ] = useState("");
   const [grade, setGrade] = useState("all");

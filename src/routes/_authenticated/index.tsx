@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Search, FileText } from "lucide-react";
 import { useUnreadDMs } from "@/hooks/use-direct-messages";
 import { LazyAvatar } from "@/components/LazyAvatar";
+import { PublicHome } from "@/components/PublicPages";
 
 const COVER = "https://www.mansitk.workers.dev/og-image.png";
 
@@ -43,6 +44,8 @@ const TILES = [
 
 
 function Home() {
+  const { user, loading } = useAuth();
+  if (!loading && !user) return <PublicHome />;
   const { profile } = useAuth();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
