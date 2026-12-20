@@ -33,11 +33,29 @@ export const Route = createFileRoute("/sitemap.xml")({
           bookEntries = [];
         }
 
+        // صفحات المواد والصفوف + الصفحات التجميعية
+        let landingEntries: SitemapEntry[] = [];
+        try {
+          const { listPublicBooks } = await import("@/lib/public-books.functions");
+          const { landingPairs } = await import("@/lib/seo-taxonomy");
+          const books = await listPublicBooks();
+          landingEntries = landingPairs(books).map((p) => ({
+            path: `/library/${p.subject.slug}/${p.grade.slug}`,
+            changefreq: "weekly" as const,
+            priority: "0.8",
+          }));
+        } catch {
+          landingEntries = [];
+        }
+
         const entries: SitemapEntry[] = [
           { path: "/", changefreq: "daily", priority: "1.0" },
           { path: "/library", changefreq: "daily", priority: "0.9" },
+          { path: "/baccalaureate", changefreq: "daily", priority: "0.9" },
+          { path: "/thanawya", changefreq: "daily", priority: "0.9" },
+          ...landingEntries,
           ...bookEntries,
-          { path: "/auth", changefreq: "monthly", priority: "0.5" },
+          { path: "/auth", changefreq: "monthly", priority: "0.4" },
         ];
 
         const urls = entries.map((e) =>

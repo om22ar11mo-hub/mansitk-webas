@@ -67,7 +67,13 @@ export const getPublicBook = createServerFn({ method: "GET" })
     return toPublic(row);
   });
 
+// كاش قصير في الذاكرة: قائمة الكتب بتتطلب في كل صفحة (الرئيسية، المكتبة، صفحات
+// المواد والصفوف، السايت ماب) فمش منطقي نسأل الداتابيز كل مرة.
+let booksCache: { at: number; rows: PublicBook[] } | null = null;
+const BOOKS_CACHE_MS = 60_000;
+
 export const listPublicBooks = createServerFn({ method: "GET" }).handler(async () => {
+  if (booksCache && Date.now() - booksCache.at < BOOKS_CACHE_MS) return booksCache.rows;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const rows: any[] = [];
   const pageSize = 1000;
@@ -83,7 +89,9 @@ export const listPublicBooks = createServerFn({ method: "GET" }).handler(async (
     rows.push(...batch);
     if (batch.length < pageSize) break;
   }
-  return rows.map(toPublic);
+  const mapped = rows.map(toPublic);
+  booksCache = { at: Date.now(), rows: mapped };
+  return mapped;
 });
 
 

@@ -12,12 +12,14 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BaccalaureateRouteImport } from './routes/baccalaureate'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SwV14DotjsRouteImport } from './routes/sw-v14[.]js'
+import { Route as ThanawyaRouteImport } from './routes/thanawya'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
@@ -46,6 +48,7 @@ import { Route as AuthenticatedTeachersIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedTeachersTeacherIdRouteImport } from './routes/_authenticated/teachers.$teacherId'
 import { Route as AuthenticatedVideosVideoIdRouteImport } from './routes/_authenticated/videos.$videoId'
 import { Route as ApiBookFileSlugRouteImport } from './routes/api/book-file.$slug'
+import { Route as LibrarySubjectGradeRouteImport } from './routes/library_.$subject.$grade'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -59,6 +62,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BaccalaureateRoute = BaccalaureateRouteImport.update({
+  id: '/baccalaureate',
+  path: '/baccalaureate',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LibraryRoute = LibraryRouteImport.update({
@@ -89,6 +97,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const SwV14DotjsRoute = SwV14DotjsRouteImport.update({
   id: '/sw-v14.js',
   path: '/sw-v14.js',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ThanawyaRoute = ThanawyaRouteImport.update({
+  id: '/thanawya',
+  path: '/thanawya',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Char91DotmcpChar93ListToolsRoute =
@@ -239,16 +252,23 @@ const ApiBookFileSlugRoute = ApiBookFileSlugRouteImport.update({
   path: '/api/book-file/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LibrarySubjectGradeRoute = LibrarySubjectGradeRouteImport.update({
+  id: '/library_/$subject/$grade',
+  path: '/library/$subject/$grade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/baccalaureate': typeof BaccalaureateRoute
   '/library': typeof LibraryRoute
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
+  '/thanawya': typeof ThanawyaRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/account': typeof AuthenticatedAccountRoute
@@ -276,17 +296,20 @@ export interface FileRoutesByFullPath {
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
+  '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
   '/teachers/': typeof AuthenticatedTeachersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/baccalaureate': typeof BaccalaureateRoute
   '/library': typeof LibraryRoute
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
+  '/thanawya': typeof ThanawyaRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/account': typeof AuthenticatedAccountRoute
@@ -314,6 +337,7 @@ export interface FileRoutesByTo {
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
+  '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
   '/teachers': typeof AuthenticatedTeachersIndexRoute
 }
 export interface FileRoutesById {
@@ -321,12 +345,14 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/baccalaureate': typeof BaccalaureateRoute
   '/library': typeof LibraryRoute
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
+  '/thanawya': typeof ThanawyaRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
@@ -354,6 +380,7 @@ export interface FileRoutesById {
   '/_authenticated/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/_authenticated/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
+  '/library_/$subject/$grade': typeof LibrarySubjectGradeRoute
   '/_authenticated/teachers/': typeof AuthenticatedTeachersIndexRoute
 }
 export interface FileRouteTypes {
@@ -361,12 +388,14 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/baccalaureate'
     | '/library'
     | '/mcp'
     | '/reset-password'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/sw-v14.js'
+    | '/thanawya'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/account'
@@ -394,17 +423,20 @@ export interface FileRouteTypes {
     | '/teachers/$teacherId'
     | '/videos/$videoId'
     | '/api/book-file/$slug'
+    | '/library/$subject/$grade'
     | '/teachers/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
+    | '/baccalaureate'
     | '/library'
     | '/mcp'
     | '/reset-password'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/sw-v14.js'
+    | '/thanawya'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/account'
@@ -432,18 +464,21 @@ export interface FileRouteTypes {
     | '/teachers/$teacherId'
     | '/videos/$videoId'
     | '/api/book-file/$slug'
+    | '/library/$subject/$grade'
     | '/teachers'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/baccalaureate'
     | '/library'
     | '/mcp'
     | '/reset-password'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/sw-v14.js'
+    | '/thanawya'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/account'
@@ -471,6 +506,7 @@ export interface FileRouteTypes {
     | '/_authenticated/teachers/$teacherId'
     | '/_authenticated/videos/$videoId'
     | '/api/book-file/$slug'
+    | '/library_/$subject/$grade'
     | '/_authenticated/teachers/'
   fileRoutesById: FileRoutesById
 }
@@ -478,12 +514,14 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  BaccalaureateRoute: typeof BaccalaureateRoute
   LibraryRoute: typeof LibraryRoute
   McpRoute: typeof McpRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SwV14DotjsRoute: typeof SwV14DotjsRoute
+  ThanawyaRoute: typeof ThanawyaRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiAiStreamRoute: typeof ApiAiStreamRoute
@@ -494,6 +532,7 @@ export interface RootRouteChildren {
   BSlugRoute: typeof BSlugRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiBookFileSlugRoute: typeof ApiBookFileSlugRoute
+  LibrarySubjectGradeRoute: typeof LibrarySubjectGradeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -517,6 +556,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/baccalaureate': {
+      id: '/baccalaureate'
+      path: '/baccalaureate'
+      fullPath: '/baccalaureate'
+      preLoaderRoute: typeof BaccalaureateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/library': {
@@ -559,6 +605,13 @@ declare module '@tanstack/react-router' {
       path: '/sw-v14.js'
       fullPath: '/sw-v14.js'
       preLoaderRoute: typeof SwV14DotjsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/thanawya': {
+      id: '/thanawya'
+      path: '/thanawya'
+      fullPath: '/thanawya'
+      preLoaderRoute: typeof ThanawyaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.mcp/list-tools': {
@@ -757,6 +810,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBookFileSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/library_/$subject/$grade': {
+      id: '/library_/$subject/$grade'
+      path: '/library/$subject/$grade'
+      fullPath: '/library/$subject/$grade'
+      preLoaderRoute: typeof LibrarySubjectGradeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -809,12 +869,14 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  BaccalaureateRoute: BaccalaureateRoute,
   LibraryRoute: LibraryRoute,
   McpRoute: McpRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SwV14DotjsRoute: SwV14DotjsRoute,
+  ThanawyaRoute: ThanawyaRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
@@ -826,6 +888,7 @@ const rootRouteChildren: RootRouteChildren = {
   BSlugRoute: BSlugRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiBookFileSlugRoute: ApiBookFileSlugRoute,
+  LibrarySubjectGradeRoute: LibrarySubjectGradeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -23,28 +23,34 @@ export const Route = createFileRoute("/b/$slug")({
   },
   head: ({ loaderData, params }) => {
     const b = (loaderData as { book: any } | undefined)?.book;
+    const gradeShort = (() => {
+      const g = String(b?.grade ?? "");
+      if (g.includes("الثاني")) return "تانية بكالوريا";
+      if (g.includes("الثالث")) return "ثالثة ثانوي";
+      if (g.includes("الأول")) return "أولى ثانوي";
+      return g;
+    })();
+    const kind = b?.material_type && b.material_type !== "كتاب" ? b.material_type : "مذكرة";
     const title = b
-      ? `${b.title}${b.subject ? ` — ${b.subject}` : ""} | منصتك`
-      : "الكتاب مش موجود | منصتك";
-    const parts = b
-      ? [b.subject, b.grade, b.section, b.term, b.material_type && b.material_type !== "كتاب" ? b.material_type : null]
-      : [];
+      ? `تحميل ${kind} ${b.title} PDF — ${b.subject ?? ""} ${gradeShort} | منصتك`.replace(/\s+/g, " ")
+      : "الملف مش موجود | منصتك";
     const description = b
-      ? `${parts.filter(Boolean).join(" · ")} — اقرأ وحمّل «${b.title}» من مكتبة منصتك: مذكرات وكتب PDF للبكالوريا والثانوية العامة.`
+      ? `«${b.title}» ${kind} ${b.subject ?? ""} لـ${b.grade ?? ""} على منصتك: تفاصيل الملف، قراءة أونلاين، وتحميل PDF بعد حساب مجاني.`
       : "الملف ده مش موجود على منصتك.";
+    const ogTitle = b ? `${kind} ${b.subject ?? ""} ${gradeShort} — ${b.title}` : "منصتك";
     return {
       meta: [
         { title },
         { name: "description", content: description },
         { property: "og:type", content: "article" },
-        { property: "og:title", content: b ? b.title : "منصتك" },
+        { property: "og:title", content: ogTitle },
         { property: "og:description", content: description },
         { property: "og:image", content: OG_IMAGE },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
         { property: "og:url", content: `${SITE}/b/${params.slug}` },
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: b ? b.title : "منصتك" },
+        { name: "twitter:title", content: ogTitle },
         { name: "twitter:description", content: description },
         { name: "twitter:image", content: OG_IMAGE },
       ],
