@@ -33,6 +33,8 @@ import { logActivity } from "@/lib/activity";
 import { GRADES, SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL, bookTypesForGrade } from "@/lib/consts";
 import { passwordError } from "@/lib/password";
 import { uploadWithProgress, safeFileName } from "@/lib/upload";
+import { buildPreviewPdf } from "@/lib/book-preview";
+import { getPlatformFileUrl } from "@/lib/api/storage.functions";
 import {
   enqueueUpload,
   flushUploads,
@@ -472,6 +474,18 @@ function Admin() {
     try {
       await uploadWithProgress("books", path, file, setProgress);
 
+      // معاينة الزائر: أول ٣ صفحات بس، ملف منفصل عشان الأصلي يفضل محمي
+      try {
+        const preview = await buildPreviewPdf(file);
+        if (preview) {
+          const previewPath = `books/preview-${safeFileName(path)}`;
+          await uploadWithProgress("books", previewPath, preview as unknown as File, () => undefined);
+          (row as Record<string, unknown>).preview_url = previewPath;
+        }
+      } catch {
+        /* لو فشلت المعاينة، الكتاب يترفع عادي */
+      }
+
       const { error } = await supabase.from("books").insert(row);
       if (error) throw new Error(error.message);
 
@@ -516,6 +530,46 @@ function Admin() {
         () => undefined,
         () => undefined,
       );
+  }
+
+  // ---- توليد معاينات الملفات القديمة (٣ صفحات لكل ملف) ----
+  const [previewProgress, setPreviewProgress] = useState<{ done: number; total: number; failed: number } | null>(null);
+
+  async function backfillPreviews(limit = 40) {
+    setPreviewProgress({ done: 0, total: 0, failed: 0 });
+    const { data: rows, error } = await supabase
+      .from("books")
+      .select("id, slug, title, file_url, preview_url")
+      .is("preview_url", null)
+      .limit(limit);
+    if (error) {
+      toast.error("تعذّر قراءة الكتب");
+      setPreviewProgress(null);
+      return;
+    }
+    const list = rows ?? [];
+    setPreviewProgress({ done: 0, total: list.length, failed: 0 });
+    let done = 0;
+    let failed = 0;
+    for (const b of list) {
+      try {
+        const signed = await getPlatformFileUrl({ data: { key: b.file_url, expiresInSeconds: 600 } });
+        if (!signed.url) throw new Error("no url");
+        const res = await fetch(signed.url);
+        const blob = await res.blob();
+        const preview = await buildPreviewPdf(blob, 3);
+        if (!preview) throw new Error("no preview");
+        const previewPath = `books/preview-${safeFileName(String(b.file_url).split("/").pop() || `${b.slug}.pdf`)}`;
+        await uploadWithProgress("books", previewPath, preview as unknown as File, () => undefined);
+        const { error: upErr } = await supabase.from("books").update({ preview_url: previewPath }).eq("id", b.id);
+        if (upErr) throw new Error(upErr.message);
+        done += 1;
+      } catch {
+        failed += 1;
+      }
+      setPreviewProgress({ done, total: list.length, failed });
+    }
+    toast.success(`خلّصت ${done} معاينة${failed ? ` — ${failed} فشلوا` : ""}`);
   }
 
   // ---- image upload helper (private bucket + long-lived signed url)
@@ -895,6 +949,16 @@ function Admin() {
         <TabsContent value="books" className="space-y-4">
           <BooksStats books={books.data ?? []} />
           <form onSubmit={uploadBook} className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-secondary/40 px-3 py-2">
+              <span className="text-[11px] text-muted-foreground">
+                {previewProgress
+                  ? `معاينات: ${previewProgress.done}/${previewProgress.total}${previewProgress.failed ? ` (فشل ${previewProgress.failed})` : ""}`
+                  : "معاينات الزوار (٣ صفحات) للملفات القديمة"}
+              </span>
+              <Button size="sm" variant="secondary" disabled={!!previewProgress} onClick={() => void backfillPreviews(20)}>
+                ولّد ٢٠ معاينة
+              </Button>
+            </div>
             <h3 className="font-extrabold">📤 رفع كتاب PDF</h3>
             <Input placeholder="اسم الكتاب" value={title} onChange={(e) => setTitle(e.target.value)} />
             <Input placeholder="المادة" value={subject} onChange={(e) => setSubject(e.target.value)} />

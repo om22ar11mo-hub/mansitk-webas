@@ -108,7 +108,7 @@ export const getBookFileTicket = createServerFn({ method: "POST" })
     return { url: `/api/book-file/${data.slug}?t=${t}&exp=${exp}` };
   });
 
-/** لينك معاينة قصير الأجل للزائر: بيفتح دقيقتين، والواجهة بتعرض أول ٣ صفحات بس. */
+/** لينك معاينة الزائر: ملف المعاينة المخزّن (٣ صفحات) بس — مش الملف الأصلي. */
 export const getPreviewUrl = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ slug: z.string().trim().min(1).max(64) }).parse(d))
   .handler(async ({ data }) => {
@@ -116,10 +116,11 @@ export const getPreviewUrl = createServerFn({ method: "GET" })
     const { presignR2Url } = await import("@/lib/r2.server");
     const { data: row } = await supabaseAdmin
       .from("books")
-      .select("file_url")
+      .select("preview_url")
       .eq("slug", data.slug)
       .maybeSingle();
-    if (!row?.file_url) return { url: null as string | null };
-    const url = await presignR2Url(row.file_url, { method: "GET", expiresInSeconds: 120 });
+    const key = (row as { preview_url?: string | null } | null)?.preview_url;
+    if (!key) return { url: null as string | null };
+    const url = await presignR2Url(key, { method: "GET", expiresInSeconds: 120 });
     return { url };
   });

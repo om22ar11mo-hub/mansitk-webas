@@ -76,6 +76,7 @@ function PublicBookPage() {
   const { user } = useAuth();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewChecked, setPreviewChecked] = useState(false);
   // عدّاد الزيارات لصفحة الكتاب العامة (مسجل ولا زائر) — مرة واحدة في الجلسة
   useEffect(() => {
     if (!book?.slug) return;
@@ -268,8 +269,14 @@ function PublicBookPage() {
                   setPreviewOpen((v) => !v);
                   if (!previewUrl) {
                     void getPreviewUrl({ data: { slug: book.slug } })
-                      .then((r) => setPreviewUrl(r.url))
-                      .catch(() => setPreviewUrl(null));
+                      .then((r) => {
+                        setPreviewUrl(r.url);
+                        setPreviewChecked(true);
+                      })
+                      .catch(() => {
+                        setPreviewUrl(null);
+                        setPreviewChecked(true);
+                      });
                   }
                 }}
                 className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-base font-bold text-primary-foreground"
@@ -281,7 +288,11 @@ function PublicBookPage() {
                   {previewUrl ? (
                     <PdfViewer url={previewUrl} maxPages={3} />
                   ) : (
-                    <p className="p-6 text-center text-xs text-muted-foreground">بنجهّز المعاينة…</p>
+                    <p className="p-6 text-center text-xs text-muted-foreground">
+                      {previewChecked
+                        ? "المعاينة مش متاحة للملف ده — سجّل دخولك واقرأه كامل."
+                        : "بنجهّز المعاينة…"}
+                    </p>
                   )}
                   <p className="border-t border-border px-3 py-2 text-center text-[11px] text-muted-foreground">
                     دي معاينة ٣ صفحات بس — الكتاب كامل ({(book.pages ?? 0) || "؟"} صفحة) مع الحساب.
