@@ -19,6 +19,11 @@ import { Route as LibraryRouteImport } from './routes/library'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SitemapBooks1DotxmlRouteImport } from './routes/sitemap-books-1[.]xml'
+import { Route as SitemapBooks2DotxmlRouteImport } from './routes/sitemap-books-2[.]xml'
+import { Route as SitemapBooks3DotxmlRouteImport } from './routes/sitemap-books-3[.]xml'
+import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.]xml'
+import { Route as SitemapTeachersDotxmlRouteImport } from './routes/sitemap-teachers[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SwV14DotjsRouteImport } from './routes/sw-v14[.]js'
 import { Route as TeachersRouteImport } from './routes/teachers'
@@ -101,6 +106,31 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   id: '/robots.txt',
   path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapBooks1DotxmlRoute = SitemapBooks1DotxmlRouteImport.update({
+  id: '/sitemap-books-1.xml',
+  path: '/sitemap-books-1.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapBooks2DotxmlRoute = SitemapBooks2DotxmlRouteImport.update({
+  id: '/sitemap-books-2.xml',
+  path: '/sitemap-books-2.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapBooks3DotxmlRoute = SitemapBooks3DotxmlRouteImport.update({
+  id: '/sitemap-books-3.xml',
+  path: '/sitemap-books-3.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapPagesDotxmlRoute = SitemapPagesDotxmlRouteImport.update({
+  id: '/sitemap-pages.xml',
+  path: '/sitemap-pages.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapTeachersDotxmlRoute = SitemapTeachersDotxmlRouteImport.update({
+  id: '/sitemap-teachers.xml',
+  path: '/sitemap-teachers.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -291,6 +321,11 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap-books-1.xml': typeof SitemapBooks1DotxmlRoute
+  '/sitemap-books-2.xml': typeof SitemapBooks2DotxmlRoute
+  '/sitemap-books-3.xml': typeof SitemapBooks3DotxmlRoute
+  '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
+  '/sitemap-teachers.xml': typeof SitemapTeachersDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
   '/teachers': typeof TeachersRoute
@@ -336,6 +371,11 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap-books-1.xml': typeof SitemapBooks1DotxmlRoute
+  '/sitemap-books-2.xml': typeof SitemapBooks2DotxmlRoute
+  '/sitemap-books-3.xml': typeof SitemapBooks3DotxmlRoute
+  '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
+  '/sitemap-teachers.xml': typeof SitemapTeachersDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
   '/teachers': typeof TeachersRoute
@@ -383,6 +423,11 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap-books-1.xml': typeof SitemapBooks1DotxmlRoute
+  '/sitemap-books-2.xml': typeof SitemapBooks2DotxmlRoute
+  '/sitemap-books-3.xml': typeof SitemapBooks3DotxmlRoute
+  '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
+  '/sitemap-teachers.xml': typeof SitemapTeachersDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
   '/teachers': typeof TeachersRoute
@@ -430,6 +475,11 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/reset-password'
     | '/robots.txt'
+    | '/sitemap-books-1.xml'
+    | '/sitemap-books-2.xml'
+    | '/sitemap-books-3.xml'
+    | '/sitemap-pages.xml'
+    | '/sitemap-teachers.xml'
     | '/sitemap.xml'
     | '/sw-v14.js'
     | '/teachers'
@@ -475,6 +525,11 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/reset-password'
     | '/robots.txt'
+    | '/sitemap-books-1.xml'
+    | '/sitemap-books-2.xml'
+    | '/sitemap-books-3.xml'
+    | '/sitemap-pages.xml'
+    | '/sitemap-teachers.xml'
     | '/sitemap.xml'
     | '/sw-v14.js'
     | '/teachers'
@@ -521,6 +576,11 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/reset-password'
     | '/robots.txt'
+    | '/sitemap-books-1.xml'
+    | '/sitemap-books-2.xml'
+    | '/sitemap-books-3.xml'
+    | '/sitemap-pages.xml'
+    | '/sitemap-teachers.xml'
     | '/sitemap.xml'
     | '/sw-v14.js'
     | '/teachers'
@@ -568,6 +628,11 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SitemapBooks1DotxmlRoute: typeof SitemapBooks1DotxmlRoute
+  SitemapBooks2DotxmlRoute: typeof SitemapBooks2DotxmlRoute
+  SitemapBooks3DotxmlRoute: typeof SitemapBooks3DotxmlRoute
+  SitemapPagesDotxmlRoute: typeof SitemapPagesDotxmlRoute
+  SitemapTeachersDotxmlRoute: typeof SitemapTeachersDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SwV14DotjsRoute: typeof SwV14DotjsRoute
   TeachersRoute: typeof TeachersRoute
@@ -657,6 +722,41 @@ declare module '@tanstack/react-router' {
       path: '/robots.txt'
       fullPath: '/robots.txt'
       preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-books-1.xml': {
+      id: '/sitemap-books-1.xml'
+      path: '/sitemap-books-1.xml'
+      fullPath: '/sitemap-books-1.xml'
+      preLoaderRoute: typeof SitemapBooks1DotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-books-2.xml': {
+      id: '/sitemap-books-2.xml'
+      path: '/sitemap-books-2.xml'
+      fullPath: '/sitemap-books-2.xml'
+      preLoaderRoute: typeof SitemapBooks2DotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-books-3.xml': {
+      id: '/sitemap-books-3.xml'
+      path: '/sitemap-books-3.xml'
+      fullPath: '/sitemap-books-3.xml'
+      preLoaderRoute: typeof SitemapBooks3DotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-pages.xml': {
+      id: '/sitemap-pages.xml'
+      path: '/sitemap-pages.xml'
+      fullPath: '/sitemap-pages.xml'
+      preLoaderRoute: typeof SitemapPagesDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-teachers.xml': {
+      id: '/sitemap-teachers.xml'
+      path: '/sitemap-teachers.xml'
+      fullPath: '/sitemap-teachers.xml'
+      preLoaderRoute: typeof SitemapTeachersDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -954,6 +1054,11 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapBooks1DotxmlRoute: SitemapBooks1DotxmlRoute,
+  SitemapBooks2DotxmlRoute: SitemapBooks2DotxmlRoute,
+  SitemapBooks3DotxmlRoute: SitemapBooks3DotxmlRoute,
+  SitemapPagesDotxmlRoute: SitemapPagesDotxmlRoute,
+  SitemapTeachersDotxmlRoute: SitemapTeachersDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SwV14DotjsRoute: SwV14DotjsRoute,
   TeachersRoute: TeachersRoute,
