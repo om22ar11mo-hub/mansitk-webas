@@ -3,6 +3,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { WifiOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSavedBooks } from "@/hooks/use-saved-books";
+import { readLastBook } from "@/lib/session-cache";
 
 const SESSION_KEY = "mansitk_offline_notice_v1";
 
@@ -13,6 +14,7 @@ const SESSION_KEY = "mansitk_offline_notice_v1";
 export function OfflineNotice() {
   const [online, setOnline] = useState(true);
   const [dismissed, setDismissed] = useState(false);
+  const lastBook = readLastBook();
   const { rows, loading } = useSavedBooks();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -83,10 +85,22 @@ export function OfflineNotice() {
             ? "تقدر تفتح الكتب اللي حمّلتها من صفحة «اللي حمّلته»."
             : "مفيش كتب محفوظة — وصّل النت وحمّل اللي إنت عايزه."}
         </p>
-        {hasSaved && (
+        {lastBook?.id && (
           <button
             type="button"
             className="mt-4 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground"
+            onClick={() => {
+              close();
+              window.location.assign(`/read/${lastBook.id}`);
+            }}
+          >
+            افتح آخر كتاب{lastBook.title ? `: ${String(lastBook.title).slice(0, 24)}` : ""}
+          </button>
+        )}
+        {hasSaved && (
+          <button
+            type="button"
+            className={`${lastBook?.id ? "mt-2" : "mt-4"} flex min-h-[48px] w-full items-center justify-center rounded-xl ${lastBook?.id ? "border border-border bg-secondary text-secondary-foreground" : "bg-primary text-primary-foreground"} text-sm font-bold`}
             onClick={() => {
               close();
               // تنقّل كامل (مش راوتر) عشان الـservice worker يخدم صفحة

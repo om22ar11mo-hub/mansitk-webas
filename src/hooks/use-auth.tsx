@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { isOffline, readCachedSession } from "@/lib/session-cache";
 
 export interface Profile {
   id: string;
@@ -74,6 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const inFlight = useRef<{ userId: string; promise: Promise<void> } | null>(null);
 
   async function load(userId: string, force = false) {
+    // أوفلاين: منضربش الشبكة خالص — بنكمل بالبروفايل المحفوظ
+    if (isOffline() && !force) return;
     if (!force) {
       if (loadedFor.current === userId) return;
       const current = inFlight.current;
@@ -119,10 +122,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    supabase.auth.getSession().then(async ({ data }) => {
-      setSession(data.session);
-      if (data.session?.user) await load(data.session.user.id);
+    // بنقرا الجلسة من التخزين المحلي على طول: أوفلاين supabase بيرجّع null
+    // لأنه بيحاول يجدّد التوكن على الشبكة، والمستخدم المسجّل مايتحولش لزائر.
+    const cached = readCachedSession();
+    if (cached) {
+      setSession(cached as never);
       setLoading(false);
+      void load(cached.user!.id);
+    }
+    supabase.auth.getSession().then(({ data }) => {
+      const session = data.session ?? (isOffline() ? cached : null);
+      if (session) setSession(session as never);
+      setLoading(false);
+      if (session?.user) void load(session.user.id);
     });
 
     return () => sub.subscription.unsubscribe();

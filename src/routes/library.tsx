@@ -3,6 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Suspense, lazy } from "react";
 import { PublicLibrary } from "@/components/PublicPages";
 import { useAuth } from "@/hooks/use-auth";
+import { OfflineHome } from "@/components/OfflineHome";
+import { hasCachedSession, isOffline } from "@/lib/session-cache";
 import { listPublicBooks } from "@/lib/public-books.functions";
 
 const AppLibrary = lazy(() => import("@/components/AppLibrary"));
@@ -40,6 +42,7 @@ export const Route = createFileRoute("/library")({
 function LibraryRoute() {
   const { books } = Route.useLoaderData();
   const { user } = useAuth();
+  if (isOffline() && hasCachedSession() && !user) return <OfflineHome />;
   if (user) {
     return (
       <Suspense fallback={null}>

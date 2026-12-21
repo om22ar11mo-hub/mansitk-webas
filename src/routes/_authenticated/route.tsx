@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { isOffline, readCachedSession } from "@/lib/session-cache";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -10,9 +11,11 @@ export const Route = createFileRoute("/_authenticated")({
     // first pixel of the app could render. Data stays protected by RLS, and the
     // subscription below sends the student to /auth the moment the session dies.
     const { data } = await supabase.auth.getSession();
+    // أوفلاين: بنعتمد على الجلسة المحفوظة، والمستخدم المسجّل مايتحولش لبوابة دخول
+    const session = data.session ?? (isOffline() ? readCachedSession() : null);
     // الزائر بيتفرج على كل صفحات التصفح من غير ما نحوله لتسجيل الدخول.
     // الأفعال بس هي اللي بتطلب حساب، وبنشرحله قبل ما يروح لصفحة الدخول.
-    if (!data.session?.user) {
+    if (!session?.user) {
       const path = location.pathname + (location.searchStr ?? "");
       const kind = /^\/videos\//.test(location.pathname)
         ? "video"
@@ -25,7 +28,7 @@ export const Route = createFileRoute("/_authenticated")({
       if (kind === "video") throw redirect({ to: "/auth", search: { next: path } as never });
       throw redirect({ to: "/gate", search: { kind, next: path } as never });
     }
-    return { user: data.session?.user ?? null };
+    return { user: session?.user ?? null };
   },
   component: AuthenticatedLayout,
 });

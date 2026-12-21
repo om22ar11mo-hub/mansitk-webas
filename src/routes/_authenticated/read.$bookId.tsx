@@ -41,6 +41,9 @@ function Reader() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["book", bookId],
     staleTime: 30 * 60 * 1000,
+    // أوفلاين: مفيش فايدة من إعادة المحاولة — بنفتح النسخة المحفوظة على طول
+    retry: typeof navigator !== "undefined" && navigator.onLine === false ? 0 : 2,
+    networkMode: "offlineFirst",
     queryFn: async () => {
       const { data: book, error: bookErr } = await supabase
         .from("books")

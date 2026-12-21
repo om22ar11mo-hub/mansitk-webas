@@ -3,6 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Suspense, lazy } from "react";
 import { PublicHome } from "@/components/PublicPages";
 import { useAuth } from "@/hooks/use-auth";
+import { OfflineHome } from "@/components/OfflineHome";
+import { hasCachedSession, isOffline } from "@/lib/session-cache";
 import { listPublicBooks } from "@/lib/public-books.functions";
 
 const AppHome = lazy(() => import("@/components/AppHome"));
@@ -46,6 +48,8 @@ export const Route = createFileRoute("/")({
 function HomeRoute() {
   const { books } = Route.useLoaderData();
   const { user } = useAuth();
+  // أوفلاين: منستناش الشبكة خالص — بنعرض آخر كتاب/المحفوظات على طول
+  if (isOffline() && hasCachedSession() && !user) return <OfflineHome />;
   if (user) {
     return (
       <Suspense fallback={null}>
