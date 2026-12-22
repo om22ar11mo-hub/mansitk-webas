@@ -10,7 +10,9 @@ import type { QueryClient } from "@tanstack/react-query";
 
 const PREFIX = "mansitk_qcache_v1:";
 const MAX_ENTRY_BYTES = 350_000; // منحفظش ردود ضخمة
-const BLOCKED = /reset|password|recovery|secret|token|credential/i;
+// ملاحظة: استعلام الكتاب فيه لينك R2 موقّع قصير الأجل — لو اتخزن على الجهاز
+// بيتفتح بعد كده بلينك منتهي (Request hasExpired)، فممنوع يتخزن.
+const BLOCKED = /reset|password|recovery|secret|token|credential|\[\"book\"|platformFile|signed/i;
 
 function keyId(queryKey: readonly unknown[]): string {
   return PREFIX + JSON.stringify(queryKey);

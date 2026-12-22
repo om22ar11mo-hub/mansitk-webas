@@ -38,9 +38,10 @@ function Reader() {
   const { bookId } = useParams({ from: "/_authenticated/read/$bookId" });
   const { user } = useAuth();
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["book", bookId],
-    staleTime: 30 * 60 * 1000,
+    // لينك الملف موقّع وبيخلص — بنجيبه جديد كل مرة بدل ما نستخدم نسخة قديمة
+    staleTime: 0,
     // أوفلاين: مفيش فايدة من إعادة المحاولة — بنفتح النسخة المحفوظة على طول
     retry: typeof navigator !== "undefined" && navigator.onLine === false ? 0 : 2,
     networkMode: "offlineFirst",
@@ -278,7 +279,14 @@ function Reader() {
               ? "إنت من غير نت والكتاب ده مش متخزّن على جهازك. افتحه مرة واحدة وإنت متصل — هيتحفظ لوحده ويبقى يفتح من غير نت بعد كده."
               : "حاول مرة تانية — ولو الكتاب محفوظ على جهازك هيفتح من صفحة «اللي حمّلته»."}
           </p>
-          <a href="/offline" className="mt-3 inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="mt-3 inline-flex w-full items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"
+          >
+            جرّب تاني
+          </button>
+          <a href="/offline" className="mt-2 inline-flex text-xs font-bold text-muted-foreground underline">
             اللي حمّلته
           </a>
         </div>
