@@ -132,7 +132,7 @@ function Account() {
 
         <div>
           <span className="mb-2 block text-sm font-semibold">اختر أفاتار جاهز</span>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-3 md:grid-cols-6 lg:grid-cols-3">
             {PRESET_AVATARS.map((src) => (
               <button
                 key={src}

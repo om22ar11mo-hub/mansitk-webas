@@ -244,7 +244,7 @@ export default function Library() {
         className="mb-3"
       />
 
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <Select value={grade} onValueChange={setGrade}>
           <SelectTrigger>
             <SelectValue placeholder="الصف" />

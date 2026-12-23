@@ -98,6 +98,12 @@ function StudyPage() {
   } | null>(null);
   const [analysisBusy, setAnalysisBusy] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [openSubject, setOpenSubject] = useState<string | null>(null);
+  const [subjectAnalysis, setSubjectAnalysis] = useState<
+    Record<string, { headline: string; priority: string; steps: string[] }>
+  >({});
+  const [subjectBusy, setSubjectBusy] = useState<string | null>(null);
+  const [subjectError, setSubjectError] = useState<Record<string, string>>({});
 
   const subjects = useQuery({
     queryKey: ["subjects-list"],
@@ -195,6 +201,42 @@ function StudyPage() {
     }
   }
 
+  async function toggleSubject(subject: string) {
+    // مادة واحدة مفتوحة في نفس الوقت
+    if (openSubject === subject) {
+      setOpenSubject(null);
+      return;
+    }
+    setOpenSubject(subject);
+    if (subjectAnalysis[subject] || subjectBusy) return;
+    setSubjectBusy(subject);
+    setSubjectError((prev) => ({ ...prev, [subject]: "" }));
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session?.session?.access_token;
+      if (!token) throw new Error("لازم تسجل دخول");
+      const res = await fetch("/api/study-progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ subject }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "تعذّر التحليل");
+      const a = data.analysis;
+      setSubjectAnalysis((prev) => ({
+        ...prev,
+        [subject]: { headline: a.headline, priority: a.priority, steps: a.steps ?? [] },
+      }));
+    } catch (err) {
+      setSubjectError((prev) => ({
+        ...prev,
+        [subject]: err instanceof Error ? err.message : "تعذّر التحليل",
+      }));
+    } finally {
+      setSubjectBusy(null);
+    }
+  }
+
   function update(i: number, patch: Partial<Row>) {
     setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   }
@@ -284,6 +326,7 @@ function StudyPage() {
   return (
     <AppShell>
       <SectionTitle icon="🎯" title="مساعد الدراسة" />
+      <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
 
       {/* ملخص سريع */}
       <div className="grid grid-cols-3 gap-2">
@@ -400,7 +443,7 @@ function StudyPage() {
         </div>
       )}
 
-      {/* تقدمك */}
+      {/* تقدمك — كروت مقفولة، واحد بس مفتوح */}
       {stats.length > 0 && (
         <div className="mt-3 rounded-2xl bg-card p-4 shadow-card">
           <div className="mb-2 flex items-center justify-between">
@@ -415,31 +458,94 @@ function StudyPage() {
           </div>
           <div className="space-y-2">
             {stats.map((s) => {
-              const delta = s.delta;
+              const open = openSubject === s.subject;
+              const history = (bySubject.get(s.subject) ?? []).slice(0, 6);
+              const info = subjectAnalysis[s.subject];
               return (
-                <div key={s.subject} className="rounded-xl bg-surface p-3">
-                  <div className="flex items-center justify-between gap-2">
+                <div
+                  key={s.subject}
+                  className={`rounded-xl bg-surface transition-all duration-300 ${
+                    open ? "ring-1 ring-primary/40" : "hover:bg-surface-2"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSubject(s.subject)}
+                    className="flex w-full items-center justify-between gap-2 p-3 text-start"
+                  >
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
                         {s.rank}
                       </span>
-                      <span className="truncate text-xs font-bold">{s.subject}</span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold">{s.subject}</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          آخر تحديث {new Date(s.curr.recorded_at).toLocaleDateString("ar-EG")}
+                        </p>
+                      </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1 text-xs font-extrabold">
                       <span className={pctColor(s.curr.pct)}>{s.curr.pct}%</span>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${deltaLabel(delta).cls}`}>
-                        {deltaLabel(delta).text}
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${deltaLabel(s.delta).cls}`}>
+                        {deltaLabel(s.delta).text}
                       </span>
                     </div>
-                  </div>
-                  <div className="mt-1.5">
+                  </button>
+
+                  <div className="px-3">
                     <DeltaBar prev={s.prev ? s.prev.pct : null} now={s.curr.pct} />
                   </div>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    {s.prev
-                      ? `كان ${s.prev.pct}% (${s.prev.score}/${s.prev.max}) → دلوقتي ${s.curr.pct}% (${s.curr.score}/${s.curr.max})`
-                      : `أول قراءة: ${s.curr.score}/${s.curr.max}`}
-                  </p>
+
+                  <div
+                    className={`grid overflow-hidden transition-all duration-300 ease-out ${
+                      open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                    }`}
+                  >
+                    <div className="min-h-0">
+                      <div className="space-y-2 p-3 pt-2">
+                        <div className="rounded-xl bg-background/60 p-2">
+                          {subjectBusy === s.subject && (
+                            <p className="text-[11px] text-muted-foreground">بنحلّل المادة دي…</p>
+                          )}
+                          {!subjectBusy && !info && (
+                            <p className="text-[11px] text-muted-foreground">
+                              {subjectError[s.subject] || "اضغط لتحليل المادة دي بالذكاء الاصطناعي"}
+                            </p>
+                          )}
+                          {info && (
+                            <>
+                              <p className="text-[11px] font-bold">{info.headline}</p>
+                              {info.priority && (
+                                <p className="mt-1 text-[11px] text-foreground/80">{info.priority}</p>
+                              )}
+                              {info.steps.length > 0 && (
+                                <ul className="mt-1 list-disc space-y-0.5 pr-4 text-[11px] text-foreground/80">
+                                  {info.steps.map((step, i) => (
+                                    <li key={i}>{step}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </>
+                          )}
+                        </div>
+                        <div>
+                          <p className="mb-1 text-[11px] font-bold text-muted-foreground">تاريخ الدرجات</p>
+                          <div className="space-y-1">
+                            {history.map((h, i) => (
+                              <div key={i} className="flex items-center justify-between text-[11px]">
+                                <span className="text-muted-foreground">
+                                  {new Date(h.recorded_at).toLocaleDateString("ar-EG")}
+                                </span>
+                                <span className="font-bold">
+                                  {h.score}/{h.max} — {h.pct}%
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               );
             })}
@@ -620,6 +726,7 @@ function StudyPage() {
           </div>
         </div>
       )}
+      </div>
     </AppShell>
   );
 }

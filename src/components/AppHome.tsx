@@ -108,7 +108,7 @@ export default function Home() {
         </Button>
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
         {TILES.map((t) => (
           <Link
             key={t.to}
@@ -128,7 +128,7 @@ export default function Home() {
       {filtered.length === 0 ? (
         <EmptyState text="لا توجد كتب بعد" />
       ) : (
-        <div className="mb-6 space-y-2">
+        <div className="mb-6 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((b) => (
             <Link
               key={b.id}
@@ -160,7 +160,7 @@ export default function Home() {
       {(teachers ?? []).length === 0 ? (
         <EmptyState text="لا توجد قنوات بعد" />
       ) : (
-        <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
           {(teachers ?? []).map((t) => (
             <div key={t.id} className="flex min-w-0 flex-col items-center gap-2 rounded-lg bg-card p-3 text-center">
               <span className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-primary/25 text-xl font-bold text-primary">

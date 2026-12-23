@@ -58,7 +58,74 @@ export function AppShell({ children }: { children: ReactNode }) {
   usePresenceTracker();
 
   return (
-    <div className="min-h-screen min-w-0 overflow-x-clip bg-background pb-[calc(5rem+env(safe-area-inset-bottom))]">
+    <div className="min-h-screen min-w-0 overflow-x-clip bg-background pb-[calc(5rem+env(safe-area-inset-bottom))] lg:flex lg:pb-0">
+      {/* سايدبار الديسكتوب — الموبايل والتابلت بيفضلوا بشريط التنقل تحت */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:gap-1 lg:border-e lg:border-border lg:bg-card/70 lg:px-3 lg:py-5">
+        <p className="mb-3 px-2 text-lg font-extrabold text-foreground">منصتك</p>
+        <nav aria-label="تنقل سطح المكتب" className="flex flex-col gap-1">
+          {TABS.map((tab) => {
+            const active = location.pathname === tab.to;
+            const Icon = tab.icon;
+            return (
+              <Link
+                key={tab.to}
+                to={tab.to}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition-colors",
+                  active
+                    ? "bg-primary/15 text-primary ring-1 ring-primary/30"
+                    : "text-muted-foreground hover:bg-surface hover:text-foreground",
+                )}
+              >
+                <Icon className="size-5 shrink-0" />
+                {tab.label}
+              </Link>
+            );
+          })}
+          <Link
+            to="/study"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
+          >
+            <Sparkles className="size-5 shrink-0" />
+            مساعد الدراسة
+          </Link>
+          <Link
+            to="/ai"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
+          >
+            <Bot className="size-5 shrink-0" />
+            أبو العريف
+          </Link>
+          {isAdmin && (
+            <Link
+              to="/admin"
+              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
+            >
+              <Settings className="size-5 shrink-0" />
+              لوحة التحكم
+            </Link>
+          )}
+        </nav>
+        <div className="mt-auto flex items-center gap-2 px-2 pt-4">
+          <ThemeToggle />
+          {user && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="خروج"
+              onClick={async () => {
+                await signOut();
+                router.navigate({ to: "/auth" });
+              }}
+              className="size-9 rounded-full"
+            >
+              <LogOut className="size-4" />
+            </Button>
+          )}
+        </div>
+      </aside>
+      <div className="min-w-0 flex-1">
       {!authLoading &&
         !!user &&
         !!profile &&
@@ -77,7 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <OfflineNotice />
 
       <header className="sticky top-0 z-30 bg-header-gradient px-4 py-3 shadow-card">
-        <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
+        <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 md:max-w-5xl lg:max-w-6xl">
           <Link to="/account" aria-label="حسابي" className="col-start-2 row-start-1 shrink-0">
             <span className="flex size-10 items-center justify-center overflow-hidden rounded-full border-2 border-primary-foreground/40 bg-primary-foreground/15 text-lg font-bold text-primary-foreground">
               {profile?.avatar_url ? (
@@ -128,7 +195,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
       {!isPublicBookPage && <PwaTip />}
 
-      <main className="mx-auto max-w-3xl px-4 py-4">{children}</main>
+      <main className="mx-auto w-full max-w-3xl px-4 py-4 md:max-w-5xl md:px-6 lg:max-w-6xl lg:px-8 lg:py-6">
+        {children}
+      </main>
 
       {/* تنبيه «عندك كتب على جهاز تاني» — بيظهر على الجهاز الجديد بس */}
       <SavedElsewhereNotice />
@@ -138,9 +207,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* شريط التنقل السفلي متناسق ومرن دون تداخل */}
       <nav
         aria-label="التنقل الرئيسي"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-card backdrop-blur"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-card backdrop-blur lg:hidden"
       >
-        <ul className="mx-auto flex max-w-3xl items-center justify-between px-1.5 py-1">
+        <ul className="mx-auto flex max-w-3xl items-center justify-between px-1.5 py-1 md:max-w-5xl">
           {TABS.map((tab) => {
             const active = location.pathname === tab.to;
             const featured = tab.to === "/reviews";
@@ -168,6 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </ul>
       </nav>
+      </div>
     </div>
   );
 }

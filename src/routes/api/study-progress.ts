@@ -67,12 +67,21 @@ export const Route = createFileRoute("/api/study-progress")({
         const userId = userData?.user?.id;
         if (userError || !userId) return jsonResponse({ error: "غير مصرح" }, 401);
 
+        let body: { subject?: string } = {};
+        try {
+          body = (await request.json()) as { subject?: string };
+        } catch {
+          body = {};
+        }
+        const onlySubject = String(body?.subject || "").trim();
+
         const { data: rows } = await supabase
           .from("study_grades")
           .select("subject, score, max, pct, recorded_at")
           .order("recorded_at", { ascending: false })
           .limit(200);
-        const entries = (rows ?? []) as Entry[];
+        let entries = (rows ?? []) as Entry[];
+        if (onlySubject) entries = entries.filter((e) => e.subject === onlySubject);
         if (entries.length < 2) {
           return jsonResponse({ error: "محتاج درجتين على الأقل لمادة واحدة عشان نحلّل تقدمك" }, 400);
         }
@@ -91,11 +100,12 @@ export const Route = createFileRoute("/api/study-progress")({
         }
 
         // الفروق بتتحسب في الكود — الذكاء الاصطناعي بيكتب الصياغة بس
-        const stats = [...bySubject.entries()].map(([subject, list]) => {
+        const statsAll = [...bySubject.entries()].map(([subject, list]) => {
           const curr = list[0];
           const prev = list[1];
           return { subject, curr: curr.pct, prev: prev ? prev.pct : null, delta: prev ? curr.pct - prev.pct : null };
         });
+        const stats = onlySubject ? statsAll.filter((x) => x.subject === onlySubject) : statsAll;
         const improved = stats.filter((x) => (x.delta ?? 0) >= 3);
         const dropped = stats.filter((x) => (x.delta ?? 0) <= -3);
         const focus = [...stats].sort((a, b) => {
@@ -105,7 +115,17 @@ export const Route = createFileRoute("/api/study-progress")({
           return a.curr - b.curr;
         })[0];
 
-        const prompt = `إنت محلل تعليمي في منصة مصرية. دي درجات طالب (الأحدث الأول لكل مادة):
+        const prompt = onlySubject
+          ? `إنت محلل تعليمي في منصة مصرية. دي درجات طالب في مادة ${onlySubject} بس (الأحدث الأول):
+${entries
+  .slice(0, 6)
+  .map((e) => `- ${e.pct}% (${e.score}/${e.max}) في ${e.recorded_at.slice(0, 10)}`)
+  .join("\n")}
+
+اكتب JSON فقط:
+{"headline":"سطر واحد عن حالته في المادة دي بالأرقام","priority":"إيه اللي يركز عليه فيها الأسبوع ده","steps":["خطوة عملية","خطوة عملية","خطوة عملية"],"notes":{"${onlySubject}":"سبب مختصر للتغير"}}
+قواعد: استخدم الأرقام دي بس، عربي بسيط ومحدد، ممنوع كلام عام.`
+          : `إنت محلل تعليمي في منصة مصرية. دي درجات طالب (الأحدث الأول لكل مادة):
 ${lines.join("\n")}
 
 الحساب اللي اتعمل في الكود (متغيّرش فيه):
