@@ -42,6 +42,7 @@ import { Route as AuthenticatedOfflineRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedQuranRouteImport } from './routes/_authenticated/quran'
 import { Route as AuthenticatedReviewsRouteImport } from './routes/_authenticated/reviews'
 import { Route as AuthenticatedSearchRouteImport } from './routes/_authenticated/search'
+import { Route as AuthenticatedStudyRouteImport } from './routes/_authenticated/study'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
 import { Route as ApiAiUploadRouteImport } from './routes/api/ai-upload'
@@ -49,6 +50,7 @@ import { Route as ApiBooksListRouteImport } from './routes/api/books-list'
 import { Route as ApiHealthCronRouteImport } from './routes/api/health-cron'
 import { Route as ApiResetCronRouteImport } from './routes/api/reset-cron'
 import { Route as ApiResetOutboxRouteImport } from './routes/api/reset-outbox'
+import { Route as ApiStudyPlanRouteImport } from './routes/api/study-plan'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as TeacherSlugRouteImport } from './routes/teacher.$slug'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
@@ -226,6 +228,11 @@ const AuthenticatedSearchRoute = AuthenticatedSearchRouteImport.update({
   path: '/search',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedStudyRoute = AuthenticatedStudyRouteImport.update({
+  id: '/study',
+  path: '/study',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
   id: '/support',
   path: '/support',
@@ -259,6 +266,11 @@ const ApiResetCronRoute = ApiResetCronRouteImport.update({
 const ApiResetOutboxRoute = ApiResetOutboxRouteImport.update({
   id: '/api/reset-outbox',
   path: '/api/reset-outbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStudyPlanRoute = ApiStudyPlanRouteImport.update({
+  id: '/api/study-plan',
+  path: '/api/study-plan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BSlugRoute = BSlugRouteImport.update({
@@ -344,6 +356,7 @@ export interface FileRoutesByFullPath {
   '/quran': typeof AuthenticatedQuranRoute
   '/reviews': typeof AuthenticatedReviewsRoute
   '/search': typeof AuthenticatedSearchRoute
+  '/study': typeof AuthenticatedStudyRoute
   '/support': typeof AuthenticatedSupportRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
@@ -351,6 +364,7 @@ export interface FileRoutesByFullPath {
   '/api/health-cron': typeof ApiHealthCronRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
+  '/api/study-plan': typeof ApiStudyPlanRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -394,6 +408,7 @@ export interface FileRoutesByTo {
   '/quran': typeof AuthenticatedQuranRoute
   '/reviews': typeof AuthenticatedReviewsRoute
   '/search': typeof AuthenticatedSearchRoute
+  '/study': typeof AuthenticatedStudyRoute
   '/support': typeof AuthenticatedSupportRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
@@ -401,6 +416,7 @@ export interface FileRoutesByTo {
   '/api/health-cron': typeof ApiHealthCronRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
+  '/api/study-plan': typeof ApiStudyPlanRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -446,6 +462,7 @@ export interface FileRoutesById {
   '/_authenticated/quran': typeof AuthenticatedQuranRoute
   '/_authenticated/reviews': typeof AuthenticatedReviewsRoute
   '/_authenticated/search': typeof AuthenticatedSearchRoute
+  '/_authenticated/study': typeof AuthenticatedStudyRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
@@ -453,6 +470,7 @@ export interface FileRoutesById {
   '/api/health-cron': typeof ApiHealthCronRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
+  '/api/study-plan': typeof ApiStudyPlanRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -498,6 +516,7 @@ export interface FileRouteTypes {
     | '/quran'
     | '/reviews'
     | '/search'
+    | '/study'
     | '/support'
     | '/api/ai-stream'
     | '/api/ai-upload'
@@ -505,6 +524,7 @@ export interface FileRouteTypes {
     | '/api/health-cron'
     | '/api/reset-cron'
     | '/api/reset-outbox'
+    | '/api/study-plan'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -548,6 +568,7 @@ export interface FileRouteTypes {
     | '/quran'
     | '/reviews'
     | '/search'
+    | '/study'
     | '/support'
     | '/api/ai-stream'
     | '/api/ai-upload'
@@ -555,6 +576,7 @@ export interface FileRouteTypes {
     | '/api/health-cron'
     | '/api/reset-cron'
     | '/api/reset-outbox'
+    | '/api/study-plan'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -599,6 +621,7 @@ export interface FileRouteTypes {
     | '/_authenticated/quran'
     | '/_authenticated/reviews'
     | '/_authenticated/search'
+    | '/_authenticated/study'
     | '/_authenticated/support'
     | '/api/ai-stream'
     | '/api/ai-upload'
@@ -606,6 +629,7 @@ export interface FileRouteTypes {
     | '/api/health-cron'
     | '/api/reset-cron'
     | '/api/reset-outbox'
+    | '/api/study-plan'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -645,6 +669,7 @@ export interface RootRouteChildren {
   ApiHealthCronRoute: typeof ApiHealthCronRoute
   ApiResetCronRoute: typeof ApiResetCronRoute
   ApiResetOutboxRoute: typeof ApiResetOutboxRoute
+  ApiStudyPlanRoute: typeof ApiStudyPlanRoute
   BSlugRoute: typeof BSlugRoute
   TeacherSlugRoute: typeof TeacherSlugRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -885,6 +910,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSearchRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/study': {
+      id: '/_authenticated/study'
+      path: '/study'
+      fullPath: '/study'
+      preLoaderRoute: typeof AuthenticatedStudyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/support': {
       id: '/_authenticated/support'
       path: '/support'
@@ -932,6 +964,13 @@ declare module '@tanstack/react-router' {
       path: '/api/reset-outbox'
       fullPath: '/api/reset-outbox'
       preLoaderRoute: typeof ApiResetOutboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/study-plan': {
+      id: '/api/study-plan'
+      path: '/api/study-plan'
+      fullPath: '/api/study-plan'
+      preLoaderRoute: typeof ApiStudyPlanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/b/$slug': {
@@ -1013,6 +1052,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedQuranRoute: typeof AuthenticatedQuranRoute
   AuthenticatedReviewsRoute: typeof AuthenticatedReviewsRoute
   AuthenticatedSearchRoute: typeof AuthenticatedSearchRoute
+  AuthenticatedStudyRoute: typeof AuthenticatedStudyRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
   AuthenticatedCoursesCourseIdRoute: typeof AuthenticatedCoursesCourseIdRoute
   AuthenticatedReadBookIdRoute: typeof AuthenticatedReadBookIdRoute
@@ -1033,6 +1073,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedQuranRoute: AuthenticatedQuranRoute,
   AuthenticatedReviewsRoute: AuthenticatedReviewsRoute,
   AuthenticatedSearchRoute: AuthenticatedSearchRoute,
+  AuthenticatedStudyRoute: AuthenticatedStudyRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
   AuthenticatedCoursesCourseIdRoute: AuthenticatedCoursesCourseIdRoute,
   AuthenticatedReadBookIdRoute: AuthenticatedReadBookIdRoute,
@@ -1072,6 +1113,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthCronRoute: ApiHealthCronRoute,
   ApiResetCronRoute: ApiResetCronRoute,
   ApiResetOutboxRoute: ApiResetOutboxRoute,
+  ApiStudyPlanRoute: ApiStudyPlanRoute,
   BSlugRoute: BSlugRoute,
   TeacherSlugRoute: TeacherSlugRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
