@@ -105,15 +105,15 @@ function StudyPage() {
   const [subjectBusy, setSubjectBusy] = useState<string | null>(null);
   const [subjectError, setSubjectError] = useState<Record<string, string>>({});
   const [quizSubject, setQuizSubject] = useState("");
-  const [quizCount, setQuizCount] = useState(8);
+  const [quizCount, setQuizCount] = useState(20);
   const [quiz, setQuiz] = useState<{
     quizId: string;
     subject: string;
     minutes: number;
     suggested: { count: number; minutes: number; note: string };
-    questions: { q: string; choices: string[] }[];
+    questions: { type?: string; q: string; choices: string[] }[];
   } | null>(null);
-  const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
+  const [quizAnswers, setQuizAnswers] = useState<Record<number, number | string>>({});
   const [quizBusy, setQuizBusy] = useState(false);
   const [quizResult, setQuizResult] = useState<{
     score: number;
@@ -298,7 +298,11 @@ function StudyPage() {
       const { data: session } = await supabase.auth.getSession();
       const token = session?.session?.access_token;
       if (!token) throw new Error("لازم تسجل دخول");
-      const answers = quiz.questions.map((_, i) => (Number.isInteger(quizAnswers[i]) ? quizAnswers[i] : -1));
+      const answers = quiz.questions.map((q, i) => {
+        const v = quizAnswers[i];
+        if (q.type === "essay") return String(v ?? "").trim();
+        return Number.isInteger(v as number) ? (v as number) : -1;
+      });
       const res = await fetch("/api/study-quiz", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -652,7 +656,7 @@ function StudyPage() {
                 setQuizSubject(e.target.value);
                 const st = stats.find((x) => x.subject === e.target.value);
                 const pct = st?.curr.pct ?? null;
-                setQuizCount(pct === null ? 8 : pct < 50 ? 5 : pct < 75 ? 8 : 12);
+                setQuizCount(pct === null ? 20 : pct < 50 ? 20 : pct < 75 ? 24 : 30);
               }}
               className="h-10 w-full rounded-xl border border-input bg-background px-2 text-sm"
             >
@@ -667,11 +671,11 @@ function StudyPage() {
             <div className="flex items-center justify-between rounded-xl bg-surface p-3">
               <span className="text-xs font-bold">عدد الأسئلة</span>
               <div className="flex items-center gap-2">
-                <Button size="sm" variant="secondary" onClick={() => setQuizCount((c) => Math.max(3, c - 1))}>
+                <Button size="sm" variant="secondary" onClick={() => setQuizCount((c) => Math.max(20, c - 1))}>
                   −
                 </Button>
                 <span className="w-8 text-center text-sm font-extrabold">{quizCount}</span>
-                <Button size="sm" variant="secondary" onClick={() => setQuizCount((c) => Math.min(20, c + 1))}>
+                <Button size="sm" variant="secondary" onClick={() => setQuizCount((c) => Math.min(40, c + 1))}>
                   +
                 </Button>
               </div>
@@ -698,6 +702,15 @@ function StudyPage() {
                 <p className="text-xs font-bold">
                   {i + 1}. {q.q}
                 </p>
+                {q.type === "essay" ? (
+                  <textarea
+                    value={String(quizAnswers[i] ?? "")}
+                    onChange={(e) => setQuizAnswers((prev) => ({ ...prev, [i]: e.target.value }))}
+                    rows={3}
+                    placeholder="اكتب إجابتك هنا…"
+                    className="mt-2 w-full rounded-lg border border-input bg-background p-2 text-[11px]"
+                  />
+                ) : (
                 <div className="mt-2 space-y-1">
                   {q.choices.map((c, ci) => (
                     <button
@@ -712,6 +725,7 @@ function StudyPage() {
                     </button>
                   ))}
                 </div>
+                )}
               </div>
             ))}
             <Button className="w-full" onClick={() => void submitQuiz()} disabled={quizBusy}>
@@ -727,12 +741,23 @@ function StudyPage() {
               <p className="text-2xl font-extrabold">{quizResult.score} / {quizResult.max}</p>
               <p className="text-sm font-bold text-primary">{quizResult.pct}%</p>
             </div>
-            {quizResult.review.map((r, i) => (
-              <div key={i} className={`rounded-xl p-2 text-[11px] ${r.ok ? "bg-success/10" : "bg-destructive/10"}`}>
+            {quizResult.review.map((r: any, i) => (
+              <div
+                key={i}
+                className={`rounded-xl p-2 text-[11px] ${
+                  r.ok ? "bg-success/10" : r.partial ? "bg-warning/10" : "bg-destructive/10"
+                }`}
+              >
                 <p className="font-bold">{i + 1}. {r.q}</p>
-                <p className={r.ok ? "text-success" : "text-destructive"}>
-                  {r.ok ? "صح" : `غلط — الصح: ${quiz!.questions[i].choices[r.correct] ?? ""}`}
-                </p>
+                {r.type === "essay" ? (
+                  <p className={r.ok ? "text-success" : r.partial ? "text-warning" : "text-destructive"}>
+                    {r.ok ? "إجابة كاملة" : r.partial ? `إجابة جزئية (${r.score})` : "الإجابة مش مكتملة"}
+                  </p>
+                ) : (
+                  <p className={r.ok ? "text-success" : "text-destructive"}>
+                    {r.ok ? "صح" : `غلط — الصح: ${quiz!.questions[i].choices[r.correct] ?? ""}`}
+                  </p>
+                )}
                 {r.why && <p className="text-muted-foreground">{r.why}</p>}
               </div>
             ))}

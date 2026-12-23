@@ -100,6 +100,7 @@ function AuthPage() {
   const [fPhone, setFPhone] = useState("");
   const [fNote, setFNote] = useState("");
   const [fEmail, setFEmail] = useState("");
+  const [resetMode, setResetMode] = useState<"choose" | "email" | "admin">("choose");
 
   // استرجاع بالإيميل: سوبابيز بيبعت لينك، وبيرجع على /reset-password وفيه جلسة استرجاع
   async function sendEmailReset() {
@@ -447,37 +448,52 @@ function AuthPage() {
             {showForgot && (
               <div className="mt-3 space-y-3 rounded-2xl bg-card p-4 shadow-card">
                 <p className="text-sm font-bold">🔓 استعادة كلمة المرور</p>
-                <p className="text-xs text-muted-foreground">
-                  لو حسابك مسجّل بإيميل: اكتبه وهتلاقي لينك تغيير الباسورد في بريدك على طول.
-                </p>
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="الإيميل المسجَّل"
-                    inputMode="email"
-                    value={fEmail}
-                    onChange={(e) => setFEmail(e.target.value)}
-                    className="min-w-0 flex-1"
-                  />
-                  <Button type="button" disabled={busy} onClick={() => void sendEmailReset()}>
-                    ابعت اللينك
+                <p className="text-xs text-muted-foreground">اختار الطريقة اللي تناسبك:</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant={resetMode === "email" ? "default" : "secondary"}
+                    onClick={() => setResetMode("email")}
+                  >
+                    لينك على البريد
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={resetMode === "admin" ? "default" : "secondary"}
+                    onClick={() => setResetMode("admin")}
+                  >
+                    إرسال للإدارة
                   </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  لو حسابك برقم تليفون بس (من غير إيميل)، ابعت طلب للإدارة من هنا:
-                </p>
-                <Input placeholder="اسمك بالكامل" value={fName} onChange={(e) => setFName(e.target.value)} />
-                <Input
-                  placeholder="رقم الهاتف المسجَّل بالحساب"
-                  inputMode="tel"
-                  value={fPhone}
-                  onChange={(e) => setFPhone(e.target.value)}
-                />
-                <Textarea
-                  placeholder="ملاحظة (اختياري)"
-                  rows={2}
-                  value={fNote}
-                  onChange={(e) => setFNote(e.target.value)}
-                />
+
+                {resetMode === "email" && (
+                  <div className="space-y-2 rounded-xl bg-surface p-3">
+                    <p className="text-[11px] text-muted-foreground">
+                      اكتب إيميلك الصحيح — لازم يكون إيميل شغال بتفتحه، اللينك هيوصله في دقايق (بص في الـSpam كمان).
+                    </p>
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="الإيميل"
+                        inputMode="email"
+                        value={fEmail}
+                        onChange={(e) => setFEmail(e.target.value)}
+                        className="min-w-0 flex-1"
+                      />
+                      <Button type="button" disabled={busy} onClick={() => void sendEmailReset()}>
+                        ابعت اللينك
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {resetMode === "admin" && (
+                  <p className="text-[11px] text-muted-foreground">
+                    لو حسابك برقم تليفون من غير إيميل، ابعت طلبك للإدارة وهيترد عليك.
+                  </p>
+                )}
+
+                {resetMode === "admin" && (
+                  <>
                 <Button
                   type="button"
                   disabled={busy}
@@ -495,6 +511,8 @@ function AuthPage() {
                 >
                   إرسال للإدارة + واتساب
                 </Button>
+                  </>
+                )}
               </div>
             )}
           </TabsContent>

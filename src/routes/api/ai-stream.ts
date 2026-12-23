@@ -275,6 +275,17 @@ export const Route = createFileRoute("/api/ai-stream")({
                   return `- كتاب: "${b.title}" | ${bits.join(" | ")}`;
                 })
                 .join("\n");
+              // طلبات كتب لسه محتاجة مراجعة أبو العريف الأول
+              const { data: pendingRequests } = await supabase
+                .from("support_tickets")
+                .select("subject, message, created_at")
+                .eq("status", "ai_review")
+                .order("created_at", { ascending: false })
+                .limit(8);
+              const pendingList = (pendingRequests ?? [])
+                .map((r) => `- ${String(r.message || r.subject).slice(0, 120)}`)
+                .join("\n");
+
               const researchBooks = researchRes.data ?? [];
               const researchList = researchBooks
                 .map((b: any) => {
@@ -312,6 +323,8 @@ ${customDirective}
 ${availableCourses || "لا توجد حالياً"}
 الكتب:
 ${availableBooks || "لا توجد حالياً"}
+طلبات كتب الطلبة اللي محتاجة مراجعتك الأول (لسه مش تذاكر دعم):
+${pendingList || "مفيش"}
 أبحاث البكالوريا المتوفرة على المنصة (${researchBooks.length} بحث — ١٠ لكل مادة):
 ${researchList || "لا يوجد حالياً"}
 قنوات اليوتيوب/المدرسين:

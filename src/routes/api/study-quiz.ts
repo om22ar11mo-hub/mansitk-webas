@@ -3,7 +3,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 
-type Question = { q: string; choices: string[]; answer: number; why: string };
+type Question = {
+  type: "mcq" | "essay";
+  q: string;
+  choices: string[];
+  answer: number;
+  why: string;
+  model?: string;
+  keyPoints?: string[];
+};
 type Body = {
   action?: "start" | "grade";
   subject?: string;
@@ -12,6 +20,57 @@ type Body = {
   quizId?: string;
   answers?: number[];
 };
+
+
+/** بيسأل Gemini الأول، ولو وقع بيروح Groq — عشان جروك يبقى احتياطي بس. */
+async function aiJson(prompt: string, temperature: number): Promise<string> {
+  const geminiKey = process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY;
+  const groqKey = process.env.GROQ_API_KEY;
+  if (geminiKey) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${geminiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: { temperature, responseMimeType: "application/json" },
+          }),
+        },
+      );
+      if (res.ok) {
+        const data = (await res.json()) as any;
+        const text =
+          data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") || "";
+        if (text.trim()) return text;
+      }
+    } catch {
+      // بنروح لجروك
+    }
+  }
+  if (!groqKey) return "";
+  try {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${groqKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "openai/gpt-oss-120b",
+        temperature,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: "ترجّع JSON بس." },
+          { role: "user", content: prompt },
+        ],
+      }),
+    });
+    if (!res.ok) return "";
+    const data = (await res.json()) as any;
+    return data?.choices?.[0]?.message?.content || "";
+  } catch {
+    return "";
+  }
+}
 
 function json(obj: unknown, status = 200) {
   return new Response(JSON.stringify(obj), {
@@ -22,10 +81,11 @@ function json(obj: unknown, status = 200) {
 
 /** عدد الأسئلة والوقت المقترحين حسب آخر درجة في المادة. */
 export function suggestQuiz(pct: number | null) {
-  if (pct === null) return { count: 8, minutes: 12, note: "أول امتحان — نبدأ بحجم متوسط" };
-  if (pct < 50) return { count: 5, minutes: 8, note: `درجتك ${pct}% — نبدأ بأسئلة قليلة ووقت مريح` };
-  if (pct < 75) return { count: 8, minutes: 12, note: `درجتك ${pct}% — حجم متوسط` };
-  return { count: 12, minutes: 18, note: `درجتك ${pct}% — نكتر الأسئلة ونضغط الوقت شوية` };
+  // أقل حاجة ٢٠ سؤال لكل المستويات، وأكتر للمستوى الأعلى
+  if (pct === null) return { count: 20, minutes: 30, note: "أول امتحان — ٢٠ سؤال" };
+  if (pct < 50) return { count: 20, minutes: 30, note: `درجتك ${pct}% — ٢٠ سؤال بوقت مريح` };
+  if (pct < 75) return { count: 24, minutes: 36, note: `درجتك ${pct}% — ٢٤ سؤال` };
+  return { count: 30, minutes: 45, note: `درجتك ${pct}% — ٣٠ سؤال بوقت مضغوط` };
 }
 
 function parseQuestions(text: string): Question[] | null {
@@ -38,10 +98,24 @@ function parseQuestions(text: string): Question[] | null {
     const out: Question[] = [];
     for (const item of raw) {
       const q = String(item?.q || "").trim();
+      if (!q) continue;
+      const type = String(item?.type || "").toLowerCase() === "essay" ? "essay" : "mcq";
+      if (type === "essay") {
+        out.push({
+          type: "essay",
+          q: q.slice(0, 600),
+          choices: [],
+          answer: -1,
+          why: String(item?.why || "").slice(0, 400),
+          model: String(item?.model || "").slice(0, 800),
+          keyPoints: Array.isArray(item?.keyPoints) ? item.keyPoints.slice(0, 6).map((k: any) => String(k).slice(0, 200)) : [],
+        });
+        continue;
+      }
       const choices = Array.isArray(item?.choices) ? item.choices.slice(0, 4).map((c: any) => String(c)) : [];
       const answer = Number(item?.answer);
-      if (!q || choices.length < 2 || !Number.isInteger(answer) || answer < 0 || answer >= choices.length) continue;
-      out.push({ q: q.slice(0, 500), choices, answer, why: String(item?.why || "").slice(0, 300) });
+      if (choices.length < 2 || !Number.isInteger(answer) || answer < 0 || answer >= choices.length) continue;
+      out.push({ type: "mcq", q: q.slice(0, 500), choices, answer, why: String(item?.why || "").slice(0, 300) });
     }
     return out.length > 0 ? out : null;
   } catch {
@@ -57,7 +131,6 @@ export const Route = createFileRoute("/api/study-quiz")({
         const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
         // الحصص: بنستخدم مفتاح تاني لو موجود، وإلا Groq، وإلا المفتاح الأساسي
         const geminiKey = process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY;
-        const groqKey = process.env.GROQ_API_KEY;
 
         const authHeader = request.headers.get("authorization") || "";
         const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
@@ -81,7 +154,7 @@ export const Route = createFileRoute("/api/study-quiz")({
 
         if (action === "grade") {
           const quizId = String(body.quizId || "");
-          const answers = Array.isArray(body.answers) ? body.answers.map((a) => Number(a)) : [];
+          const answers = Array.isArray(body.answers) ? (body.answers as (number | string)[]) : [];
           const { data: quiz } = await supabase
             .from("study_quizzes")
             .select("id, subject, questions, question_count, status")
@@ -91,44 +164,104 @@ export const Route = createFileRoute("/api/study-quiz")({
           if (quiz.status === "done") return json({ error: "الامتحان ده اتصحح خلاص" }, 400);
 
           const questions = quiz.questions as unknown as Question[];
-          let correct = 0;
+
+          // اختيار من متعدد: تصحيح دقيق. مقالي: الذكاء الاصطناعي بيصحح بميزان متسامح.
+          const mcqResults = questions.map((q, i) => {
+            if (q.type === "essay") return null;
+            const picked = Number(answers[i]);
+            return { picked: Number.isInteger(picked) ? picked : -1, ok: picked === q.answer };
+          });
+          const mcqCorrect = mcqResults.filter((r) => r?.ok).length;
+
+          const essayIdx = questions.map((q, i) => (q.type === "essay" ? i : -1)).filter((i) => i >= 0);
+          const essayScores: Record<number, { score: number; feedback: string }> = {};
+
+          if (essayIdx.length > 0 && geminiKey) {
+            const payload = essayIdx.map((i) => ({
+              index: i,
+              question: questions[i].q,
+              model: questions[i].model || "",
+              keyPoints: questions[i].keyPoints || [],
+              student: String(answers[i] ?? "").slice(0, 1500),
+            }));
+            const gradePrompt = `إنت مصحح في منصة مصرية. صحح إجابات مقالية بميزان متسامح بس دقيق:
+- لو الإجابة فيها الفكرة الأساسية أو قريبة من النموذج → الدرجة كاملة 1.
+- لو فيها جزء من الفكرة → 0.5.
+- لو فاضية أو غلط تمامًا → 0.
+- متخصمش على الأسلوب أو الخطأ اللغوي البسيط.
+رجّع JSON فقط: [{"index":0,"score":1,"feedback":"سطر يوضح ليه"}]
+الأسئلة والإجابات: ${JSON.stringify(payload)}`;
+            try {
+              const text = await aiJson(gradePrompt, 0.2);
+              if (text.trim()) {
+                const arr = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1));
+                for (const item of arr) {
+                  const idx = Number(item?.index);
+                  const sc = Number(item?.score);
+                  if (!Number.isInteger(idx)) continue;
+                  essayScores[idx] = {
+                    score: Number.isFinite(sc) ? Math.max(0, Math.min(1, sc)) : 0,
+                    feedback: String(item?.feedback || "").slice(0, 300),
+                  };
+                }
+              }
+            } catch {
+              // لو التصحيح المقالي فشل، بنحسبه صفر ونكمّل
+            }
+          }
+
+          const essayTotal = essayIdx.reduce((sum, i) => sum + (essayScores[i]?.score ?? 0), 0);
+          const score = Math.round((mcqCorrect + essayTotal) * 2) / 2;
+          const max = questions.length;
+          const pct = Math.round((score / max) * 100);
+
           const review = questions.map((q, i) => {
-            const picked = answers[i];
-            const ok = picked === q.answer;
-            if (ok) correct += 1;
+            if (q.type === "essay") {
+              const g = essayScores[i];
+              return {
+                type: "essay",
+                q: q.q,
+                answer: String(answers[i] ?? ""),
+                model: q.model || "",
+                ok: (g?.score ?? 0) >= 1,
+                partial: (g?.score ?? 0) > 0 && (g?.score ?? 0) < 1,
+                score: g?.score ?? 0,
+                why: g?.feedback || q.why || "",
+              };
+            }
+            const r = mcqResults[i]!;
             return {
+              type: "mcq",
               q: q.q,
-              picked: Number.isInteger(picked) ? picked : -1,
+              picked: r.picked,
               correct: q.answer,
-              ok,
+              ok: r.ok,
               why: q.why,
             };
           });
-          const max = questions.length;
-          const pct = Math.round((correct / max) * 100);
 
           await supabase
             .from("study_quizzes")
-            .update({ answers, score: correct, max, pct, feedback: review, status: "done", finished_at: new Date().toISOString() })
+            .update({ answers, score, max, pct, feedback: review, status: "done", finished_at: new Date().toISOString() })
             .eq("id", quizId);
 
           // النتيجة تدخل سجل الدرجات عشان تظهر في التقدم والخطة
           await supabase.from("study_grades").insert({
             user_id: userId,
             subject: quiz.subject,
-            score: correct,
+            score,
             max,
             pct,
             source: "quiz",
           });
 
-          return json({ score: correct, max, pct, review });
+          return json({ score, max, pct, review });
         }
 
         // action = start
         const subject = String(body.subject || "").trim().slice(0, 60);
         if (!subject) return json({ error: "اختار المادة الأول" }, 400);
-        if (!geminiKey && !groqKey) return json({ error: "توليد الأسئلة مش متاح دلوقتي" }, 503);
+        if (!geminiKey && !process.env.GROQ_API_KEY) return json({ error: "توليد الأسئلة مش متاح دلوقتي" }, 503);
 
         const { data: gradeRows } = await supabase
           .from("study_grades")
@@ -153,43 +286,15 @@ export const Route = createFileRoute("/api/study-quiz")({
         const prompt = `إنت واضع امتحانات في منصة تعليم مصرية. المادة: ${subject}. الصف: ${profile?.grade || "الثاني الثانوي"}.
 آخر درجة الطالب في المادة: ${lastPct === null ? "مفيش" : `${lastPct}%`}.
 ${bookTitles.length ? `من كتب المنصة في المادة: ${bookTitles.join(" | ")}` : ""}
-اعمل ${count} سؤال اختيار من متعدد (٤ اختيارات) على منهج المادة، مستوى مناسب لدرجته.
-رجّع JSON فقط: [{"q":"السؤال","choices":["أ","ب","ج","د"],"answer":0,"why":"شرح قصير للإجابة"}]
-قواعد: answer رقم الاختيار الصح (0-3)، الأسئلة بالعربي ومحددة، ممنوع أسئلة عامة عن المذاكرة.`;
+اعمل ${count} سؤال على منهج المادة، بنفس توزيع ورقة امتحان البكالوريا: حوالي ٧٥٪ اختيار من متعدد و٢٥٪ أسئلة مقالية (${Math.max(4, Math.round(count * 0.25))} مقالي).
+مستوى الصعوبة مناسب لدرجته (${lastPct === null ? "مفيش درجة سابقة" : `${lastPct}%`}) — كل ما درجته أعلى، أسئلة أعمق وأكتر تحليل.
+رجّع JSON فقط بالشكل:
+[{"type":"mcq","q":"السؤال","choices":["أ","ب","ج","د"],"answer":0,"why":"شرح قصير"},
+ {"type":"essay","q":"السؤال المقالي","model":"الإجابة النموذجية المختصرة","keyPoints":["نقطة أساسية","نقطة أساسية"],"why":"إيه اللي المفروض يتركز عليه"}]
+قواعد: answer رقم الاختيار الصح (0-3)، الأسئلة بالعربي ومحددة وعلى المنهج، ممنوع أسئلة عامة عن المذاكرة.`;
 
         try {
-          const useGroq = !process.env.GEMINI_API_KEY_2 && !!groqKey;
-          const res = useGroq
-            ? await fetch("https://api.groq.com/openai/v1/chat/completions", {
-                method: "POST",
-                headers: { Authorization: `Bearer ${groqKey}`, "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  model: "openai/gpt-oss-120b",
-                  temperature: 0.5,
-                  response_format: { type: "json_object" },
-                  messages: [
-                    { role: "system", content: "ترجّع JSON بس." },
-                    { role: "user", content: prompt },
-                  ],
-                }),
-              })
-            : await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${geminiKey}`,
-                {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    contents: [{ role: "user", parts: [{ text: prompt }] }],
-                    generationConfig: { temperature: 0.5, responseMimeType: "application/json" },
-                  }),
-                },
-              );
-          if (!res.ok) return json({ error: "تعذّر توليد الأسئلة" }, 502);
-          const data = (await res.json()) as any;
-          const text =
-            data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") ||
-            data?.choices?.[0]?.message?.content ||
-            "";
+          const text = await aiJson(prompt, 0.5);
           const questions = parseQuestions(text);
           if (!questions) return json({ error: "الأسئلة مش مفهومة" }, 502);
 
@@ -211,7 +316,7 @@ ${bookTitles.length ? `من كتب المنصة في المادة: ${bookTitles.
             subject,
             minutes,
             suggested,
-            questions: questions.map((q) => ({ q: q.q, choices: q.choices })),
+            questions: questions.map((q) => ({ type: q.type, q: q.q, choices: q.choices })),
           });
         } catch {
           return json({ error: "تعذّر توليد الأسئلة" }, 502);

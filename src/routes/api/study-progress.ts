@@ -13,6 +13,57 @@ type Analysis = {
   steps: string[];
 };
 
+
+/** بيسأل Gemini الأول، ولو وقع بيروح Groq — عشان جروك يبقى احتياطي بس. */
+async function aiJson(prompt: string, temperature: number): Promise<string> {
+  const geminiKey = process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY;
+  const groqKey = process.env.GROQ_API_KEY;
+  if (geminiKey) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${geminiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: { temperature, responseMimeType: "application/json" },
+          }),
+        },
+      );
+      if (res.ok) {
+        const data = (await res.json()) as any;
+        const text =
+          data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") || "";
+        if (text.trim()) return text;
+      }
+    } catch {
+      // بنروح لجروك
+    }
+  }
+  if (!groqKey) return "";
+  try {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${groqKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "openai/gpt-oss-120b",
+        temperature,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: "ترجّع JSON بس." },
+          { role: "user", content: prompt },
+        ],
+      }),
+    });
+    if (!res.ok) return "";
+    const data = (await res.json()) as any;
+    return data?.choices?.[0]?.message?.content || "";
+  } catch {
+    return "";
+  }
+}
+
 function jsonResponse(obj: unknown, status = 200) {
   return new Response(JSON.stringify(obj), {
     status,
@@ -54,7 +105,6 @@ export const Route = createFileRoute("/api/study-progress")({
         const SUPABASE_URL = process.env.SUPABASE_URL;
         const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
         const geminiKey = process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY;
-        const groqKey = process.env.GROQ_API_KEY;
 
         const authHeader = request.headers.get("authorization") || "";
         const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
@@ -86,7 +136,7 @@ export const Route = createFileRoute("/api/study-progress")({
         if (entries.length < 2) {
           return jsonResponse({ error: "محتاج درجتين على الأقل لمادة واحدة عشان نحلّل تقدمك" }, 400);
         }
-        if (!geminiKey && !groqKey) return jsonResponse({ error: "التحليل بالذكاء الاصطناعي مش متاح دلوقتي" }, 503);
+        if (!geminiKey && !process.env.GROQ_API_KEY) return jsonResponse({ error: "التحليل بالذكاء الاصطناعي مش متاح دلوقتي" }, 503);
 
         const bySubject = new Map<string, Entry[]>();
         for (const e of entries) {
@@ -139,38 +189,8 @@ ${lines.join("\n")}
 قواعد: متغيّرش أي رقم، ومتحسبش فروق جديدة. الـnotes للمواد اللي في قايمة اتحسن أو نزل بس. عربي بسيط ومحدد، ممنوع كلام عام زي «ذاكر أكتر».`;
 
         try {
-          const useGroq = !process.env.GEMINI_API_KEY_2 && !!groqKey;
-          const res = useGroq
-            ? await fetch("https://api.groq.com/openai/v1/chat/completions", {
-                method: "POST",
-                headers: { Authorization: `Bearer ${groqKey}`, "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  model: "openai/gpt-oss-120b",
-                  temperature: 0.3,
-                  response_format: { type: "json_object" },
-                  messages: [
-                    { role: "system", content: "ترجّع JSON بس." },
-                    { role: "user", content: prompt },
-                  ],
-                }),
-              })
-            : await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${geminiKey}`,
-                {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    contents: [{ role: "user", parts: [{ text: prompt }] }],
-                    generationConfig: { temperature: 0.3, responseMimeType: "application/json" },
-                  }),
-                },
-              );
-          if (!res.ok) return jsonResponse({ error: "الذكاء الاصطناعي مردّش" }, 502);
-          const data = (await res.json()) as any;
-          const text =
-            data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") ||
-            data?.choices?.[0]?.message?.content ||
-            "";
+          const text = await aiJson(prompt, 0.3);
+          if (!text.trim()) return jsonResponse({ error: "الذكاء الاصطناعي مردّش" }, 502);
           const parsed = parseAnalysis(text);
           if (!parsed) return jsonResponse({ error: "التحليل مش مفهوم" }, 502);
           const withNote = (x: (typeof stats)[number]) => ({
