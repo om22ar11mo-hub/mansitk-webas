@@ -124,6 +124,34 @@ export const Route = createFileRoute("/api/ai-stream")({
                     .maybeSingle(),
                 ]);
 
+              // أبحاث البكالوريا (٦٠ بحث) لازم تكون كلها في البرومبت: قائمة الكتب العادية
+              // محدودة بـ٣٠٠ صف، والأبحاث الجديدة كانت بتقع خارجها فيرد المساعد إنها مش موجودة.
+              const researchRes = await supabase
+                .from("books")
+                .select("title, subject, grade, subjects(name)")
+                .ilike("title", "بحث بكالوريا%")
+                .limit(200);
+
+              // كتب مطابقة لكلام الطالب — عشان نجيب اللي برّه أول ٣٠٠ صف بدل ما نقول "مش موجود"
+              const searchWords = message
+                .split(/\s+/)
+                .map((w) => w.replace(/[؟?.,،!:؛"'()%]/g, ""))
+                .filter((w) => w.length > 3)
+                .slice(0, 6);
+              let matchedBooks: any[] = [];
+              if (searchWords.length > 0) {
+                try {
+                  const { data: matched } = await supabase
+                    .from("books")
+                    .select("title, subject, grade, book_type, section, term, subjects(name)")
+                    .or(searchWords.map((w) => `title.ilike.%${w}%`).join(","))
+                    .limit(60);
+                  matchedBooks = matched ?? [];
+                } catch {
+                  matchedBooks = [];
+                }
+              }
+
               const studentName = profileRes.data?.name?.trim() || "يا بطل";
               const customDirective = directiveRes.data?.detail
                 ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
@@ -164,7 +192,11 @@ export const Route = createFileRoute("/api/ai-stream")({
                   .map((w) => w.replace(/[؟?.,،!:؛"']/g, ""))
                   .filter((w) => w.length > 2 && !stopWords.includes(w));
 
-                const allBooks = booksRes.data ?? [];
+                const allBooks = [
+                  ...(researchRes.data ?? []),
+                  ...matchedBooks,
+                  ...(booksRes.data ?? []),
+                ];
                 const hasBook =
                   queryWords.length > 0 &&
                   allBooks.some((b: any) => {
@@ -222,7 +254,14 @@ export const Route = createFileRoute("/api/ai-stream")({
               const availableCourses = (coursesRes.data ?? [])
                 .map((c) => `- كورس: "${c.title}"`)
                 .join("\n");
-              const availableBooks = (booksRes.data ?? [])
+              const seenTitles = new Set<string>();
+              const availableBooks = [...matchedBooks, ...(booksRes.data ?? [])]
+                .filter((b: any) => {
+                  const key = String(b.title || "").trim();
+                  if (!key || seenTitles.has(key)) return false;
+                  seenTitles.add(key);
+                  return true;
+                })
                 .map((b: any) => {
                   const subjectName = b.subjects?.name || b.subject || "غير محددة";
                   const bits = [
@@ -235,6 +274,14 @@ export const Route = createFileRoute("/api/ai-stream")({
                   return `- كتاب: "${b.title}" | ${bits.join(" | ")}`;
                 })
                 .join("\n");
+              const researchBooks = researchRes.data ?? [];
+              const researchList = researchBooks
+                .map((b: any) => {
+                  const subjectName = b.subjects?.name || b.subject || "غير محددة";
+                  return `- بحث (${subjectName}): "${b.title}"`;
+                })
+                .join("\n");
+
               const availableTeachers = (teachersRes.data ?? [])
                 .map((t) => `- مدرس: ${t.name} (${t.subject})`)
                 .join("\n");
@@ -264,8 +311,12 @@ ${customDirective}
 ${availableCourses || "لا توجد حالياً"}
 الكتب:
 ${availableBooks || "لا توجد حالياً"}
+أبحاث البكالوريا المتوفرة على المنصة (${researchBooks.length} بحث — ١٠ لكل مادة):
+${researchList || "لا يوجد حالياً"}
 قنوات اليوتيوب/المدرسين:
 ${availableTeachers || "لا يوجد حالياً"}
+لو سأل الطالب عن «أبحاث» مادة معينة: قولله إن المنصة فيها أبحاث بكالوريا لكل المواد اللي في قائمة «أبحاث البكالوريا» فوق، واعرض له أبحاث المادة اللي سأل عنها بالاسم بالظبط جوه [[book:اسم البحث]].
+ممنوع منعاً باتاً تقول إن أبحاث مادة غير متوفرة وهي موجودة في قائمة «أبحاث البكالوريا»، وممنوع تقول إن المتاح أبحاث الفيزياء بس.
 لو ذكرت اسم كتاب أو مراجعة من قائمة الكتب المتاحة، اكتب الاسم بالظبط جوه علامتين بالشكل ده: [[book:اسم الكتاب]]
 مثال: [[book:الدرس الاول تاريخ ٢ بكالوريا]]
 الاسم هو نص اللينك، وممنوع تحط أي حاجة تانية جوه العلامتين، وممنوع تحيطها بعلامات تنسيق تانية.

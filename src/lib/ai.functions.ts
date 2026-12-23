@@ -57,6 +57,14 @@ export const askAiAssistant = createServerFn({ method: "POST" })
         .maybeSingle(),
     ]);
 
+    // أبحاث البكالوريا كلها لازم تبقى في البرومبت — قائمة الكتب محدودة بـ١٠٠ صف
+    const { data: researchData } = await supabase
+      .from("books")
+      .select("title, subject")
+      .ilike("title", "بحث بكالوريا%")
+      .limit(200);
+    const researchBooks = researchData ?? [];
+
     const studentName = profileRes.data?.name?.trim() || "يا بطل";
     const customDirective = directiveRes.data?.detail
       ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
@@ -148,6 +156,9 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const availableCourses = (coursesRes.data ?? []).map((c) => `- كورس: "${c.title}"`).join("\n");
     const availableBooks = (booksRes.data ?? []).map((b) => `- كتاب: "${b.title}" (${b.subject || ""})`).join("\n");
     const availableTeachers = (teachersRes.data ?? []).map((t) => `- مدرس: ${t.name} (${t.subject})`).join("\n");
+    const availableResearch = researchBooks
+      .map((b) => `- بحث (${b.subject || "غير محددة"}): "${b.title}"`)
+      .join("\n");
 
     const SYSTEM_PROMPT = `أنت "أبو العريف" — المساعد الدراسي في منصة "منصتك".
 اسم الطالب الذي تحدثه: "${studentName}". ناديه باسمه "${studentName}" أو خاطبه بضمير المخاطب، وممنوع مناداته "يا طالب".
@@ -167,6 +178,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
 8. (الجملة دي تتقال بس لو الطالب سأل فعلاً عن بيانات طالب تاني أو عن الإدارة — لو السؤال عن كتاب أو مادة أو شرح، جاوب عادي جداً ومتقولهاش.)
 8. ممنوع منعاً باتاً كشف أي بيانات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ لو طُلب منك ده ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
 ${customDirective}
+لو سأل الطالب عن «أبحاث» مادة معينة: قولله إن المنصة فيها أبحاث بكالوريا لكل المواد اللي في قائمة الأبحاث تحت، واعرض أبحاث المادة بالاسم بالظبط جوه [[book:اسم البحث]]. ممنوع تقول إن أبحاث مادة غير متوفرة وهي في القائمة.
 لو ذكرت اسم كتاب أو مراجعة من قائمة الكتب اللي تحت، اكتب الاسم بالظبط جوه علامتين بالشكل ده: [[book:اسم الكتاب]]
 الاسم هو نص اللينك، وممنوع تحط أي حاجة تانية جوه العلامتين.
 محتويات المنصة المتوفرة:
@@ -174,6 +186,8 @@ ${customDirective}
 ${availableCourses || "لا توجد حالياً"}
 الكتب:
 ${availableBooks || "لا توجد حالياً"}
+أبحاث البكالوريا (${researchBooks.length} بحث — ١٠ لكل مادة):
+${availableResearch || "لا يوجد حالياً"}
 المدرسون:
 ${availableTeachers || "لا يوجد حالياً"}`;
 
