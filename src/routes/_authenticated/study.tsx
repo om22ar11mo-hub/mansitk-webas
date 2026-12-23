@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, Sparkles, CalendarDays } from "lucide-react";
+import { Plus, Trash2, Sparkles, CalendarDays, TrendingUp, TrendingDown, Minus, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell, SectionTitle } from "@/components/AppShell";
@@ -13,10 +13,9 @@ export const Route = createFileRoute("/_authenticated/study")({
   head: () => ({
     meta: [
       { title: "مساعد الدراسة | منصتك" },
-      { description: "اكتب درجاتك ويطلعلك جدول مذاكرة أسبوعي مركّز على أضعف موادك." } as never,
-      { name: "description", content: "مساعد الدراسة الشخصي: درجاتك → خطة أسبوعية تركّز على موادك الصعبة." },
+      { name: "description", content: "درجاتك بتحكي: خطة أسبوعية على أضعف موادك، وتتبّع تقدمك مادة بمادة." },
       { property: "og:title", content: "مساعد الدراسة | منصتك" },
-      { property: "og:description", content: "درجاتك → جدول أسبوعي + تركيز على أضعف مادة." },
+      { property: "og:description", content: "درجاتك → جدول أسبوعي + تركيز على أضعف مادة + تتبّع تقدمك." },
     ],
   }),
   component: StudyPage,
@@ -25,12 +24,60 @@ export const Route = createFileRoute("/_authenticated/study")({
 type Row = { subject: string; score: string; max: string };
 type PlanItem = { subject: string; minutes: number; task: string };
 type Plan = { focus: string; headline: string; days: { day: string; items: PlanItem[] }[]; tips: string[] };
+type GradeRow = { subject: string; score: number; max: number; pct: number; recorded_at: string };
+type SubjectStat = {
+  subject: string;
+  curr: GradeRow;
+  prev?: GradeRow;
+  delta: number | null;
+  rank: number;
+};
 
 const EMPTY: Row[] = [
   { subject: "", score: "", max: "50" },
   { subject: "", score: "", max: "50" },
   { subject: "", score: "", max: "50" },
 ];
+
+function pctColor(pct: number) {
+  if (pct >= 75) return "text-success";
+  if (pct >= 50) return "text-warning";
+  return "text-destructive";
+}
+
+/** شريط مقارنة: الجزء اللي بين القديم والجديد بس، مع علامة عند الدرجة القديمة. */
+function DeltaBar({ prev, now }: { prev: number | null; now: number }) {
+  const old = prev ?? now;
+  const diff = now - old;
+  const low = Math.min(old, now);
+  return (
+    <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-background">
+      <div className="absolute inset-y-0 start-0 rounded-full bg-primary/50" style={{ width: `${low}%` }} />
+      {diff !== 0 && (
+        <div
+          className={`absolute inset-y-0 ${diff < 0 ? "bg-destructive/60" : "bg-success"}`}
+          style={{ insetInlineStart: `${low}%`, width: `${Math.abs(diff)}%` }}
+        />
+      )}
+      {prev !== null && (
+        <div className="absolute -inset-y-0.5 w-0.5 bg-foreground/70" style={{ insetInlineStart: `${prev}%` }} />
+      )}
+    </div>
+  );
+}
+
+function deltaLabel(delta: number | null) {
+  if (delta === null) return { text: "أول نتيجة", cls: "bg-primary/15 text-primary" };
+  if (delta === 0) return { text: "ثابت", cls: "bg-muted text-muted-foreground" };
+  if (delta > 0) return { text: `▲ اتحسنت ${delta} نقطة`, cls: "bg-success/15 text-success" };
+  return { text: `▼ نزلت ${Math.abs(delta)} نقطة`, cls: "bg-destructive/15 text-destructive" };
+}
+
+function barColor(pct: number) {
+  if (pct >= 75) return "bg-success";
+  if (pct >= 50) return "bg-warning";
+  return "bg-destructive";
+}
 
 function StudyPage() {
   const { user } = useAuth();
@@ -41,6 +88,16 @@ function StudyPage() {
   const [busy, setBusy] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [source, setSource] = useState<string>("");
+  const [resultRows, setResultRows] = useState<Record<string, string>>({});
+  const [analysis, setAnalysis] = useState<{
+    headline: string;
+    improved: { subject: string; from: number; to: number; note: string }[];
+    dropped: { subject: string; from: number; to: number; note: string }[];
+    priority: string;
+    steps: string[];
+  } | null>(null);
+  const [analysisBusy, setAnalysisBusy] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   const subjects = useQuery({
     queryKey: ["subjects-list"],
@@ -52,7 +109,21 @@ function StudyPage() {
     },
   });
 
-  const history = useQuery({
+  const grades = useQuery({
+    queryKey: ["study-grades", user?.id],
+    enabled: Boolean(user),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("study_grades")
+        .select("subject, score, max, pct, recorded_at")
+        .order("recorded_at", { ascending: false })
+        .limit(300);
+      if (error) throw error;
+      return (data ?? []) as GradeRow[];
+    },
+  });
+
+  const plans = useQuery({
     queryKey: ["study-plans", user?.id],
     enabled: Boolean(user),
     queryFn: async () => {
@@ -66,20 +137,89 @@ function StudyPage() {
     },
   });
 
+  // تجميع السجل: آخر درجة لكل مادة + اللي قبلها
+  const bySubject = new Map<string, GradeRow[]>();
+  for (const g of grades.data ?? []) {
+    const list = bySubject.get(g.subject) ?? [];
+    list.push(g);
+    bySubject.set(g.subject, list);
+  }
+  const stats: SubjectStat[] = [...bySubject.entries()]
+    .map(([subject, list]) => {
+      const curr = list[0];
+      const prev = list[1];
+      return {
+        subject,
+        curr,
+        prev,
+        delta: prev ? curr.pct - prev.pct : null,
+        rank: 0,
+      };
+    })
+    .sort((a, b) => {
+      const aDrop = (a.delta ?? 0) <= -3 ? 1 : 0;
+      const bDrop = (b.delta ?? 0) <= -3 ? 1 : 0;
+      if (aDrop !== bDrop) return bDrop - aDrop;
+      return a.curr.pct - b.curr.pct;
+    })
+    .map((s, i) => ({ ...s, rank: i + 1 }));
+
+  const weakest = stats[0];
+  const average = stats.length
+    ? Math.round(stats.reduce((sum, s) => sum + s.curr.pct, 0) / stats.length)
+    : 0;
+  const improved = stats.filter((s) => (s.delta ?? 0) >= 3);
+  const latestPlan = (plans.data ?? [])[0];
+  const lastRecorded = grades.data?.[0]?.recorded_at ? new Date(grades.data[0].recorded_at) : null;
+  const daysSinceRecord = lastRecorded ? (Date.now() - lastRecorded.getTime()) / 86400000 : null;
+  const askForResult = stats.length > 0 && ((daysSinceRecord ?? 0) >= 3 || Boolean(latestPlan));
+
+  async function analyse() {
+    setAnalysisBusy(true);
+    setAnalysisError(null);
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session?.session?.access_token;
+      if (!token) throw new Error("لازم تسجل دخول");
+      const res = await fetch("/api/study-progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "تعذّر التحليل");
+      setAnalysis(data.analysis);
+    } catch (err) {
+      setAnalysisError(err instanceof Error ? err.message : "تعذّر التحليل");
+    } finally {
+      setAnalysisBusy(false);
+    }
+  }
+
   function update(i: number, patch: Partial<Row>) {
     setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   }
 
+  function fillFromStats() {
+    if (stats.length === 0) return;
+    setRows(
+      stats.slice(0, 6).map((s) => ({
+        subject: s.subject,
+        score: String(s.curr.score),
+        max: String(s.curr.max),
+      })),
+    );
+  }
+
   async function generate() {
-    const grades = rows
+    const payload = rows
       .filter((r) => r.subject.trim() && r.score.trim() !== "")
       .map((r) => ({ subject: r.subject.trim(), score: Number(r.score), max: Number(r.max) || 50 }));
-    if (grades.length === 0) {
+    if (payload.length === 0) {
       toast.error("اكتب مادة ودرجتها الأول");
       return;
     }
     setBusy(true);
-    const t = toast.loading("بنحلّل درجاتك ونبني الخطة…");
+    const t = toast.loading("بنحلّل درجاتك وتاريخك ونبني الخطة…");
     try {
       const { data: session } = await supabase.auth.getSession();
       const token = session?.session?.access_token;
@@ -88,7 +228,7 @@ function StudyPage() {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          grades,
+          grades: payload,
           hoursPerDay: Number(hours) || 2,
           daysPerWeek: Number(days) || 6,
         }),
@@ -98,6 +238,7 @@ function StudyPage() {
       setPlan(data.plan as Plan);
       setSource(String(data.source || ""));
       toast.success(data.source === "ai" ? "الخطة جاهزة ✨" : "الخطة جاهزة", { id: t });
+      void qc.invalidateQueries({ queryKey: ["study-grades", user?.id] });
       void qc.invalidateQueries({ queryKey: ["study-plans", user?.id] });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "تعذّر بناء الخطة", { id: t });
@@ -106,54 +247,276 @@ function StudyPage() {
     }
   }
 
+  async function saveResults() {
+    const entries = Object.entries(resultRows)
+      .map(([subject, value]) => ({ subject, score: Number(value) }))
+      .filter((e) => e.subject && Number.isFinite(e.score) && e.score >= 0);
+    if (entries.length === 0) {
+      toast.error("اكتب نتيجة مادة واحدة على الأقل");
+      return;
+    }
+    const t = toast.loading("بنسجّل نتيجتك…");
+    try {
+      const maxBySubject = new Map(stats.map((s) => [s.subject, s.curr.max]));
+      const { error } = await supabase.from("study_grades").insert(
+        entries.map((e) => {
+          const max = maxBySubject.get(e.subject) ?? 50;
+          const score = Math.max(0, Math.min(e.score, max));
+          return {
+            user_id: user?.id,
+            subject: e.subject,
+            score,
+            max,
+            pct: Math.round((score / max) * 100),
+            source: "result",
+          };
+        }),
+      );
+      if (error) throw error;
+      setResultRows({});
+      void qc.invalidateQueries({ queryKey: ["study-grades", user?.id] });
+      toast.success("اتسجلت — شوف تقدمك تحت", { id: t });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "تعذّر التسجيل", { id: t });
+    }
+  }
+
   return (
     <AppShell>
       <SectionTitle icon="🎯" title="مساعد الدراسة" />
 
-      <div className="rounded-2xl bg-card p-4 shadow-card">
-        <p className="mb-1 text-sm font-extrabold">درجاتك آخر مرة</p>
-        <p className="mb-3 text-xs text-muted-foreground">
-          اكتب درجة كل مادة من كام، وإحنا نظبط لك الأسبوع على أضعف المواد.
-        </p>
-        <div className="space-y-2">
-          {rows.map((r, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <select
-                value={r.subject}
-                onChange={(e) => update(i, { subject: e.target.value })}
-                className="h-9 min-w-0 flex-1 rounded-xl border border-input bg-background px-2 text-sm"
-              >
-                <option value="">اختار المادة</option>
-                {(subjects.data ?? []).map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-              <Input
-                inputMode="decimal"
-                value={r.score}
-                onChange={(e) => update(i, { score: e.target.value })}
-                placeholder="الدرجة"
-                className="h-9 w-16 text-center"
-              />
-              <span className="text-xs text-muted-foreground">من</span>
-              <Input
-                inputMode="numeric"
-                value={r.max}
-                onChange={(e) => update(i, { max: e.target.value })}
-                className="h-9 w-14 text-center"
-              />
-              <button
-                type="button"
-                onClick={() => setRows((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev))}
-                className="text-muted-foreground"
-                aria-label="احذف المادة"
-              >
-                <Trash2 className="size-4" />
-              </button>
+      {/* ملخص سريع */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="rounded-2xl bg-card p-3 text-center shadow-card">
+          <p className="text-[11px] text-muted-foreground">موادك</p>
+          <p className="text-xl font-extrabold">{stats.length}</p>
+        </div>
+        <div className="rounded-2xl bg-card p-3 text-center shadow-card">
+          <p className="text-[11px] text-muted-foreground">متوسطك</p>
+          <p className={`text-xl font-extrabold ${pctColor(average)}`}>{average}%</p>
+        </div>
+        <div className="rounded-2xl bg-card p-3 text-center shadow-card">
+          <p className="text-[11px] text-muted-foreground">أضعف مادة</p>
+          <p className="truncate text-sm font-extrabold">{weakest?.subject ?? "—"}</p>
+        </div>
+      </div>
+
+      {/* جملة الحالة + مهمة النهارده */}
+      {stats.length > 0 && (
+        <div className="mt-3 rounded-2xl bg-card p-4 shadow-card">
+          <p className="text-sm font-extrabold">
+            {improved.length > 0 && stats.some((x) => (x.delta ?? 0) <= -3)
+              ? `${improved.length} مادة اتحسنت، وفيه مادة نزلت — راجع الترتيب تحت`
+              : improved.length > 0
+                ? `${improved.length} مادة اتحسنت 👏`
+                : stats.some((x) => (x.delta ?? 0) <= -3)
+                  ? "فيه مادة نزلت — نبدأ بيها الأسبوع"
+                  : "درجاتك ثابتة — محتاجين نكسر الروتين"}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            أولوية الأسبوع: <span className="font-bold text-foreground">{stats[0].subject}</span> ({stats[0].curr.pct}%)
+          </p>
+        </div>
+      )}
+
+      {/* تحليل الذكاء الاصطناعي */}
+      {stats.length >= 2 && (
+        <div className="mt-3 rounded-2xl bg-primary/10 p-4 ring-1 ring-primary/25">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex items-center gap-2 text-sm font-extrabold">
+              <Sparkles className="size-4 text-primary" /> تحليل تقدّمك
+            </p>
+            <Button size="sm" variant="secondary" onClick={() => void analyse()} disabled={analysisBusy}>
+              {analysisBusy ? "بنحلّل…" : analysis ? "حدّث التحليل" : "حلّل بالذكاء الاصطناعي"}
+            </Button>
+          </div>
+          {analysisError && <p className="mt-2 text-[11px] text-destructive">{analysisError}</p>}
+          {analysis && (
+            <div className="mt-2 space-y-2">
+              <p className="text-sm font-bold">{analysis.headline}</p>
+              {analysis.improved.length > 0 && (
+                <div className="rounded-xl bg-success/10 p-2">
+                  <p className="text-[11px] font-bold text-success">اتحسن</p>
+                  {analysis.improved.map((r) => (
+                    <p key={r.subject} className="text-[11px]">
+                      {r.subject}: {r.from}% → {r.to}% — {r.note}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {analysis.dropped.length > 0 && (
+                <div className="rounded-xl bg-destructive/10 p-2">
+                  <p className="text-[11px] font-bold text-destructive">نزل</p>
+                  {analysis.dropped.map((r) => (
+                    <p key={r.subject} className="text-[11px]">
+                      {r.subject}: {r.from}% → {r.to}% — {r.note}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {analysis.priority && (
+                <p className="text-xs">
+                  <span className="font-bold">أولوية الأسبوع: </span>
+                  {analysis.priority}
+                </p>
+              )}
+              {analysis.steps.length > 0 && (
+                <ul className="list-disc space-y-0.5 pr-4 text-[11px] text-foreground/80">
+                  {analysis.steps.map((step, i) => (
+                    <li key={i}>{step}</li>
+                  ))}
+                </ul>
+              )}
             </div>
-          ))}
+          )}
+        </div>
+      )}
+
+      {/* كارت النتيجة */}
+      {askForResult && (
+        <div className="mt-3 rounded-2xl bg-warning/15 p-4 ring-1 ring-warning/30">
+          <p className="text-sm font-extrabold">قولي نتيجتك في الامتحان 📝</p>
+          <p className="mt-1 text-xs text-foreground/70">
+            سجّل درجة آخر امتحان لكل مادة، وإحنا نحسب الفرق ونظبط الخطة الجاية عليه.
+          </p>
+          <div className="mt-2 space-y-2">
+            {stats.slice(0, 6).map((s) => (
+              <div key={s.subject} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-xs font-bold">{s.subject}</span>
+                <span className="text-[11px] text-muted-foreground">من {s.curr.max}</span>
+                <Input
+                  inputMode="decimal"
+                  value={resultRows[s.subject] ?? ""}
+                  onChange={(e) => setResultRows((prev) => ({ ...prev, [s.subject]: e.target.value }))}
+                  placeholder="النتيجة"
+                  className="h-8 w-20 text-center"
+                />
+              </div>
+            ))}
+          </div>
+          <Button size="sm" className="mt-3 w-full" onClick={() => void saveResults()}>
+            سجّل نتيجتي
+          </Button>
+        </div>
+      )}
+
+      {/* تقدمك */}
+      {stats.length > 0 && (
+        <div className="mt-3 rounded-2xl bg-card p-4 shadow-card">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="flex items-center gap-2 text-sm font-extrabold">
+              <TrendingUp className="size-4 text-success" /> تقدمك
+            </p>
+            {improved.length > 0 && (
+              <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-bold text-success">
+                {improved.length} مادة اتحسنت
+              </span>
+            )}
+          </div>
+          <div className="space-y-2">
+            {stats.map((s) => {
+              const delta = s.delta;
+              return (
+                <div key={s.subject} className="rounded-xl bg-surface p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
+                        {s.rank}
+                      </span>
+                      <span className="truncate text-xs font-bold">{s.subject}</span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1 text-xs font-extrabold">
+                      <span className={pctColor(s.curr.pct)}>{s.curr.pct}%</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${deltaLabel(delta).cls}`}>
+                        {deltaLabel(delta).text}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mt-1.5">
+                    <DeltaBar prev={s.prev ? s.prev.pct : null} now={s.curr.pct} />
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    {s.prev
+                      ? `كان ${s.prev.pct}% (${s.prev.score}/${s.prev.max}) → دلوقتي ${s.curr.pct}% (${s.curr.score}/${s.curr.max})`
+                      : `أول قراءة: ${s.curr.score}/${s.curr.max}`}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+          {improved.length > 0 && (
+            <p className="mt-2 flex items-center gap-1 text-[11px] font-bold text-success">
+              <Trophy className="size-3.5" /> تحسّنت في {improved.map((s) => s.subject).join(" و")} — كمّل كده 👏
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* إدخال الدرجات */}
+      <div className="mt-3 rounded-2xl bg-card p-4 shadow-card">
+        <div className="mb-1 flex items-center justify-between">
+          <p className="text-sm font-extrabold">درجاتك</p>
+          {stats.length > 0 && (
+            <button type="button" onClick={fillFromStats} className="text-[11px] font-bold text-primary">
+              املا آخر درجاتي
+            </button>
+          )}
+        </div>
+        <p className="mb-3 text-xs text-muted-foreground">اكتب درجة كل مادة من كام — كل إدخال بيتحفظ بتاريخه.</p>
+        <div className="space-y-2">
+          {rows.map((r, i) => {
+            const score = Number(r.score);
+            const max = Number(r.max);
+            const pct = max > 0 && Number.isFinite(score) ? Math.round((Math.min(score, max) / max) * 100) : null;
+            return (
+              <div key={i} className="rounded-xl bg-surface p-2">
+                <div className="flex items-center gap-2">
+                  <select
+                    value={r.subject}
+                    onChange={(e) => update(i, { subject: e.target.value })}
+                    className="h-9 min-w-0 flex-1 rounded-xl border border-input bg-background px-2 text-sm"
+                  >
+                    <option value="">اختار المادة</option>
+                    {(subjects.data ?? []).map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                  <Input
+                    inputMode="decimal"
+                    value={r.score}
+                    onChange={(e) => update(i, { score: e.target.value })}
+                    placeholder="الدرجة"
+                    className="h-9 w-16 text-center"
+                  />
+                  <span className="text-xs text-muted-foreground">من</span>
+                  <Input
+                    inputMode="numeric"
+                    value={r.max}
+                    onChange={(e) => update(i, { max: e.target.value })}
+                    className="h-9 w-14 text-center"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setRows((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev))}
+                    className="text-muted-foreground"
+                    aria-label="احذف المادة"
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                </div>
+                {pct !== null && (
+                  <div className="mt-1 flex items-center gap-2">
+                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-background">
+                      <div className={`h-full ${barColor(pct)}`} style={{ width: `${pct}%` }} />
+                    </div>
+                    <span className={`text-[11px] font-bold ${pctColor(pct)}`}>{pct}%</span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
         <Button
           variant="secondary"
@@ -167,29 +530,20 @@ function StudyPage() {
         <div className="mt-4 grid grid-cols-2 gap-2">
           <label className="text-xs font-bold">
             ساعات المذاكرة في اليوم
-            <Input
-              inputMode="decimal"
-              value={hours}
-              onChange={(e) => setHours(e.target.value)}
-              className="mt-1 h-9"
-            />
+            <Input inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} className="mt-1 h-9" />
           </label>
           <label className="text-xs font-bold">
             أيام في الأسبوع
-            <Input
-              inputMode="numeric"
-              value={days}
-              onChange={(e) => setDays(e.target.value)}
-              className="mt-1 h-9"
-            />
+            <Input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} className="mt-1 h-9" />
           </label>
         </div>
 
         <Button className="mt-4 w-full" onClick={() => void generate()} disabled={busy}>
-          <Sparkles className="size-4" /> {busy ? "بنبني الخطة…" : "اعمل لي الخطة"}
+          <Sparkles className="size-4" /> {busy ? "بنبني الخطة…" : "حدّث درجاتي واعمل خطة"}
         </Button>
       </div>
 
+      {/* الخطة */}
       {plan && (
         <div className="mt-4 space-y-3">
           <div className="rounded-2xl bg-primary/15 p-4 ring-1 ring-primary/30">
@@ -242,11 +596,11 @@ function StudyPage() {
         </div>
       )}
 
-      {(history.data ?? []).length > 0 && (
+      {(plans.data ?? []).length > 0 && (
         <div className="mt-4 rounded-2xl bg-card p-4 shadow-card">
           <p className="mb-2 text-sm font-extrabold">خططك السابقة</p>
           <div className="space-y-1">
-            {(history.data ?? []).map((h) => (
+            {(plans.data ?? []).map((h) => (
               <button
                 key={h.id}
                 type="button"

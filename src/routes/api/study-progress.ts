@@ -1,0 +1,160 @@
+// تحليل تقدّم الطالب بالذكاء الاصطناعي: بيقرا سجل درجاته كله ويقول مين اتحسن،
+// مين نزل، وإيه أولوية الأسبوع. مفيش تحليل بقواعد هنا — ده AI بس.
+import { createFileRoute } from "@tanstack/react-router";
+import { createClient } from "@supabase/supabase-js";
+
+type Entry = { subject: string; score: number; max: number; pct: number; recorded_at: string };
+
+type Analysis = {
+  headline: string;
+  improved: { subject: string; from: number; to: number; note: string }[];
+  dropped: { subject: string; from: number; to: number; note: string }[];
+  priority: string;
+  steps: string[];
+};
+
+function jsonResponse(obj: unknown, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+function parseAnalysis(text: string): {
+  headline: string;
+  priority: string;
+  steps: string[];
+  notes: Record<string, string>;
+} | null {
+  const cleaned = text.replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    const raw = JSON.parse(cleaned.slice(start, end + 1)) as any;
+    const notes: Record<string, string> = {};
+    if (raw?.notes && typeof raw.notes === "object") {
+      for (const [k, v] of Object.entries(raw.notes)) notes[String(k).trim()] = String(v).slice(0, 200);
+    }
+    return {
+      headline: String(raw?.headline || "").slice(0, 300),
+      priority: String(raw?.priority || "").slice(0, 200),
+      steps: Array.isArray(raw?.steps) ? raw.steps.slice(0, 5).map((x: any) => String(x).slice(0, 200)) : [],
+      notes,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export const Route = createFileRoute("/api/study-progress")({
+  server: {
+    handlers: {
+      POST: async ({ request }: { request: Request }) => {
+        const SUPABASE_URL = process.env.SUPABASE_URL;
+        const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+        const geminiKey = process.env.GEMINI_API_KEY;
+
+        const authHeader = request.headers.get("authorization") || "";
+        const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+        if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || !token) return jsonResponse({ error: "غير مصرح" }, 401);
+
+        const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { data: userData, error: userError } = await supabase.auth.getUser(token);
+        const userId = userData?.user?.id;
+        if (userError || !userId) return jsonResponse({ error: "غير مصرح" }, 401);
+
+        const { data: rows } = await supabase
+          .from("study_grades")
+          .select("subject, score, max, pct, recorded_at")
+          .order("recorded_at", { ascending: false })
+          .limit(200);
+        const entries = (rows ?? []) as Entry[];
+        if (entries.length < 2) {
+          return jsonResponse({ error: "محتاج درجتين على الأقل لمادة واحدة عشان نحلّل تقدمك" }, 400);
+        }
+        if (!geminiKey) return jsonResponse({ error: "التحليل بالذكاء الاصطناعي مش متاح دلوقتي" }, 503);
+
+        const bySubject = new Map<string, Entry[]>();
+        for (const e of entries) {
+          const list = bySubject.get(e.subject) ?? [];
+          list.push(e);
+          bySubject.set(e.subject, list);
+        }
+        const lines: string[] = [];
+        for (const [subject, list] of bySubject) {
+          const seq = list.slice(0, 4).map((e) => `${e.pct}% (${e.score}/${e.max}) في ${e.recorded_at.slice(0, 10)}`);
+          lines.push(`- ${subject}: ${seq.join(" ← ")}`);
+        }
+
+        // الفروق بتتحسب في الكود — الذكاء الاصطناعي بيكتب الصياغة بس
+        const stats = [...bySubject.entries()].map(([subject, list]) => {
+          const curr = list[0];
+          const prev = list[1];
+          return { subject, curr: curr.pct, prev: prev ? prev.pct : null, delta: prev ? curr.pct - prev.pct : null };
+        });
+        const improved = stats.filter((x) => (x.delta ?? 0) >= 3);
+        const dropped = stats.filter((x) => (x.delta ?? 0) <= -3);
+        const focus = [...stats].sort((a, b) => {
+          const aDrop = (a.delta ?? 0) <= -3 ? 1 : 0;
+          const bDrop = (b.delta ?? 0) <= -3 ? 1 : 0;
+          if (aDrop !== bDrop) return bDrop - aDrop;
+          return a.curr - b.curr;
+        })[0];
+
+        const prompt = `إنت محلل تعليمي في منصة مصرية. دي درجات طالب (الأحدث الأول لكل مادة):
+${lines.join("\n")}
+
+الحساب اللي اتعمل في الكود (متغيّرش فيه):
+- اتحسن: ${improved.map((x) => `${x.subject} ${x.prev}%→${x.curr}%`).join(" | ") || "مفيش"}
+- نزل: ${dropped.map((x) => `${x.subject} ${x.prev}%→${x.curr}%`).join(" | ") || "مفيش"}
+- أولوية الأسبوع: ${focus?.subject ?? "مفيش"} (${focus?.curr ?? 0}%)
+
+اكتب JSON فقط:
+{"headline":"جملة واحدة عن حالته بالأرقام اللي فوق","priority":"ليه المادة دي أولوية، ومهمة واحدة محددة بمدة","steps":["خطوة عملية","خطوة عملية","خطوة عملية"],"notes":{"اسم المادة":"سبب مختصر للتغير"}}
+قواعد: متغيّرش أي رقم، ومتحسبش فروق جديدة. الـnotes للمواد اللي في قايمة اتحسن أو نزل بس. عربي بسيط ومحدد، ممنوع كلام عام زي «ذاكر أكتر».`;
+
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${geminiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.3, responseMimeType: "application/json" },
+              }),
+            },
+          );
+          if (!res.ok) return jsonResponse({ error: "الذكاء الاصطناعي مردّش" }, 502);
+          const data = (await res.json()) as any;
+          const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") || "";
+          const parsed = parseAnalysis(text);
+          if (!parsed) return jsonResponse({ error: "التحليل مش مفهوم" }, 502);
+          const withNote = (x: (typeof stats)[number]) => ({
+            subject: x.subject,
+            from: x.prev ?? 0,
+            to: x.curr,
+            note: parsed.notes[x.subject] ?? "",
+          });
+          return jsonResponse({
+            analysis: {
+              headline: parsed.headline,
+              improved: improved.map(withNote),
+              dropped: dropped.map(withNote),
+              priority: parsed.priority,
+              steps: parsed.steps,
+            },
+            entries: entries.length,
+            subjects: bySubject.size,
+          });
+        } catch {
+          return jsonResponse({ error: "تعذّر التحليل" }, 502);
+        }
+      },
+    },
+  },
+});

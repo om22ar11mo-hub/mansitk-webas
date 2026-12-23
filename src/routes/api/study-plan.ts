@@ -39,11 +39,28 @@ function cleanGrades(raw: Grade[]) {
   return out;
 }
 
+/** بيقول للطالب اللي اتحسن: كنت كذا وبقيت كذا. */
+function improvedTips(
+  history: Record<string, { pct: number }[]>,
+  grades: { subject: string; pct: number }[],
+): string[] {
+  const out: string[] = [];
+  for (const g of grades) {
+    const prev = history[g.subject]?.[1];
+    if (!prev) continue;
+    const diff = g.pct - prev.pct;
+    if (diff >= 3) out.push(`${g.subject}: إنت كنت ${prev.pct}% وبقيت ${g.pct}% (+${diff}) — كمّل بنفس الطريقة.`);
+    else if (diff <= -3) out.push(`${g.subject}: نزلت من ${prev.pct}% لـ${g.pct}% (${diff}) — المادة دي محتاجة وقت أكتر الأسبوع ده.`);
+  }
+  return out.slice(0, 3);
+}
+
 /** خطة مبنية على نفس الدرجات: كل ما المادة أضعف، خدت وقت أكتر. */
 function rulePlan(
   grades: { subject: string; score: number; max: number; pct: number }[],
   hoursPerDay: number,
   daysPerWeek: number,
+  history: Record<string, { pct: number; recorded_at: string }[]> = {},
 ): Plan {
   const sorted = [...grades].sort((a, b) => a.pct - b.pct);
   const focus = sorted[0];
@@ -85,6 +102,7 @@ function rulePlan(
       : "محتاج تدخل درجاتك الأول",
     days,
     tips: [
+      ...improvedTips(history, grades),
       "ابدأ بأصعب مادة وإنت فايق، وسيب السهل لآخر اليوم.",
       "١٠ دقايق مراجعة سريعة تاني يوم الصبح بتثبّت اللي ذاكرته.",
     ],
@@ -156,6 +174,31 @@ export const Route = createFileRoute("/api/study-plan")({
         const grades = cleanGrades(body.grades || []);
         if (grades.length === 0) return jsonResponse({ error: "محتاج درجة مادة واحدة على الأقل" }, 400);
 
+        // سجل الدرجات: بنحفظ كل إدخال بتاريخه، وبنجيب آخر ٣ لكل مادة نبني عليها الخطة
+        const { data: historyRows } = await supabase
+          .from("study_grades")
+          .select("subject, score, max, pct, recorded_at")
+          .order("recorded_at", { ascending: false })
+          .limit(300);
+
+        const history: Record<string, { score: number; max: number; pct: number; recorded_at: string }[]> = {};
+        for (const row of historyRows ?? []) {
+          const key = String(row.subject);
+          history[key] = history[key] || [];
+          if (history[key].length < 3) history[key].push(row as never);
+        }
+
+        await supabase.from("study_grades").insert(
+          grades.map((g) => ({
+            user_id: userId,
+            subject: g.subject,
+            score: g.score,
+            max: g.max,
+            pct: g.pct,
+            source: "plan",
+          })),
+        );
+
         const hoursPerDay = Math.max(0.5, Math.min(10, Number(body.hoursPerDay) || 2));
         const daysPerWeek = Math.max(1, Math.min(7, Math.round(Number(body.daysPerWeek) || 6)));
 
@@ -170,7 +213,11 @@ export const Route = createFileRoute("/api/study-plan")({
 
         if (geminiKey) {
           const lines = grades
-            .map((g) => `- ${g.subject}: ${g.score} من ${g.max} (${g.pct}%)`)
+            .map((g) => {
+              const prev = history[g.subject]?.[1];
+              const delta = prev ? g.pct - prev.pct : null;
+              return `- ${g.subject}: ${g.score} من ${g.max} (${g.pct}%)${delta === null ? "" : ` — كان ${prev.pct}% قبل كده (${delta >= 0 ? "+" : ""}${delta})`}`;
+            })
             .join("\n");
           const prompt = `إنت مساعد دراسي في منصة تعليم مصرية. اسم الطالب: ${profile?.name || "طالب"}. الصف: ${profile?.grade || "غير محدد"}.
 درجاته:
@@ -178,6 +225,7 @@ ${lines}
 عنده ${hoursPerDay} ساعة مذاكرة في اليوم، و${daysPerWeek} أيام في الأسبوع.
 
 اعمل خطة أسبوعية واقعية تركّز على أضعف المواد (كل ما النسبة أقل، الوقت أكتر)، وقسّم الوقت على ${daysPerWeek} أيام.
+لو مادة اتحسنت درجتها عن المرة اللي قبلها، اذكر ده صريح في headline أو في tips بالشكل: «إنت كنت ٣٦% وبقيت ٤٤%».
 رجّع JSON فقط بالشكل ده بالحرف:
 {"focus":"اسم أضعف مادة","headline":"سطر واحد يشرح ليه دي أضعف مادة وإيه هدف الخطة","days":[{"day":"السبت","items":[{"subject":"اسم المادة","minutes":60,"task":"مهمة محددة قابلة للتنفيذ"}]}],"tips":["نصيحة قصيرة","نصيحة قصيرة"]}
 قواعد: minutes رقم صحيح بين 15 و 180، مجموع اليوم حوالي ${Math.round(hoursPerDay * 60)} دقيقة، والمهام بالعربي ومحددة (مش كلام عام).`;
@@ -208,7 +256,7 @@ ${lines}
           }
         }
 
-        if (!plan) plan = rulePlan(grades, hoursPerDay, daysPerWeek);
+        if (!plan) plan = rulePlan(grades, hoursPerDay, daysPerWeek, history as never);
 
         const { data: saved, error: saveError } = await supabase
           .from("study_plans")
@@ -228,6 +276,7 @@ ${lines}
           plan,
           source,
           grades,
+          history,
           id: saved?.id ?? null,
           createdAt: saved?.created_at ?? null,
           saveError: saveError?.message ?? null,
