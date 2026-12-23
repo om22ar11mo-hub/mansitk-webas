@@ -167,6 +167,30 @@ function Chat() {
     if (!value || !user) return;
 
     setText("");
+
+    // كاشف التنمر: الرسالة بتتفحص قبل ما تتنشر
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session?.session?.access_token;
+      if (token) {
+        const res = await fetch("/api/moderate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ text: value, context: "chat" }),
+        });
+        const verdict = await res.json();
+        if (verdict && verdict.allowed === false) {
+          toast.error(verdict.message || "الرسالة دي فيها إساءة فممنعتش");
+          if (verdict.reason) toast.message(`السبب: ${verdict.reason}`);
+          await logActivity(user.id, verdict.banned ? "حظر بعد تكرار الإساءة" : "محاولة إساءة في الشات", value.slice(0, 120));
+          if (!verdict.banned) setText(value);
+          return;
+        }
+      }
+    } catch {
+      // لو الفحص وقع، منمنعش الشات
+    }
+
     const { error } = await supabase.from("chat_messages").insert({
       user_id: user.id,
       name: profile?.name ?? "طالب",

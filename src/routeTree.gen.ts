@@ -48,6 +48,7 @@ import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
 import { Route as ApiAiUploadRouteImport } from './routes/api/ai-upload'
 import { Route as ApiBooksListRouteImport } from './routes/api/books-list'
 import { Route as ApiHealthCronRouteImport } from './routes/api/health-cron'
+import { Route as ApiModerateRouteImport } from './routes/api/moderate'
 import { Route as ApiResetCronRouteImport } from './routes/api/reset-cron'
 import { Route as ApiResetOutboxRouteImport } from './routes/api/reset-outbox'
 import { Route as ApiStudyPlanRouteImport } from './routes/api/study-plan'
@@ -260,6 +261,11 @@ const ApiHealthCronRoute = ApiHealthCronRouteImport.update({
   path: '/api/health-cron',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiModerateRoute = ApiModerateRouteImport.update({
+  id: '/api/moderate',
+  path: '/api/moderate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiResetCronRoute = ApiResetCronRouteImport.update({
   id: '/api/reset-cron',
   path: '/api/reset-cron',
@@ -374,6 +380,7 @@ export interface FileRoutesByFullPath {
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
   '/api/health-cron': typeof ApiHealthCronRoute
+  '/api/moderate': typeof ApiModerateRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
@@ -428,6 +435,7 @@ export interface FileRoutesByTo {
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
   '/api/health-cron': typeof ApiHealthCronRoute
+  '/api/moderate': typeof ApiModerateRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
@@ -484,6 +492,7 @@ export interface FileRoutesById {
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
   '/api/health-cron': typeof ApiHealthCronRoute
+  '/api/moderate': typeof ApiModerateRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
@@ -540,6 +549,7 @@ export interface FileRouteTypes {
     | '/api/ai-upload'
     | '/api/books-list'
     | '/api/health-cron'
+    | '/api/moderate'
     | '/api/reset-cron'
     | '/api/reset-outbox'
     | '/api/study-plan'
@@ -594,6 +604,7 @@ export interface FileRouteTypes {
     | '/api/ai-upload'
     | '/api/books-list'
     | '/api/health-cron'
+    | '/api/moderate'
     | '/api/reset-cron'
     | '/api/reset-outbox'
     | '/api/study-plan'
@@ -649,6 +660,7 @@ export interface FileRouteTypes {
     | '/api/ai-upload'
     | '/api/books-list'
     | '/api/health-cron'
+    | '/api/moderate'
     | '/api/reset-cron'
     | '/api/reset-outbox'
     | '/api/study-plan'
@@ -691,6 +703,7 @@ export interface RootRouteChildren {
   ApiAiUploadRoute: typeof ApiAiUploadRoute
   ApiBooksListRoute: typeof ApiBooksListRoute
   ApiHealthCronRoute: typeof ApiHealthCronRoute
+  ApiModerateRoute: typeof ApiModerateRoute
   ApiResetCronRoute: typeof ApiResetCronRoute
   ApiResetOutboxRoute: typeof ApiResetOutboxRoute
   ApiStudyPlanRoute: typeof ApiStudyPlanRoute
@@ -978,6 +991,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthCronRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/moderate': {
+      id: '/api/moderate'
+      path: '/api/moderate'
+      fullPath: '/api/moderate'
+      preLoaderRoute: typeof ApiModerateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/reset-cron': {
       id: '/api/reset-cron'
       path: '/api/reset-cron'
@@ -1151,6 +1171,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiUploadRoute: ApiAiUploadRoute,
   ApiBooksListRoute: ApiBooksListRoute,
   ApiHealthCronRoute: ApiHealthCronRoute,
+  ApiModerateRoute: ApiModerateRoute,
   ApiResetCronRoute: ApiResetCronRoute,
   ApiResetOutboxRoute: ApiResetOutboxRoute,
   ApiStudyPlanRoute: ApiStudyPlanRoute,
