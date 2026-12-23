@@ -148,7 +148,7 @@ export const Route = createFileRoute("/api/study-plan")({
       POST: async ({ request }: { request: Request }) => {
         const SUPABASE_URL = process.env.SUPABASE_URL;
         const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
-        const geminiKey = process.env.GEMINI_API_KEY;
+        const geminiKey = process.env.GEMINI_KEY_ANALYSIS || process.env.GEMINI_API_KEY;
 
         const authHeader = request.headers.get("authorization") || "";
         const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";

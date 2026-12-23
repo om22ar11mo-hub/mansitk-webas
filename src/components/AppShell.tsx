@@ -222,8 +222,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                     "flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 px-0.5 text-[9px] sm:text-xs font-bold transition-all",
                     featured
                       ? active
-                        ? "bg-primary text-primary-foreground shadow-card"
-                        : "bg-primary/15 text-primary ring-1 ring-primary/30 hover:bg-primary/25"
+                        ? "bg-chart-2 text-chart-2-foreground shadow-card"
+                        : "bg-chart-2/15 text-chart-2 ring-1 ring-chart-2/30 hover:bg-chart-2/25"
                       : active
                         ? "text-primary bg-primary/10 shadow-xs"
                         : "text-muted-foreground hover:text-foreground hover:bg-muted/30"

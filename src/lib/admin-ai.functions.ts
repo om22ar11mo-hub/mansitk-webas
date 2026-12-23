@@ -386,7 +386,7 @@ export const askAdminAiAssistant = createServerFn({ method: "POST" })
 
     if (!roleCheck) throw new Error("غير مصرح لك بالوصول لمساعد الإدارة");
 
-    const geminiKey = process.env["GEMINI_API_KEY"];
+    const geminiKey = process.env["GEMINI_KEY_ASSISTANT"] || process.env["GEMINI_API_KEY"];
     const groqKey = process.env["GROQ_API_KEY"];
 
     const message = data.message.trim();

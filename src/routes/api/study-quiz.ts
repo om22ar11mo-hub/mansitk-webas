@@ -24,7 +24,7 @@ type Body = {
 
 /** بيسأل Gemini الأول، ولو وقع بيروح Groq — عشان جروك يبقى احتياطي بس. */
 async function aiJson(prompt: string, temperature: number): Promise<string> {
-  const geminiKey = process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY;
+  const geminiKey = process.env.GEMINI_KEY_ANALYSIS || process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY;
   const groqKey = process.env.GROQ_API_KEY;
   if (geminiKey) {
     try {
@@ -130,7 +130,7 @@ export const Route = createFileRoute("/api/study-quiz")({
         const SUPABASE_URL = process.env.SUPABASE_URL;
         const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
         // الحصص: بنستخدم مفتاح تاني لو موجود، وإلا Groq، وإلا المفتاح الأساسي
-        const geminiKey = process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY;
+        const geminiKey = process.env.GEMINI_KEY_ANALYSIS || process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY;
 
         const authHeader = request.headers.get("authorization") || "";
         const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";

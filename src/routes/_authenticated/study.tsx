@@ -6,6 +6,7 @@ import { Plus, Trash2, Sparkles, CalendarDays, TrendingUp, TrendingDown, Minus, 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell, SectionTitle } from "@/components/AppShell";
+import { StudyTimer } from "@/components/StudyTimer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -409,6 +410,7 @@ function StudyPage() {
   return (
     <AppShell>
       <SectionTitle icon="🎯" title="مساعد الدراسة" />
+      <StudyTimer />
       <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
 
       {/* ملخص سريع */}

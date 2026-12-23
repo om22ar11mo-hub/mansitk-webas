@@ -17,15 +17,17 @@ const COVER = "https://www.mansitk.workers.dev/og-image.png";
 
 
 const TILES = [
+  // الأهم الأول: رسايل الإدارة والمساعد ومساعد الدراسة
+  { to: "/messages", label: "رسايل الإدارة", icon: "💬", cls: "bg-accent/20 text-accent" },
+  { to: "/announcements", label: "الإعلانات", icon: "📢", cls: "bg-warning/20 text-warning" },
   { to: "/ai", label: "أبو العريف ✨", icon: "👾", cls: "bg-primary/25 text-primary ring-2 ring-primary/40 animate-pulse" },
   { to: "/study", label: "مساعد الدراسة 🎯", icon: "🎯", cls: "bg-success/20 text-success ring-2 ring-success/30" },
-  { to: "/teachers", label: "المدرسون المميزون", icon: "👨‍🏫", cls: "bg-chart-1/20 text-chart-1" },
+  { to: "/sign", label: "مترجم لغة الإشارة 🤟", icon: "🤟", cls: "bg-chart-1/20 text-chart-1 ring-2 ring-chart-1/30" },
   { to: "/library", label: "مكتبة الملفات", icon: "📚", cls: "bg-accent/20 text-accent" },
+  { to: "/teachers", label: "المدرسون المميزون", icon: "👨‍🏫", cls: "bg-chart-1/20 text-chart-1" },
   { to: "/quran", label: "آيات قرآنية", icon: "🕌", cls: "bg-success/20 text-success" },
   { to: "/hadith", label: "أحاديث شريفة", icon: "📖", cls: "bg-primary/25 text-primary" },
-  { to: "/announcements", label: "الإعلانات", icon: "📢", cls: "bg-warning/20 text-warning" },
   { to: "/support", label: "الدعم الفني", icon: "🎧", cls: "bg-destructive/20 text-destructive" },
-  { to: "/messages", label: "رسايل الإدارة", icon: "💬", cls: "bg-accent/20 text-accent" },
 ] as const;
 
 

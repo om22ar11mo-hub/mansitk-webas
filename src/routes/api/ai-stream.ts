@@ -53,7 +53,7 @@ export const Route = createFileRoute("/api/ai-stream")({
       POST: async ({ request }: { request: Request }) => {
         const SUPABASE_URL = process.env.SUPABASE_URL;
         const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
-        const geminiKey = process.env.GEMINI_API_KEY;
+        const geminiKey = process.env.GEMINI_KEY_ASSISTANT || process.env.GEMINI_API_KEY;
         const groqKey = process.env.GROQ_API_KEY;
 
         const authHeader = request.headers.get("authorization") || "";

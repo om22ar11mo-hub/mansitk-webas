@@ -35,7 +35,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    const geminiKey = process.env["GEMINI_API_KEY"];
+    const geminiKey = process.env["GEMINI_KEY_ASSISTANT"] || process.env["GEMINI_API_KEY"];
     const groqKey = process.env["GROQ_API_KEY"];
 
     const message = data.message.trim();

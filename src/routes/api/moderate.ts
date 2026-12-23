@@ -20,7 +20,7 @@ function json(obj: unknown, status = 200) {
 }
 
 async function aiJson(prompt: string, temperature: number): Promise<string> {
-  const geminiKey = process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY;
+  const geminiKey = process.env.GEMINI_KEY_MODERATION || process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY;
   const groqKey = process.env.GROQ_API_KEY;
   if (geminiKey) {
     try {
