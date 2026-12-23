@@ -375,7 +375,7 @@ function Admin() {
       if (item.kind === "book") {
         const { error } = await supabase.from("books").insert(item.payload as never);
         if (error) throw new Error(error.message);
-        if (user) await logActivity(user.id, "رفع كتاب", String(item.payload.title ?? ""));
+        // سجل «رفع كتاب» بيتكتب من تريجر في الداتابيز (كل مسارات الرفع)
         await announceNewBook(item.payload as { title?: string; subject?: string; grade?: string; material_type?: string });
       }
     });
@@ -489,7 +489,7 @@ function Admin() {
       const { error } = await supabase.from("books").insert(row);
       if (error) throw new Error(error.message);
 
-      await logActivity(user.id, "رفع كتاب", title.trim());
+      // سجل «رفع كتاب» بيتكتب من تريجر في الداتابيز
       await announceNewBook(row as { title?: string; subject?: string; grade?: string; material_type?: string });
       clearDraft(BOOK_DRAFT);
       await clearFileDraft(BOOK_FILE_DRAFT);
