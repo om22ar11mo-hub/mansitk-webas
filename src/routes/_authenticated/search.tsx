@@ -61,8 +61,39 @@ function SearchPage() {
     },
   });
 
-  const hit = (...parts: (string | null | undefined)[]) =>
-    key.length > 0 && norm(parts.filter(Boolean).join(" ")).includes(key);
+  // البحث بكلمة كلمة (مش الجملة كلها) + جمع/مفرد شائع، عشان «أبحاث» تلاقي «بحث»
+  // و«بحث التاريخ» تلاقي «بحث بكالوريا — التاريخ: ...».
+  const words = key.split(/\s+/).filter(Boolean);
+  const SYNONYMS: Record<string, string> = {
+    ابحاث: "بحث",
+    بحوث: "بحث",
+    كتب: "كتاب",
+    مراجعات: "مراجعه",
+    مذكرات: "مذكره",
+    ملازم: "ملزمه",
+    ملخصات: "ملخص",
+    تلخيصات: "تلخيص",
+    امتحانات: "امتحان",
+    اختبارات: "اختبار",
+    تقييمات: "تقييم",
+    اداءات: "اداء",
+    اسئله: "سوال",
+    نماذج: "نموذج",
+    دروس: "درس",
+    فصول: "فصل",
+    وحدات: "وحده",
+    شهور: "شهر",
+    اسابيع: "اسبوع",
+    اجابات: "اجابه",
+    حلول: "حل",
+  };
+  const variants = (w: string) => (SYNONYMS[w] ? [w, SYNONYMS[w]] : [w]);
+
+  const hit = (...parts: (string | null | undefined)[]) => {
+    if (words.length === 0) return false;
+    const hay = norm(parts.filter(Boolean).join(" "));
+    return words.every((w) => variants(w).some((v) => hay.includes(v)));
+  };
 
   const books = (data?.books ?? []).filter((b) => hit(b.title, b.subject));
   const teachers = (data?.teachers ?? []).filter((t) => hit(t.name, t.subject));
