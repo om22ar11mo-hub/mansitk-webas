@@ -99,6 +99,29 @@ function AuthPage() {
   const [fName, setFName] = useState("");
   const [fPhone, setFPhone] = useState("");
   const [fNote, setFNote] = useState("");
+  const [fEmail, setFEmail] = useState("");
+
+  // استرجاع بالإيميل: سوبابيز بيبعت لينك، وبيرجع على /reset-password وفيه جلسة استرجاع
+  async function sendEmailReset() {
+    const email = fEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      toast.error("اكتب إيميل صح");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      toast.success("لو الإيميل ده مسجل عندنا، لينك تغيير الباسورد اتبعت — بص في الـSpam كمان");
+      setFEmail("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "تعذّر إرسال اللينك");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   // دخول تلقائي بعد استرجاع كلمة السر: الرقم والباسورد الجديد بيتقرأوا من
   // sessionStorage (مش من الـURL)، بنملّي الخانات، ونسجّل الدخول، وبعدها بنمسحهم.
@@ -423,9 +446,24 @@ function AuthPage() {
 
             {showForgot && (
               <div className="mt-3 space-y-3 rounded-2xl bg-card p-4 shadow-card">
-                <p className="text-sm font-bold">🔓 طلب استعادة كلمة المرور</p>
+                <p className="text-sm font-bold">🔓 استعادة كلمة المرور</p>
                 <p className="text-xs text-muted-foreground">
-                  اختار تبعت الطلب للإدارة جوّه المنصة بس، ولا كمان على واتساب — الاتنين يوصلوا.
+                  لو حسابك مسجّل بإيميل: اكتبه وهتلاقي لينك تغيير الباسورد في بريدك على طول.
+                </p>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="الإيميل المسجَّل"
+                    inputMode="email"
+                    value={fEmail}
+                    onChange={(e) => setFEmail(e.target.value)}
+                    className="min-w-0 flex-1"
+                  />
+                  <Button type="button" disabled={busy} onClick={() => void sendEmailReset()}>
+                    ابعت اللينك
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  لو حسابك برقم تليفون بس (من غير إيميل)، ابعت طلب للإدارة من هنا:
                 </p>
                 <Input placeholder="اسمك بالكامل" value={fName} onChange={(e) => setFName(e.target.value)} />
                 <Input
