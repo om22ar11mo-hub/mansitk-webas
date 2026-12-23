@@ -156,6 +156,17 @@ export default function Home() {
         <span className="text-sm font-bold text-primary">افتح</span>
       </Link>
 
+      <Link
+        to="/sign"
+        className="mb-4 flex items-center justify-between rounded-2xl bg-card p-4 shadow-card"
+      >
+        <div>
+          <p className="font-extrabold">🤟 مترجم لغة الإشارة</p>
+          <p className="text-xs text-muted-foreground">ورّي إيدك للكاميرا وطلّع الكلام نص مسموع</p>
+        </div>
+        <span className="text-sm font-bold text-primary">افتح</span>
+      </Link>
+
       <SectionTitle icon="🎬" title="قنوات المدرسين" />
       {(teachers ?? []).length === 0 ? (
         <EmptyState text="لا توجد قنوات بعد" />
