@@ -55,7 +55,9 @@ export const Route = createFileRoute("/api/study-quiz")({
       POST: async ({ request }: { request: Request }) => {
         const SUPABASE_URL = process.env.SUPABASE_URL;
         const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+        // الحصص: بنستخدم مفتاح تاني لو موجود، وإلا Groq، وإلا المفتاح الأساسي
         const geminiKey = process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY;
+        const groqKey = process.env.GROQ_API_KEY;
 
         const authHeader = request.headers.get("authorization") || "";
         const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
@@ -126,7 +128,7 @@ export const Route = createFileRoute("/api/study-quiz")({
         // action = start
         const subject = String(body.subject || "").trim().slice(0, 60);
         if (!subject) return json({ error: "اختار المادة الأول" }, 400);
-        if (!geminiKey) return json({ error: "توليد الأسئلة مش متاح دلوقتي" }, 503);
+        if (!geminiKey && !groqKey) return json({ error: "توليد الأسئلة مش متاح دلوقتي" }, 503);
 
         const { data: gradeRows } = await supabase
           .from("study_grades")
@@ -156,20 +158,38 @@ ${bookTitles.length ? `من كتب المنصة في المادة: ${bookTitles.
 قواعد: answer رقم الاختيار الصح (0-3)، الأسئلة بالعربي ومحددة، ممنوع أسئلة عامة عن المذاكرة.`;
 
         try {
-          const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${geminiKey}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [{ role: "user", parts: [{ text: prompt }] }],
-                generationConfig: { temperature: 0.5, responseMimeType: "application/json" },
-              }),
-            },
-          );
+          const useGroq = !process.env.GEMINI_API_KEY_2 && !!groqKey;
+          const res = useGroq
+            ? await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                method: "POST",
+                headers: { Authorization: `Bearer ${groqKey}`, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  model: "openai/gpt-oss-120b",
+                  temperature: 0.5,
+                  response_format: { type: "json_object" },
+                  messages: [
+                    { role: "system", content: "ترجّع JSON بس." },
+                    { role: "user", content: prompt },
+                  ],
+                }),
+              })
+            : await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${geminiKey}`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    contents: [{ role: "user", parts: [{ text: prompt }] }],
+                    generationConfig: { temperature: 0.5, responseMimeType: "application/json" },
+                  }),
+                },
+              );
           if (!res.ok) return json({ error: "تعذّر توليد الأسئلة" }, 502);
           const data = (await res.json()) as any;
-          const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") || "";
+          const text =
+            data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") ||
+            data?.choices?.[0]?.message?.content ||
+            "";
           const questions = parseQuestions(text);
           if (!questions) return json({ error: "الأسئلة مش مفهومة" }, 502);
 
