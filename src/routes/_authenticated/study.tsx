@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2, Sparkles, CalendarDays, TrendingUp, TrendingDown, Minus, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -104,6 +104,24 @@ function StudyPage() {
   >({});
   const [subjectBusy, setSubjectBusy] = useState<string | null>(null);
   const [subjectError, setSubjectError] = useState<Record<string, string>>({});
+  const [quizSubject, setQuizSubject] = useState("");
+  const [quizCount, setQuizCount] = useState(8);
+  const [quiz, setQuiz] = useState<{
+    quizId: string;
+    subject: string;
+    minutes: number;
+    suggested: { count: number; minutes: number; note: string };
+    questions: { q: string; choices: string[] }[];
+  } | null>(null);
+  const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
+  const [quizBusy, setQuizBusy] = useState(false);
+  const [quizResult, setQuizResult] = useState<{
+    score: number;
+    max: number;
+    pct: number;
+    review: { q: string; picked: number; correct: number; ok: boolean; why: string }[];
+  } | null>(null);
+  const [quizLeft, setQuizLeft] = useState(0);
 
   const subjects = useQuery({
     queryKey: ["subjects-list"],
@@ -234,6 +252,67 @@ function StudyPage() {
       }));
     } finally {
       setSubjectBusy(null);
+    }
+  }
+
+  useEffect(() => {
+    if (!quiz || quizResult) return;
+    if (quizLeft <= 0) return;
+    const t = setInterval(() => setQuizLeft((v) => (v > 0 ? v - 1 : 0)), 1000);
+    return () => clearInterval(t);
+  }, [quiz, quizResult, quizLeft]);
+
+  async function startQuiz() {
+    if (!quizSubject) {
+      toast.error("اختار المادة الأول");
+      return;
+    }
+    setQuizBusy(true);
+    setQuizResult(null);
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session?.session?.access_token;
+      if (!token) throw new Error("لازم تسجل دخول");
+      const res = await fetch("/api/study-quiz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: "start", subject: quizSubject, count: quizCount }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "تعذّر توليد الامتحان");
+      setQuiz(data);
+      setQuizAnswers({});
+      setQuizLeft(Math.round((data.minutes || 10) * 60));
+      toast.success(`امتحان ${data.questions.length} سؤال — ${data.minutes} دقيقة`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "تعذّر توليد الامتحان");
+    } finally {
+      setQuizBusy(false);
+    }
+  }
+
+  async function submitQuiz() {
+    if (!quiz) return;
+    setQuizBusy(true);
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session?.session?.access_token;
+      if (!token) throw new Error("لازم تسجل دخول");
+      const answers = quiz.questions.map((_, i) => (Number.isInteger(quizAnswers[i]) ? quizAnswers[i] : -1));
+      const res = await fetch("/api/study-quiz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: "grade", quizId: quiz.quizId, answers }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "تعذّر تصحيح الامتحان");
+      setQuizResult(data);
+      void qc.invalidateQueries({ queryKey: ["study-grades", user?.id] });
+      toast.success(`نتيجتك ${data.score} من ${data.max}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "تعذّر تصحيح الامتحان");
+    } finally {
+      setQuizBusy(false);
     }
   }
 
@@ -557,6 +636,120 @@ function StudyPage() {
           )}
         </div>
       )}
+
+      {/* امتحن نفسك */}
+      <div className="mt-3 rounded-2xl bg-card p-4 shadow-card">
+        <p className="text-sm font-extrabold">📝 امتحن نفسك</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          الذكاء الاصطناعي بيحدد عدد الأسئلة والوقت حسب آخر درجة ليك في المادة، وتقدر تعدّل العدد قبل ما تبدأ.
+        </p>
+
+        {!quiz && (
+          <div className="mt-3 space-y-2">
+            <select
+              value={quizSubject}
+              onChange={(e) => {
+                setQuizSubject(e.target.value);
+                const st = stats.find((x) => x.subject === e.target.value);
+                const pct = st?.curr.pct ?? null;
+                setQuizCount(pct === null ? 8 : pct < 50 ? 5 : pct < 75 ? 8 : 12);
+              }}
+              className="h-10 w-full rounded-xl border border-input bg-background px-2 text-sm"
+            >
+              <option value="">اختار المادة</option>
+              {stats.map((x) => (
+                <option key={x.subject} value={x.subject}>
+                  {x.subject} — {x.curr.pct}%
+                </option>
+              ))}
+            </select>
+
+            <div className="flex items-center justify-between rounded-xl bg-surface p-3">
+              <span className="text-xs font-bold">عدد الأسئلة</span>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="secondary" onClick={() => setQuizCount((c) => Math.max(3, c - 1))}>
+                  −
+                </Button>
+                <span className="w-8 text-center text-sm font-extrabold">{quizCount}</span>
+                <Button size="sm" variant="secondary" onClick={() => setQuizCount((c) => Math.min(20, c + 1))}>
+                  +
+                </Button>
+              </div>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              الوقت المقترح: {Math.round(quizCount * 1.5)} دقيقة (بيتظبط على عدد الأسئلة)
+            </p>
+            <Button className="w-full" onClick={() => void startQuiz()} disabled={quizBusy}>
+              {quizBusy ? "بنجهّز الأسئلة…" : "ابدأ الامتحان"}
+            </Button>
+          </div>
+        )}
+
+        {quiz && !quizResult && (
+          <div className="mt-3 space-y-3">
+            <div className="flex items-center justify-between rounded-xl bg-primary/10 px-3 py-2">
+              <span className="text-xs font-bold">{quiz.subject} — {quiz.questions.length} سؤال</span>
+              <span className={`text-xs font-extrabold ${quizLeft < 60 ? "text-destructive" : "text-primary"}`}>
+                {Math.floor(quizLeft / 60)}:{String(quizLeft % 60).padStart(2, "0")}
+              </span>
+            </div>
+            {quiz.questions.map((q, i) => (
+              <div key={i} className="rounded-xl bg-surface p-3">
+                <p className="text-xs font-bold">
+                  {i + 1}. {q.q}
+                </p>
+                <div className="mt-2 space-y-1">
+                  {q.choices.map((c, ci) => (
+                    <button
+                      key={ci}
+                      type="button"
+                      onClick={() => setQuizAnswers((prev) => ({ ...prev, [i]: ci }))}
+                      className={`block w-full rounded-lg px-2 py-1.5 text-start text-[11px] transition-colors ${
+                        quizAnswers[i] === ci ? "bg-primary text-primary-foreground" : "bg-background hover:bg-surface-2"
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <Button className="w-full" onClick={() => void submitQuiz()} disabled={quizBusy}>
+              {quizBusy ? "بنصحح…" : "سلّم الامتحان"}
+            </Button>
+          </div>
+        )}
+
+        {quizResult && quiz && (
+          <div className="mt-3 space-y-2">
+            <div className="rounded-xl bg-primary/15 p-3 text-center">
+              <p className="text-xs text-muted-foreground">نتيجتك</p>
+              <p className="text-2xl font-extrabold">{quizResult.score} / {quizResult.max}</p>
+              <p className="text-sm font-bold text-primary">{quizResult.pct}%</p>
+            </div>
+            {quizResult.review.map((r, i) => (
+              <div key={i} className={`rounded-xl p-2 text-[11px] ${r.ok ? "bg-success/10" : "bg-destructive/10"}`}>
+                <p className="font-bold">{i + 1}. {r.q}</p>
+                <p className={r.ok ? "text-success" : "text-destructive"}>
+                  {r.ok ? "صح" : `غلط — الصح: ${quiz!.questions[i].choices[r.correct] ?? ""}`}
+                </p>
+                {r.why && <p className="text-muted-foreground">{r.why}</p>}
+              </div>
+            ))}
+            <Button
+              variant="secondary"
+              className="w-full"
+              onClick={() => {
+                setQuiz(null);
+                setQuizResult(null);
+                setQuizAnswers({});
+              }}
+            >
+              امتحان تاني
+            </Button>
+          </div>
+        )}
+      </div>
 
       {/* إدخال الدرجات */}
       <div className="mt-3 rounded-2xl bg-card p-4 shadow-card">

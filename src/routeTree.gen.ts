@@ -52,6 +52,7 @@ import { Route as ApiResetCronRouteImport } from './routes/api/reset-cron'
 import { Route as ApiResetOutboxRouteImport } from './routes/api/reset-outbox'
 import { Route as ApiStudyPlanRouteImport } from './routes/api/study-plan'
 import { Route as ApiStudyProgressRouteImport } from './routes/api/study-progress'
+import { Route as ApiStudyQuizRouteImport } from './routes/api/study-quiz'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as TeacherSlugRouteImport } from './routes/teacher.$slug'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
@@ -279,6 +280,11 @@ const ApiStudyProgressRoute = ApiStudyProgressRouteImport.update({
   path: '/api/study-progress',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStudyQuizRoute = ApiStudyQuizRouteImport.update({
+  id: '/api/study-quiz',
+  path: '/api/study-quiz',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BSlugRoute = BSlugRouteImport.update({
   id: '/b/$slug',
   path: '/b/$slug',
@@ -372,6 +378,7 @@ export interface FileRoutesByFullPath {
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
   '/api/study-progress': typeof ApiStudyProgressRoute
+  '/api/study-quiz': typeof ApiStudyQuizRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -425,6 +432,7 @@ export interface FileRoutesByTo {
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
   '/api/study-progress': typeof ApiStudyProgressRoute
+  '/api/study-quiz': typeof ApiStudyQuizRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -480,6 +488,7 @@ export interface FileRoutesById {
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
   '/api/study-progress': typeof ApiStudyProgressRoute
+  '/api/study-quiz': typeof ApiStudyQuizRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -535,6 +544,7 @@ export interface FileRouteTypes {
     | '/api/reset-outbox'
     | '/api/study-plan'
     | '/api/study-progress'
+    | '/api/study-quiz'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -588,6 +598,7 @@ export interface FileRouteTypes {
     | '/api/reset-outbox'
     | '/api/study-plan'
     | '/api/study-progress'
+    | '/api/study-quiz'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -642,6 +653,7 @@ export interface FileRouteTypes {
     | '/api/reset-outbox'
     | '/api/study-plan'
     | '/api/study-progress'
+    | '/api/study-quiz'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -683,6 +695,7 @@ export interface RootRouteChildren {
   ApiResetOutboxRoute: typeof ApiResetOutboxRoute
   ApiStudyPlanRoute: typeof ApiStudyPlanRoute
   ApiStudyProgressRoute: typeof ApiStudyProgressRoute
+  ApiStudyQuizRoute: typeof ApiStudyQuizRoute
   BSlugRoute: typeof BSlugRoute
   TeacherSlugRoute: typeof TeacherSlugRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -993,6 +1006,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStudyProgressRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/study-quiz': {
+      id: '/api/study-quiz'
+      path: '/api/study-quiz'
+      fullPath: '/api/study-quiz'
+      preLoaderRoute: typeof ApiStudyQuizRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/b/$slug': {
       id: '/b/$slug'
       path: '/b/$slug'
@@ -1135,6 +1155,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiResetOutboxRoute: ApiResetOutboxRoute,
   ApiStudyPlanRoute: ApiStudyPlanRoute,
   ApiStudyProgressRoute: ApiStudyProgressRoute,
+  ApiStudyQuizRoute: ApiStudyQuizRoute,
   BSlugRoute: BSlugRoute,
   TeacherSlugRoute: TeacherSlugRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
