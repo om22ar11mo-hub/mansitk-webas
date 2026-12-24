@@ -1,21 +1,22 @@
 {
-  "source": "كلمات مصرية شائعة ليها إشارة واحدة",
-  "license": "الصور لسه متستلمه — الكلمات بس",
+  "source": "Arabic Sign Language (ARSL) for words — Kaggle: eslamezzat/arabic-sign-language-arsl-for-words-videos",
+  "license": "CC0 (public domain)",
+  "note": "الصور لسه متستلمه بنسخة واضحة — الكلمات مربوطة والكود جاهز، وأول ما توصل الصور بتظهر على طول",
   "words": [
     { "word": "بحبك", "file": null },
-    { "word": "شكرا", "file": null },
+    { "word": "شكرًا", "file": null },
     { "word": "تمام", "file": null },
-    { "word": "سلام", "file": null },
-    { "word": "أهلا", "file": null },
-    { "word": "معلش", "file": null },
-    { "word": "يلا", "file": null },
-    { "word": "خلاص", "file": null },
-    { "word": "حاضر", "file": null },
-    { "word": "ازيك", "file": null },
-    { "word": "صباح الخير", "file": null },
-    { "word": "تصبح على خير", "file": null },
-    { "word": "استنى", "file": null },
-    { "word": "لأ", "file": null },
-    { "word": "أيوه", "file": null }
+    { "word": "آسف", "file": null },
+    { "word": "مساعدة", "file": null },
+    { "word": "إزيك", "file": null },
+    { "word": "أمي", "file": null },
+    { "word": "أبويا", "file": null },
+    { "word": "مدرسة", "file": null },
+    { "word": "مستشفى", "file": null },
+    { "word": "أتعلم", "file": null },
+    { "word": "محتاج", "file": null },
+    { "word": "فين", "file": null },
+    { "word": "النادي", "file": null },
+    { "word": "اسمك إيه", "file": null }
   ]
 }

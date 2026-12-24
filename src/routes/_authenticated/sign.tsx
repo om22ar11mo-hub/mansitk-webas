@@ -652,18 +652,31 @@ function SignPage() {
   type Card = { kind: "letter" | "word" | "gap"; ch: string; letter?: string; word?: WordSign };
   const signCards: Card[] = [];
   const words = speakText.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
-  for (const w of words) {
-    const hit = wordLookup.get(w) ?? wordLookup.get(stripWord(w));
+  // بنجرّب الأول عبارة من كلمتين/تلاتة (زي «اسمك إيه») قبل ما نهجّي حرف حرف
+  for (let i = 0; i < words.length; ) {
+    let hit: WordSign | undefined;
+    let used = 1;
+    for (let span = Math.min(3, words.length - i); span >= 1; span -= 1) {
+      const phrase = words.slice(i, i + span).join(" ");
+      const found = wordLookup.get(phrase) ?? wordLookup.get(stripWord(phrase));
+      if (found) {
+        hit = found;
+        used = span;
+        break;
+      }
+    }
     if (hit) {
-      signCards.push({ kind: "word", ch: w, word: hit });
+      signCards.push({ kind: "word", ch: hit.word, word: hit });
       signCards.push({ kind: "gap", ch: "" });
+      i += used;
       continue;
     }
-    for (const ch of Array.from(w)) {
+    for (const ch of Array.from(words[i])) {
       const norm = normalizeLetter(ch);
       signCards.push({ kind: "letter", ch, letter: knownLetters.has(norm) ? norm : undefined });
     }
     signCards.push({ kind: "gap", ch: "" });
+    i += 1;
   }
   const signCount = signCards.filter((c) => c.kind !== "gap").length;
   // إشارة الكلمة اللي بتتكوّن دلوقتي في وضع الكاميرا
@@ -1018,6 +1031,12 @@ function SignPage() {
           {fp?.source ? (
             <>
               صور الحروف من مجموعة <b>{fp.source}</b> — ترخيص {fp.license || "CC BY-SA 4.0"}، والاستخدام بشرط ذكر المصدر.
+              <br />
+            </>
+          ) : null}
+          {wordSigns?.source ? (
+            <>
+              إشارات الكلمات من <b>{wordSigns.source}</b> — ترخيص {wordSigns.license || "CC0"}، ومفيش شرط إسناد لكن بنذكر المصدر.
               <br />
             </>
           ) : null}
