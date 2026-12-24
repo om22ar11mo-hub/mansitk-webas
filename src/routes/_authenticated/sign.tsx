@@ -46,6 +46,8 @@ const HOLD_MS = 900; // ثبات الشكل المطلوب قبل ما الحر�
 const AWAY_MS = 1100; // غياب الإيد اللي بيقفل الكلمة
 const MOTION_WINDOW = 500; // نافذة قياس الحركة
 const MOTION_MIN = 0.11; // أقل مسافة حركة (نسبة من عرض الكادر)
+const SRC_W = 256;
+const SRC_H = 192;
 const DETECT_FAST_MS = 16; // ~٦٠ تحليل/ثانية لما الجهاز يستحمل
 const DETECT_SLOW_MS = 33; // ~٣٠ لما التحليل نفسه يبقى تقيل
 const DETECT_SLOW_AT_MS = 26; // متوسط تكلفة التحليل اللي يخلّينا نرجع لـ٣٠
@@ -182,8 +184,8 @@ function SignPage() {
   // الرسم بياخد آخر فريم خام على طول (من غير تنعيم) + توقّع سرعة بسيط
   const rawRef = useRef<{ pts: Pt[]; t: number; prev: Pt[] | null; prevT: number } | null>(null);
   const drawPosRef = useRef<Pt[] | null>(null);
-  const [meshMode, setMeshMode] = useState<"cloud" | "mesh" | "skeleton">("cloud");
-  const meshModeRef = useRef<"cloud" | "mesh" | "skeleton">("cloud");
+  const [meshMode, setMeshMode] = useState<"cloud" | "mesh" | "skeleton">("skeleton");
+  const meshModeRef = useRef<"cloud" | "mesh" | "skeleton">("skeleton");
   const maskOkRef = useRef(false);
   const noMaskFramesRef = useRef(0);
   // سحابة النقط: بتتبني من ماسك الإيد مرة كل قراءة، وبتترسم كل فريم
@@ -191,6 +193,10 @@ function SignPage() {
   const cloudImgRef = useRef<ImageData | null>(null);
   const dotSpriteRef = useRef<HTMLCanvasElement[] | null>(null);
   const cloudDirtyRef = useRef(false);
+  const srcCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const inputModeRef = useRef<"video" | "canvas" | null>(null);
+  const usedCanvasRef = useRef(false);
+  const inputProbeRef = useRef<{ v: number[]; c: number[] }>({ v: [], c: [] });
   const drawWinRef = useRef({ t: 0, frames: 0 });
   const schedRef = useRef<() => void>(() => {});
   const frameNoRef = useRef(0);
@@ -220,7 +226,11 @@ function SignPage() {
   const fpRef = useRef<FingerprintSet | null>(null);
   const errCountRef = useRef(0);
   const [rate, setRate] = useState({ fps: 0, interval: DETECT_FAST_MS });
+  const [detectMs, setDetectMs] = useState(0);
   const [drawFps, setDrawFps] = useState(0);
+  const [delegate, setDelegate] = useState<"GPU" | "CPU" | "">("");
+  const detectMsRef = useRef(0);
+  const drawMsRef = useRef(0);
   const [calib, setCalib] = useState<{ state: "idle" | "running" | "done"; remaining: number; ok: boolean }>({
     state: "idle",
     remaining: 0,
@@ -609,8 +619,8 @@ function SignPage() {
         [9, 13], [13, 14], [14, 15], [15, 16],
         [13, 17], [17, 18], [18, 19], [19, 20], [0, 17],
       ];
-      ctx.strokeStyle = "rgba(52,211,153,0.95)";
-      ctx.lineWidth = Math.max(2, W / 220);
+      ctx.strokeStyle = "rgba(52,211,153,0.8)";
+      ctx.lineWidth = Math.max(1.5, W / 340);
       ctx.beginPath();
       for (const [a, b] of CONN) {
         const A = px(a);
@@ -621,8 +631,8 @@ function SignPage() {
       ctx.stroke();
     }
     // نقاط المفاصل
-    ctx.fillStyle = "rgba(250,204,21,0.95)";
-    const r = Math.max(2, W / 190);
+    ctx.fillStyle = "rgba(250,204,21,0.9)";
+    const r = Math.max(1.6, W / 260);
     for (let i = 0; i < 21; i += 1) {
       const P = px(i);
       ctx.beginPath();
@@ -633,6 +643,7 @@ function SignPage() {
 
   // حلقة الرسم: ٦٠ فريم/ثانية — بتاخد آخر قراءة خام + توقّع بسيط للسرعة عشان تسبق الحركة
   const drawLoop = useCallback(() => {
+    const drawT0 = performance.now();
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     const raw = rawRef.current;
@@ -694,6 +705,8 @@ function SignPage() {
         drawPosRef.current = null;
       }
     }
+    drawMsRef.current = drawMsRef.current ? drawMsRef.current * 0.9 + (performance.now() - drawT0) * 0.1 : performance.now() - drawT0;
+    (window as any).__signDraw = Math.round(drawMsRef.current);
     const win = drawWinRef.current;
     const tNow = performance.now();
     if (!win.t) win.t = tNow;
@@ -725,7 +738,26 @@ function SignPage() {
       const now = performance.now();
       const t0 = now;
       try {
-        const res = lm.detectForVideo(v, now);
+        // الإدخال: بنقيس المسارين (فيديو مباشر / كانفس ٢٥٦×١٩٢) أول ٦ قراءات
+        // وبعدها بنقفل على الأسرع للجهاز ده.
+        const ip = inputProbeRef.current;
+        let useCanvas = inputModeRef.current === "canvas";
+        if (!inputModeRef.current) useCanvas = ip.c.length < ip.v.length;
+        let src: HTMLCanvasElement | HTMLVideoElement = v;
+        if (useCanvas) {
+          const small = srcCanvasRef.current ?? (srcCanvasRef.current = document.createElement("canvas"));
+          if (small.width !== SRC_W || small.height !== SRC_H) {
+            small.width = SRC_W;
+            small.height = SRC_H;
+          }
+          const sctx0 = small.getContext("2d");
+          if (sctx0) {
+            sctx0.drawImage(v, 0, 0, SRC_W, SRC_H);
+            src = small;
+          }
+        }
+        usedCanvasRef.current = useCanvas;
+        const res = lm.detectForVideo(src, now);
         const hands = res?.landmarks ?? [];
 
         if (hands.length > 0) {
@@ -902,8 +934,25 @@ function SignPage() {
       } finally {
         // قياس تكلفة التحليل وضبط المعدل: سريع لو الجهاز قادر، ٣٠ لو بطيء
         const cost = performance.now() - t0;
+        const ipr = inputProbeRef.current;
+        if (!inputModeRef.current) {
+          (usedCanvasRef.current ? ipr.c : ipr.v).push(cost);
+          if (ipr.v.length >= 4 && ipr.c.length >= 4) {
+            // بنقارن أسرع قراءة في كل مسار (المتوسط بيتلوث بتسخين أول فريمات)
+            const best = (a: number[]) => Math.min(...a);
+            const vAvg = best(ipr.v);
+            const cAvg = best(ipr.c);
+            // بنحوّل للكانفس بس لو أسرع بفرق كبير — الفيديو المباشر هو المسار المجرّب
+            inputModeRef.current = cAvg < vAvg * 0.6 ? "canvas" : "video";
+            (window as any).__signInput = { video: Math.round(vAvg), canvas: Math.round(cAvg), chosen: inputModeRef.current };
+          }
+        }
         detectCostRef.current = detectCostRef.current ? detectCostRef.current * 0.85 + cost * 0.15 : cost;
-        detectIntervalRef.current = detectCostRef.current > DETECT_SLOW_AT_MS ? DETECT_SLOW_MS : DETECT_FAST_MS;
+        // فريم سكيب ذكي: الفاصل بين التحليلات = تكلفة التحليل نفسها (بحد أدنى ١٦ وأقصى ١٢٠ مللي)
+        detectIntervalRef.current =
+          detectCostRef.current > DETECT_SLOW_AT_MS
+            ? Math.min(120, Math.max(DETECT_SLOW_MS, Math.round(detectCostRef.current * 1.1)))
+            : DETECT_FAST_MS;
         busyDetectRef.current = false;
         rateTickRef.current += 1;
         const win = rateWinRef.current;
@@ -911,6 +960,7 @@ function SignPage() {
         win.frames += 1;
         if (now - win.t >= 1000) {
           const measured = Math.round((win.frames * 1000) / (now - win.t));
+          setDetectMs(Math.round(detectCostRef.current));
           setRate((prev) => ({
             fps: prev.fps ? Math.round(prev.fps * 0.5 + measured * 0.5) : measured,
             interval: Math.round(detectIntervalRef.current),
@@ -971,44 +1021,71 @@ function SignPage() {
           ...opts,
           baseOptions: { modelAssetPath: "/mediapipe/hand_landmarker.task", delegate },
         });
+      // القياس: أول قراءتين تسخين (shader compile على الموبايل بياكل ٢٠٠-٥٠٠ مللي)،
+      // وبعدها ٥ قراءات على نفس مقاس الإدخال اللي بنستخدمه فعلاً.
+      let probeTs = 1000;
       const probe = async (lm: any) => {
         try {
           const c = document.createElement("canvas");
-          c.width = 224;
-          c.height = 224;
+          c.width = 256;
+          c.height = 192;
           const ctx = c.getContext("2d");
           if (ctx) {
             ctx.fillStyle = "#888";
-            ctx.fillRect(0, 0, 224, 224);
+            ctx.fillRect(0, 0, 256, 192);
+          }
+          // الموديل في وضع VIDEO — لازم detectForVideo بتوقيت تصاعدي، مش detect
+          for (let i = 0; i < 2; i += 1) {
+            probeTs += 33;
+            lm.detectForVideo(c, probeTs);
           }
           const t0 = performance.now();
-          for (let i = 0; i < 3; i += 1) lm.detect(c);
-          return (performance.now() - t0) / 3;
+          for (let i = 0; i < 3; i += 1) {
+            probeTs += 33;
+            lm.detectForVideo(c, probeTs);
+          }
+          const ms = (performance.now() - t0) / 3;
+          return Number.isFinite(ms) ? ms : Infinity;
         } catch {
           return Infinity;
         }
       };
       let chosen: "GPU" | "CPU" = "CPU";
+      let gpuMs = Infinity;
+      let gpuLm: any = null;
       try {
-        const gpuLm = await make("GPU");
-        const ms = await probe(gpuLm);
-        if (ms < 80) {
+        gpuLm = await make("GPU");
+        gpuMs = await probe(gpuLm);
+      } catch {
+        gpuMs = Infinity;
+      }
+      let cpuMs = Infinity;
+      let cpuLm: any = null;
+      if (Number.isFinite(gpuMs) && gpuMs < 45) {
+        landmarkerRef.current = gpuLm;
+        chosen = "GPU";
+      } else {
+        cpuLm = await make("CPU");
+        cpuMs = await probe(cpuLm);
+        if (Number.isFinite(gpuMs) && gpuMs <= cpuMs) {
           landmarkerRef.current = gpuLm;
           chosen = "GPU";
         } else {
+          landmarkerRef.current = cpuLm;
+          chosen = "CPU";
           try {
-            gpuLm.close?.();
+            gpuLm?.close?.();
           } catch {
             /* تجاهل */
           }
         }
-      } catch {
-        /* مفيش GPU — هنكمل بالمعالج */
-      }
-      if (!landmarkerRef.current) {
-        landmarkerRef.current = await make("CPU");
       }
       (window as any).__signDelegate = chosen;
+      (window as any).__signProbe = {
+        gpu: Number.isFinite(gpuMs) ? Math.round(gpuMs) : null,
+        cpu: Number.isFinite(cpuMs) ? Math.round(cpuMs) : null,
+      };
+      setDelegate(chosen);
       return true;
     } catch (e) {
       toast.error("تعذّر تحميل محرّك تحليل الإيد — تأكد إن النت شغال وجرّب تاني");
@@ -1099,7 +1176,8 @@ function SignPage() {
   useEffect(() => {
     try {
       const m = localStorage.getItem("mansitk-sign-mesh");
-      if (m === "skeleton" || m === "mesh" || m === "cloud") setMeshMode(m);
+      // سحابة النقط اتشالت — أي قيمة قديمة محفوظة بترجع للهيكل
+      if (m === "skeleton" || m === "mesh") setMeshMode(m);
     } catch {
       /* التخزين مش متاح */
     }
@@ -1256,7 +1334,6 @@ function SignPage() {
             <div className="mb-2 flex gap-2">
               {(
                 [
-                  { id: "cloud", label: "سحابة نقط" },
                   { id: "mesh", label: "شبكة" },
                   { id: "skeleton", label: "هيكل" },
                 ] as const
@@ -1309,11 +1386,19 @@ function SignPage() {
                 {handSeen ? (live ? `إيد ظاهرة · ${live.letter}` : "إيد ظاهرة — مش متأكد") : "مفيش إيد في الكادر"}
               </div>
               {camOn && (
-                <div className="absolute bottom-2 left-2 flex gap-1">
+                <div className="absolute bottom-2 left-2 flex flex-wrap gap-1">
                   <span className="rounded-full bg-black/70 px-2 py-1 text-[10px] font-bold text-white">FPS {drawFps}</span>
-                  <span className="rounded-full bg-black/60 px-2 py-1 text-[10px] font-bold text-white">
-                    تحليل {rate.fps}/ث{handProfile ? " · مسجّل ✓" : ""}
+                  <span className="rounded-full bg-black/70 px-2 py-1 text-[10px] font-bold text-white">
+                    تحليل {rate.fps}/ث · {detectMs}ms
                   </span>
+                  {delegate && (
+                    <span
+                      className={`rounded-full px-2 py-1 text-[10px] font-bold text-white ${delegate === "GPU" ? "bg-emerald-600/80" : "bg-amber-600/80"}`}
+                    >
+                      {delegate}
+                    </span>
+                  )}
+                  {handProfile ? <span className="rounded-full bg-black/60 px-2 py-1 text-[10px] font-bold text-white">مسجّل ✓</span> : null}
                 </div>
               )}
             </div>
