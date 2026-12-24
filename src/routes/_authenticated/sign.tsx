@@ -7,8 +7,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { Camera, CameraOff, Copy, Eraser, Loader2, Play, SwitchCamera, Volume2 } from "lucide-react";
+import { Camera, CameraOff, Copy, Eraser, Loader2, Play, ScanLine, SwitchCamera, Volume2 } from "lucide-react";
 import { classify, type FingerprintSet } from "@/lib/sign-knn";
+import { HandSmoother, jitterScore, type Pt3 } from "@/lib/one-euro";
+import { suggestWord, type Suggestion } from "@/lib/word-suggest";
 
 export const Route = createFileRoute("/_authenticated/sign")({
   ssr: false,
@@ -27,6 +29,11 @@ export const Route = createFileRoute("/_authenticated/sign")({
 
 type Pt = { x: number; y: number; z: number };
 
+// معايير إيد المستخدم اللي بتتحفظ بعد التسجيل
+type HandProfile = { palmSize: number; angleDeg: number; jitter: number; at: string };
+type WordSign = { word: string; file: string | null };
+type WordSignSet = { source?: string; license?: string; words: WordSign[] };
+
 // إشارات حركية: حركة الإيد في اتجاه معين = كلمة كاملة.
 const MOTIONS: { dir: "right" | "left" | "up" | "down"; word: string }[] = [
   { dir: "right", word: "تمام" },
@@ -39,6 +46,11 @@ const HOLD_MS = 900; // ثبات الشكل المطلوب قبل ما الحر�
 const AWAY_MS = 1100; // غياب الإيد اللي بيقفل الكلمة
 const MOTION_WINDOW = 500; // نافذة قياس الحركة
 const MOTION_MIN = 0.11; // أقل مسافة حركة (نسبة من عرض الكادر)
+const DETECT_FAST_MS = 16; // ~٦٠ تحليل/ثانية لما الجهاز يستحمل
+const DETECT_SLOW_MS = 33; // ~٣٠ لما التحليل نفسه يبقى تقيل
+const DETECT_SLOW_AT_MS = 26; // متوسط تكلفة التحليل اللي يخلّينا نرجع لـ٣٠
+const CALIB_MS = 5000; // مدة تسجيل الإيد
+const HAND_PROFILE_KEY = "mansitk-sign-hand";
 
 // صورة الحرف الحقيقية من مجموعة الأبجدية
 function LetterVisual({ letter, file, size }: { letter: string; file?: string; size: number }) {
@@ -70,6 +82,35 @@ function LetterVisual({ letter, file, size }: { letter: string; file?: string; s
   );
 }
 
+// إشارة كلمة كاملة: لو الصورة موجودة بنعرضها، ولو لسه ما وصلتش بنعرض الكلمة بشكل نضيف
+function WordVisual({ word, file, size }: { word: string; file?: string | null; size: number }) {
+  const [failed, setFailed] = useState(false);
+  if (file && !failed) {
+    return (
+      <img
+        src={`/sign-words/${file}`}
+        alt={`إشارة كلمة ${word}`}
+        width={size}
+        height={size}
+        loading="eager"
+        decoding="async"
+        onError={() => setFailed(true)}
+        className="rounded-xl bg-white object-contain"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return (
+    <span
+      className="flex items-center justify-center rounded-xl bg-white px-2 font-extrabold"
+      style={{ minWidth: size, minHeight: size * 0.62, fontSize: Math.max(16, Math.round(size * 0.26)), color: "#0f172a" }}
+      aria-label={`إشارة كلمة ${word}`}
+    >
+      {word}
+    </span>
+  );
+}
+
 function SignPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -92,6 +133,14 @@ function SignPage() {
   const trailRef = useRef<{ t: number; x: number; y: number }[]>([]);
   const wordRef = useRef("");
   const busyRef = useRef(false);
+  const smootherRef = useRef<HandSmoother>(new HandSmoother());
+  const lastDetectAtRef = useRef(0);
+  const detectCostRef = useRef(0);
+  const detectIntervalRef = useRef(DETECT_FAST_MS);
+  const calibRef = useRef<{ until: number; frames: number; ok: number; samples: Pt3[][] } | null>(null);
+  const handProfileRef = useRef<HandProfile | null>(null);
+  const rateTickRef = useRef(0);
+  const rateWinRef = useRef({ t: 0, frames: 0 });
 
   const [tab, setTab] = useState<"camera" | "speak">("camera");
   const [facing, setFacing] = useState<"user" | "environment">("user");
@@ -109,6 +158,16 @@ function SignPage() {
   const [fp, setFp] = useState<FingerprintSet | null>(null);
   const fpRef = useRef<FingerprintSet | null>(null);
   const errCountRef = useRef(0);
+  const [rate, setRate] = useState({ fps: 0, interval: DETECT_FAST_MS });
+  const [calib, setCalib] = useState<{ state: "idle" | "running" | "done"; remaining: number; ok: boolean }>({
+    state: "idle",
+    remaining: 0,
+    ok: false,
+  });
+  const [handProfile, setHandProfile] = useState<HandProfile | null>(null);
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
+  const [wordSigns, setWordSigns] = useState<WordSignSet | null>(null);
+  const wordSignsRef = useRef<WordSignSet | null>(null);
 
   const speak = useCallback((s: string) => {
     if (!s.trim()) return;
@@ -131,6 +190,31 @@ function SignPage() {
     wordRef.current = "";
     setWord("");
     speak(clean);
+    // لو الكلمة شكلها قريب من كلمة معروفة، بنعرض الاقتراح جنب اللي اتكتب
+    setSuggestion(suggestWord(clean, (wordSignsRef.current?.words ?? []).map((x) => x.word)));
+  }
+
+  // استبدال آخر كلمة مكتوبة بالاقتراح
+  function applySuggestion() {
+    if (!suggestion) return;
+    const { typed, best } = suggestion;
+    setText((prev) => {
+      const idx = prev.lastIndexOf(typed);
+      if (idx < 0) return prev;
+      return `${prev.slice(0, idx)}${best}${prev.slice(idx + typed.length)}`;
+    });
+    setLog((prev) => [best, ...prev].slice(0, 10));
+    setSuggestion(null);
+  }
+
+  function startCalibration() {
+    if (!camOn) {
+      toast.error("شغّل الكاميرا الأول");
+      return;
+    }
+    smootherRef.current.reset();
+    calibRef.current = { until: performance.now() + CALIB_MS, frames: 0, ok: 0, samples: [] };
+    setCalib({ state: "running", remaining: CALIB_MS, ok: false });
   }
 
   // رسم الهيكل على canvas
@@ -189,7 +273,8 @@ function SignPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // حلقة التحليل: أسرع ما يمكن على صورة ٣٢٠×٢٤٠ (أخف ٤ مرات من ٦٤٠×٤٨٠)
+  // حلقة التحليل: بتحاول ٦٠ تحليل/ثانية، ولو الجهاز اتعب بترجع لـ٣٠ لوحدها.
+  // النقاط بتعدّي على منعّم One Euro قبل الرسم والتصنيف — ناعم من غير تأخير.
   const detectLoop = useCallback(() => {
     const v = videoRef.current;
     const lm = landmarkerRef.current;
@@ -197,25 +282,23 @@ function SignPage() {
       rafRef.current = requestAnimationFrame(detectLoop);
       return;
     }
-    if (v.readyState >= 2 && v.currentTime !== lastVideoTimeRef.current && !busyDetectRef.current) {
+    const gate = performance.now();
+    const due = gate - lastDetectAtRef.current >= detectIntervalRef.current;
+    if (v.readyState >= 2 && v.currentTime !== lastVideoTimeRef.current && !busyDetectRef.current && due) {
       lastVideoTimeRef.current = v.currentTime;
+      lastDetectAtRef.current = gate;
       busyDetectRef.current = true;
       const now = performance.now();
+      const t0 = now;
       try {
-        const off = offRef.current ?? (offRef.current = document.createElement("canvas"));
-        if (off.width !== 320) {
-          off.width = 320;
-          off.height = 240;
-        }
-        const octx = off.getContext("2d");
-        if (octx) octx.drawImage(v, 0, 0, 320, 240);
-        const res = lm.detectForVideo(off, now);
+        const res = lm.detectForVideo(v, now);
         const hands = res?.landmarks ?? [];
-        (window as any).__sign = { frames: ((window as any).__sign?.frames || 0) + 1, hands: hands.length };
 
         if (hands.length > 0) {
-          const pts: Pt[] = hands[0];
-          targetRef.current = pts;
+          // تنعيم One Euro لكل نقطة من الـ٢١
+          const raw: Pt3[] = (hands[0] as Pt[]).map((p) => ({ x: p.x, y: p.y, z: p.z }));
+          const filtered = smootherRef.current.smooth(raw, now) as Pt[];
+          targetRef.current = filtered;
           lastSeenAtRef.current = performance.now();
           if (lastSeenRef.current !== true) {
             lastSeenRef.current = true;
@@ -223,17 +306,68 @@ function SignPage() {
           }
           awayRef.current = 0;
 
+          // تسجيل الإيد: بنعدّ الفريمات اللي الإيد فيها كاملة
+          const c = calibRef.current;
+          if (c) {
+            const inside = filtered.every((p) => p.x > -0.02 && p.x < 1.02 && p.y > -0.02 && p.y < 1.02);
+            const palm = Math.hypot(filtered[9].x - filtered[0].x, filtered[9].y - filtered[0].y);
+            const full = inside && palm > 0.05;
+            c.frames += 1;
+            if (full) {
+              c.ok += 1;
+              if (c.samples.length < 150) c.samples.push(filtered.map((p) => ({ x: p.x, y: p.y, z: p.z })));
+            }
+            const left = Math.max(0, c.until - now);
+            setCalib({ state: "running", remaining: left, ok: full });
+            if (left <= 0) {
+              calibRef.current = null;
+              if (c.ok >= c.frames * 0.7 && c.samples.length > 5) {
+                const palmSize =
+                  c.samples.reduce((a, s) => a + Math.hypot(s[9].x - s[0].x, s[9].y - s[0].y), 0) / c.samples.length;
+                const angleDeg =
+                  c.samples.reduce((a, s) => a + (Math.atan2(s[9].x - s[0].x, -(s[9].y - s[0].y)) * 180) / Math.PI, 0) /
+                  c.samples.length;
+                const profile: HandProfile = {
+                  palmSize: Math.round(palmSize * 1000) / 1000,
+                  angleDeg: Math.round(angleDeg),
+                  jitter: Math.round(jitterScore(c.samples) * 10000) / 10000,
+                  at: new Date().toISOString(),
+                };
+                try {
+                  localStorage.setItem(HAND_PROFILE_KEY, JSON.stringify(profile));
+                } catch {
+                  /* التخزين مش متاح */
+                }
+                handProfileRef.current = profile;
+                setHandProfile(profile);
+                setCalib({ state: "done", remaining: 0, ok: true });
+                toast.success("خلصنا تسجيل إيدك ✓ — دلوقتي بفهمها أسرع");
+              } else {
+                setCalib({ state: "idle", remaining: 0, ok: false });
+                toast.error("ما شفتش إيدك كاملة — خلي إيدك كلها في الكادر وجرّب تاني");
+              }
+            }
+          }
+
           // التصنيف بمقارنة البصمات الحقيقية (k-NN) — مفيش تخمين يدوي
           let code = "?";
           let shape: { letter: string; name: string } | null = null;
           const fpSet = fpRef.current;
           if (fpSet) {
+            const hp = handProfileRef.current;
+            const maxD = hp ? Math.min(0.5, 0.42 + Math.min(0.04, hp.jitter * 1.5)) : 0.42;
             const match = classify(
-              pts.map((p) => [p.x, p.y]),
+              filtered.map((p) => [p.x, p.y]),
               fpSet,
+              maxD,
             );
             if (match) {
-              shape = { letter: match.letter, name: `ثقة ${match.confidence}%` };
+              const alt =
+                match.runnerUp && match.runnerUp.distance - match.distance < 0.05 ? match.runnerUp.letter : "";
+              shape = {
+                letter: match.letter,
+                name: alt ? `ثقة ${match.confidence}% · قريب منه: ${alt}` : `ثقة ${match.confidence}%`,
+              };
               code = `fp:${match.letter}`;
             }
           }
@@ -244,7 +378,7 @@ function SignPage() {
           }
 
           // حركة الإيد
-          const wrist = pts[0];
+          const wrist = filtered[0];
           trailRef.current.push({ t: now, x: wrist.x, y: wrist.y });
           trailRef.current = trailRef.current.filter((p) => now - p.t < MOTION_WINDOW);
           const first = trailRef.current[0];
@@ -299,6 +433,7 @@ function SignPage() {
             setHandSeen(false);
             setLive(null);
             setProgress(0);
+            smootherRef.current.reset();
           }
           holdRef.current = { code: "", since: 0, fired: false };
           trailRef.current = [];
@@ -309,8 +444,33 @@ function SignPage() {
         (window as any).__signErr = String(e).slice(0, 160);
         errCountRef.current += 1;
         if (errCountRef.current === 12) setEngineIssue(true);
+      } finally {
+        // قياس تكلفة التحليل وضبط المعدل: سريع لو الجهاز قادر، ٣٠ لو بطيء
+        const cost = performance.now() - t0;
+        detectCostRef.current = detectCostRef.current ? detectCostRef.current * 0.85 + cost * 0.15 : cost;
+        detectIntervalRef.current = detectCostRef.current > DETECT_SLOW_AT_MS ? DETECT_SLOW_MS : DETECT_FAST_MS;
+        busyDetectRef.current = false;
+        rateTickRef.current += 1;
+        const win = rateWinRef.current;
+        if (!win.t) win.t = now;
+        win.frames += 1;
+        if (now - win.t >= 1000) {
+          const measured = Math.round((win.frames * 1000) / (now - win.t));
+          setRate((prev) => ({
+            fps: prev.fps ? Math.round(prev.fps * 0.5 + measured * 0.5) : measured,
+            interval: Math.round(detectIntervalRef.current),
+          }));
+          win.t = now;
+          win.frames = 0;
+        }
+        (window as any).__sign = {
+          frames: ((window as any).__sign?.frames || 0) + 1,
+          hands: (window as any).__sign?.hands || 0,
+          interval: Math.round(detectIntervalRef.current),
+          cost: Math.round(detectCostRef.current),
+          profile: Boolean(handProfileRef.current),
+        };
       }
-      busyDetectRef.current = false;
     }
     rafRef.current = requestAnimationFrame(detectLoop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -331,11 +491,13 @@ function SignPage() {
         minHandPresenceConfidence: 0.4,
         minTrackingConfidence: 0.4,
       };
-      // المعالج (CPU) أضمن من GPU: بيشتغل على أي موبايل وأي متصفح
+      // المعالج (CPU) أضمن من GPU: بيشتغل على أي موبايل وأي متصفح.
+      // جرّبنا GPU في بيئة اختبار برمجية (SwiftShader) وكان أبطأ كتير، فسبناه.
       landmarkerRef.current = await vision.HandLandmarker.createFromOptions(fileset, {
         ...opts,
         baseOptions: { modelAssetPath: "/mediapipe/hand_landmarker.task", delegate: "CPU" },
       });
+      (window as any).__signDelegate = "CPU";
       return true;
     } catch (e) {
       toast.error("تعذّر تحميل محرّك تحليل الإيد — تأكد إن النت شغال وجرّب تاني");
@@ -366,6 +528,10 @@ function SignPage() {
       }
       setCamOn(true);
       setFacing(nextFacing);
+      smootherRef.current.reset();
+      detectCostRef.current = 0;
+      detectIntervalRef.current = DETECT_FAST_MS;
+      lastDetectAtRef.current = 0;
       cancelAnimationFrame(rafRef.current);
       cancelAnimationFrame(drawRafRef.current);
       rafRef.current = requestAnimationFrame(detectLoop);
@@ -406,6 +572,36 @@ function SignPage() {
     };
   }, []);
 
+  // معايير الإيد اللي اتسجلت قبل كده + قائمة إشارات الكلمات
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(HAND_PROFILE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw) as HandProfile;
+        if (p && typeof p.palmSize === "number") {
+          handProfileRef.current = p;
+          setHandProfile(p);
+          setCalib({ state: "done", remaining: 0, ok: true });
+        }
+      }
+    } catch {
+      /* التخزين مش متاح */
+    }
+    let alive = true;
+    fetch("/sign-words.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: WordSignSet | null) => {
+        if (alive && data?.words?.length) {
+          wordSignsRef.current = data;
+          setWordSigns(data);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   async function flip() {
     await startCam(facing === "user" ? "environment" : "user");
   }
@@ -414,18 +610,51 @@ function SignPage() {
   // تطبيع الهمزات والألف المقصورة على الحروف المتاحة
   const normalizeLetter = (ch: string) =>
     /[أإآٱ]/.test(ch) ? "ا" : /[ىئ]/.test(ch) ? "ي" : /[ؤ]/.test(ch) ? "و" : /[ة]/.test(ch) ? "ه" : ch;
-  const tokens = Array.from(speakText.replace(/\s+/g, " ").trim());
   const knownLetters = new Set((fp?.letters ?? []).map((l) => l.letter));
-  const signCards = tokens.map((ch) => {
-    if (ch === " ") return { ch, shape: null as null | { letter: string }, gap: true };
-    const norm = normalizeLetter(ch);
-    return { ch, shape: knownLetters.has(norm) ? { letter: norm } : null, gap: false };
-  });
-  const signCount = signCards.filter((c) => c.shape).length;
+  const wordList = wordSigns?.words ?? [];
+  const stripWord = (w: string) =>
+    w
+      .replace(/[أإآٱ]/g, "ا")
+      .replace(/[ىئ]/g, "ي")
+      .replace(/[ؤ]/g, "و")
+      .replace(/[ة]/g, "ه")
+      .replace(/[\u064B-\u0652\u0640]/g, "")
+      .trim();
+  const wordLookup = new Map<string, WordSign>();
+  for (const w of wordList) {
+    wordLookup.set(w.word, w);
+    wordLookup.set(stripWord(w.word), w);
+  }
+  type Card = { kind: "letter" | "word" | "gap"; ch: string; letter?: string; word?: WordSign };
+  const signCards: Card[] = [];
+  const words = speakText.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  for (const w of words) {
+    const hit = wordLookup.get(w) ?? wordLookup.get(stripWord(w));
+    if (hit) {
+      signCards.push({ kind: "word", ch: w, word: hit });
+      signCards.push({ kind: "gap", ch: "" });
+      continue;
+    }
+    for (const ch of Array.from(w)) {
+      const norm = normalizeLetter(ch);
+      signCards.push({ kind: "letter", ch, letter: knownLetters.has(norm) ? norm : undefined });
+    }
+    signCards.push({ kind: "gap", ch: "" });
+  }
+  const signCount = signCards.filter((c) => c.kind !== "gap").length;
+  // إشارة الكلمة اللي بتتكوّن دلوقتي في وضع الكاميرا
+  const currentWordSign = word ? (wordLookup.get(word) ?? wordLookup.get(stripWord(word)) ?? null) : null;
 
   function letterFile(letter: string): string | undefined {
     return fp?.letters?.find((l) => l.letter === letter)?.file;
   }
+
+  // خطّافات للفحص الآلي: دوال نقية بس (مفيش أي بيانات)
+  useEffect(() => {
+    (window as any).__signSuggest = (w: string) => suggestWord(w, (wordSignsRef.current?.words ?? []).map((x) => x.word));
+    (window as any).__signWords = () => wordSignsRef.current;
+    (window as any).__signCommit = (w: string) => commitWord(w);
+  }, []);
 
   async function copy() {
     if (!text.trim()) return;
@@ -503,11 +732,84 @@ function SignPage() {
               <div className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
                 {handSeen ? (live ? `إيد ظاهرة · ${live.letter}` : "إيد ظاهرة — مش متأكد") : "مفيش إيد في الكادر"}
               </div>
+              {camOn && (
+                <div className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-1 text-[10px] font-bold text-white">
+                  تحليل {rate.fps}/ث{handProfile ? " · مسجّل ✓" : ""}
+                </div>
+              )}
             </div>
 
             <div className="mb-3 h-2 overflow-hidden rounded-full bg-muted">
               <div className="h-full bg-success transition-[width] duration-100" style={{ width: `${Math.round(progress * 100)}%` }} />
             </div>
+
+            <div className="mb-2 rounded-2xl bg-card p-3 shadow-card">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold">تسجيل الإيد (٥ ثواني)</p>
+                <span className="text-[11px] font-bold text-muted-foreground">
+                  {calib.state === "running"
+                    ? calib.ok
+                      ? "شايف إيدك كاملة — خلّيها ثابتة"
+                      : "قرّب إيدك وخليها كلها في الكادر"
+                    : handProfile
+                      ? "مسجّل ✓"
+                      : "لسه مسجلتش"}
+                </span>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full bg-primary transition-[width] duration-150"
+                  style={{
+                    width:
+                      calib.state === "running"
+                        ? `${Math.round((1 - calib.remaining / CALIB_MS) * 100)}%`
+                        : handProfile
+                          ? "100%"
+                          : "0%",
+                  }}
+                />
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <Button size="sm" className="min-h-9" onClick={startCalibration} disabled={!camOn || calib.state === "running"}>
+                  <ScanLine className="size-4" />
+                  {calib.state === "running" ? "بيسجّل…" : handProfile ? "سجّل تاني" : "سجّل إيدك"}
+                </Button>
+                {handProfile && (
+                  <span className="text-[11px] text-muted-foreground">
+                    حجم الكف {Math.round(handProfile.palmSize * 100)}% · ميل {handProfile.angleDeg}° · اهتزاز{" "}
+                    {handProfile.jitter.toFixed(3)}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {suggestion && (
+              <div className="mb-2 rounded-2xl bg-warning/15 p-3 text-sm shadow-card">
+                <p className="font-bold text-warning">في كلمة قريبة من اللي اتكتب — تحب تصحّحها؟</p>
+                <p className="mt-1" dir="rtl">
+                  اللي اتكتب: <b>{suggestion.typed}</b>
+                </p>
+                <p dir="rtl">
+                  الأقرب: <b>{suggestion.best}</b>
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <Button size="sm" className="min-h-9" onClick={applySuggestion}>
+                    استبدل
+                  </Button>
+                  <Button size="sm" variant="outline" className="min-h-9" onClick={() => setSuggestion(null)}>
+                    سيبها زي ما هي
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {currentWordSign && (
+              <div className="mb-2 flex flex-col items-center gap-1 rounded-2xl bg-primary/10 p-3 shadow-card">
+                <WordVisual word={currentWordSign.word} file={currentWordSign.file} size={96} />
+                <p className="text-sm font-extrabold">دي إشارة كلمة: {currentWordSign.word}</p>
+                <p className="text-[11px] text-muted-foreground">الكلمة دي بتتعمل بإشارة واحدة مش حرف حرف</p>
+              </div>
+            )}
 
             <div className="mb-2 rounded-2xl bg-card p-3 shadow-card">
               <div className="flex items-center justify-between gap-2">
@@ -566,6 +868,14 @@ function SignPage() {
                   </div>
                 ))}
               </div>
+              <p className="mt-2 font-bold text-muted-foreground">كلمات بإشارة واحدة:</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {(wordSigns?.words ?? []).map((w) => (
+                  <span key={w.word} className="rounded-full bg-muted/40 px-2.5 py-1 text-xs font-bold">
+                    {w.word}
+                  </span>
+                ))}
+              </div>
               <p className="mt-2 font-bold text-muted-foreground">حركات الإيد:</p>
               <ul className="mt-1 space-y-0.5">
                 {MOTIONS.map((m) => (
@@ -601,7 +911,7 @@ function SignPage() {
                     setPlaying(0);
                     const step = () => {
                       i += 1;
-                      const next = signCards.findIndex((c, idx) => idx >= i && c.shape);
+                      const next = signCards.findIndex((c, idx) => idx >= i && c.kind !== "gap");
                       if (next < 0) {
                         setPlaying(-1);
                         return;
@@ -626,19 +936,27 @@ function SignPage() {
               المنصة بتدعم {fp?.letters.length ?? 0} حرف دلوقتي. أي حرف تاني بيظهر رمادي — مش بنخمّن.
             </p>
             <div className="grid grid-cols-2 gap-2 min-[390px]:grid-cols-3">
-              {signCards.map((c, i) =>
-                c.gap ? (
+              {signCards.map((c, i, all) =>
+                c.kind === "gap" ? (
                   <div key={i} className="col-span-full h-1" />
                 ) : (
                   <div
                     key={i}
                     className={`flex flex-col items-center gap-1 rounded-2xl p-2 shadow-card ${playing === i ? "bg-primary/20 ring-2 ring-primary" : "bg-card"}`}
                   >
-                    <span className="text-[11px] font-bold text-muted-foreground">{i + 1}</span>
-                    {c.shape ? (
+                    <span className="text-[11px] font-bold text-muted-foreground">
+                      {all.slice(0, i).filter((x) => x.kind !== "gap").length + 1}
+                    </span>
+                    {c.kind === "word" && c.word ? (
                       <>
-                        <LetterVisual letter={c.shape.letter} file={letterFile(c.shape.letter)} size={88} />
-                        <span className="text-lg font-extrabold">{c.shape.letter}</span>
+                        <WordVisual word={c.word.word} file={c.word.file} size={88} />
+                        <span className="text-lg font-extrabold">{c.word.word}</span>
+                        <span className="text-[10px] font-bold text-primary">دي إشارة كلمة واحدة</span>
+                      </>
+                    ) : c.letter ? (
+                      <>
+                        <LetterVisual letter={c.letter} file={letterFile(c.letter)} size={88} />
+                        <span className="text-lg font-extrabold">{c.letter}</span>
                       </>
                     ) : (
                       <span className="py-6 text-center text-[11px] font-bold text-muted-foreground">
