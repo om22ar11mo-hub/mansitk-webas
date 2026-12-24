@@ -70,56 +70,103 @@ function codeOf(lm: Pt[]): string {
   return `${ext(8, 6) ? 1 : 0}${ext(12, 10) ? 1 : 0}${ext(16, 14) ? 1 : 0}${ext(20, 18) ? 1 : 0}`;
 }
 
-// رسمة إيد نظيفة (SVG) — الكف والصوابع بمقاسات حقيقية، والإبهام جانبي
+// رسمة إيد بخطوط رفيعة (زي جداول الإشارة): صوابع منفصلة، كف متعرّف، وإبهام على الجنب
 function HandGlyph({ code, size = 96 }: { code: string; size?: number }) {
   const [i, m, r, p] = code.split("").map((c) => c === "1");
-  const knuckle = 80;
-  const fingers = [
-    { x: 40, len: 44, up: i },
-    { x: 57, len: 50, up: m },
-    { x: 73, len: 45, up: r },
-    { x: 88, len: 35, up: p },
+  const F = [
+    { x: 50, len: 54, up: i, w: 7 },
+    { x: 67, len: 60, up: m, w: 7.5 },
+    { x: 84, len: 55, up: r, w: 7 },
+    { x: 99, len: 42, up: p, w: 6 },
   ];
-  const gid = `hg-${code}`;
-  return (
-    <svg viewBox="0 0 128 158" width={size} height={Math.round(size * 1.23)} className="shrink-0 text-primary">
-      <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="0.2" y2="1">
-          <stop offset="0%" stopColor="currentColor" stopOpacity="0.95" />
-          <stop offset="100%" stopColor="currentColor" stopOpacity="0.7" />
-        </linearGradient>
-      </defs>
-      <rect x="2" y="2" width="124" height="154" rx="26" fill="currentColor" opacity="0.07" />
+  const base = 108;
+  const palmBottom = base + 42;
+  const st = {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 3,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  const tint = { fill: "currentColor", fillOpacity: 0.12 };
 
-      {/* الصوابع */}
-      {fingers.map((f, k) =>
+  // حرف الكف العلوي بيتعرّج بين الصوابع
+  let d = `M36 ${base + 4} C36 ${base - 2} 40 ${base - 4} 46 ${base - 4} `;
+  d += `L${F[0].x + F[0].w - 1} ${base - 4} L${F[0].x + F[0].w - 1} ${base + 2} `;
+  d += `L${F[1].x - F[1].w + 1} ${base + 2} L${F[1].x - F[1].w + 1} ${base - 4} `;
+  d += `L${F[1].x + F[1].w - 1} ${base - 4} L${F[1].x + F[1].w - 1} ${base + 2} `;
+  d += `L${F[2].x - F[2].w + 1} ${base + 2} L${F[2].x - F[2].w + 1} ${base - 4} `;
+  d += `L${F[2].x + F[2].w - 1} ${base - 4} L${F[2].x + F[2].w - 1} ${base + 2} `;
+  d += `L${F[3].x - F[3].w + 1} ${base + 2} L${F[3].x - F[3].w + 1} ${base - 4} `;
+  d += `L${F[3].x + F[3].w - 1} ${base - 4} `;
+  d += `C${F[3].x + F[3].w + 8} ${base - 4} 110 ${base - 2} 110 ${base + 6} `;
+  d += `L110 ${palmBottom - 14} C110 ${palmBottom} 100 ${palmBottom + 6} 86 ${palmBottom + 6} `;
+  d += `L60 ${palmBottom + 6} C46 ${palmBottom + 6} 36 ${palmBottom} 36 ${palmBottom - 14} Z`;
+
+  return (
+    <svg viewBox="0 0 146 200" width={size} height={Math.round(size * 1.37)} className="shrink-0 text-primary">
+      <path d={d} {...st} {...tint} />
+      {F.map((f, k) =>
         f.up ? (
           <g key={k}>
-            <rect x={f.x} y={knuckle - f.len} width="15" height={f.len + 14} rx="7.5" fill={`url(#${gid})`} />
-            <line x1={f.x + 2} y1={knuckle - f.len + 6} x2={f.x + 13} y2={knuckle - f.len + 6} stroke="white" strokeOpacity="0.35" strokeWidth="1.4" />
+            <path
+              d={`M${f.x - f.w} ${base + 2} L${f.x - f.w} ${base - 4 - f.len + f.w} A${f.w} ${f.w} 0 0 1 ${f.x + f.w} ${base - 4 - f.len + f.w} L${f.x + f.w} ${base + 2}`}
+              {...st}
+              {...tint}
+            />
+            <line
+              x1={f.x - f.w + 1.5}
+              y1={base - 4 - f.len + f.w + f.len * 0.33}
+              x2={f.x + f.w - 1.5}
+              y2={base - 4 - f.len + f.w + f.len * 0.33}
+              stroke="currentColor"
+              strokeOpacity="0.3"
+              strokeWidth="1.8"
+            />
+            <line
+              x1={f.x - f.w + 1.5}
+              y1={base - 4 - f.len + f.w + f.len * 0.65}
+              x2={f.x + f.w - 1.5}
+              y2={base - 4 - f.len + f.w + f.len * 0.65}
+              stroke="currentColor"
+              strokeOpacity="0.22"
+              strokeWidth="1.8"
+            />
           </g>
         ) : (
-          <g key={k}>
-            <rect x={f.x} y={knuckle - 14} width="15" height="22" rx="7.5" fill="currentColor" opacity="0.42" />
-          </g>
+          <path
+            key={k}
+            d={`M${f.x - f.w} ${base + 2} L${f.x - f.w} ${base - 8} A${f.w} ${f.w} 0 0 1 ${f.x + f.w} ${base - 8} L${f.x + f.w} ${base + 2}`}
+            {...st}
+            fill="currentColor"
+            fillOpacity={0.2}
+          />
         ),
       )}
-
-      {/* الكف */}
-      <path
-        d={`M32 ${knuckle - 6} q0 -10 11 -10 h44 q11 0 11 10 v36 q0 18 -18 18 h-30 q-18 0 -18 -18 z`}
-        fill={`url(#${gid})`}
-      />
-
       {/* الإبهام */}
-      <rect x="8" y={knuckle + 8} width="30" height="16" rx="8" transform={`rotate(-26 23 ${knuckle + 16})`} fill={`url(#${gid})`} />
-
-      {/* خطوط الكف */}
-      <path d={`M40 ${knuckle + 16} q12 6 22 2`} stroke="white" strokeOpacity="0.3" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-      <path d={`M42 ${knuckle + 30} q14 5 26 0`} stroke="white" strokeOpacity="0.22" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-
+      <g transform="rotate(-40 44 116)">
+        <path d="M36 100 L36 124 A9 9 0 0 0 54 124 L54 100" {...st} {...tint} />
+      </g>
+      {/* تجاعيد الكف */}
+      <path
+        d={`M46 ${base + 16} C58 ${base + 24} 78 ${base + 23} 100 ${base + 12}`}
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity="0.25"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path
+        d={`M48 ${base + 30} C60 ${base + 36} 80 ${base + 35} 100 ${base + 27}`}
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity="0.18"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
       {/* الرسغ */}
-      <rect x="50" y={knuckle + 44} width="28" height="18" rx="9" fill="currentColor" opacity="0.5" />
+      <path d={`M52 ${palmBottom + 6} L52 ${palmBottom + 16}`} {...st} strokeOpacity={0.85} />
+      <path d={`M94 ${palmBottom + 6} L94 ${palmBottom + 16}`} {...st} strokeOpacity={0.85} />
     </svg>
   );
 }
@@ -523,7 +570,7 @@ function SignPage() {
               <div className="mt-2 grid grid-cols-3 gap-2 min-[390px]:grid-cols-4">
                 {SHAPES.map((s) => (
                   <div key={s.code} className="flex flex-col items-center gap-1 rounded-xl bg-muted/30 p-1.5 text-primary">
-                    <HandGlyph code={s.code} size={54} />
+                    <HandGlyph code={s.code} size={62} />
                     <span className="text-sm font-extrabold">{s.letter}</span>
                   </div>
                 ))}
@@ -600,7 +647,7 @@ function SignPage() {
                     <span className="text-[11px] font-bold text-muted-foreground">{i + 1}</span>
                     {c.shape ? (
                       <>
-                        <HandGlyph code={c.shape.code} size={72} />
+                        <HandGlyph code={c.shape.code} size={88} />
                         <span className="text-lg font-extrabold">{c.shape.letter}</span>
                       </>
                     ) : (
