@@ -1237,6 +1237,21 @@ function SignPage() {
     });
   };
 
+  // إنشاء الموديل بيتعمل مرتين لو أول مرة فشلت (تحميل ٧٫٨ ميجا من الأصل بيفشل أحيانًا)
+  const makeLmRetry = async (delegate: "GPU" | "CPU") => {
+    let lastErr: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await makeLm(delegate);
+      } catch (e) {
+        lastErr = e;
+        (window as any).__signModelErr = `attempt ${attempt + 1}: ${String(e).slice(0, 160)}`;
+        await new Promise((r) => window.setTimeout(r, 500));
+      }
+    }
+    throw lastErr;
+  };
+
   let benchTs = 1000;
   const bench = async (lm: any, abortOver = Infinity) => {
     const c = document.createElement("canvas");
@@ -1288,7 +1303,7 @@ function SignPage() {
       // لازم يعدي البنشمارك كل مرة، لأن GPU بطيء على أجهزة كتير.
       if (stored === "CPU") {
         try {
-          landmarkerRef.current = await makeLm("CPU");
+          landmarkerRef.current = await makeLmRetry("CPU");
           setDelegate("CPU");
           delegateRef.current = "CPU";
           (window as any).__signDelegate = "CPU";
@@ -1306,7 +1321,7 @@ function SignPage() {
 
       if (!Number.isFinite(gpuMs)) {
         try {
-          gpuLm = await makeLm("GPU");
+          gpuLm = await makeLmRetry("GPU");
           gpuMs = await bench(gpuLm, 600);
         } catch (e) {
           gpuErr = String(e).slice(0, 140);
@@ -1315,7 +1330,7 @@ function SignPage() {
       }
       if (!Number.isFinite(cpuMs)) {
         try {
-          cpuLm = await makeLm("CPU");
+          cpuLm = await makeLmRetry("CPU");
           cpuMs = await bench(cpuLm);
         } catch (e) {
           cpuMs = Infinity;
@@ -1335,21 +1350,22 @@ function SignPage() {
       const useGpu = Number.isFinite(gpuMs) && gpuMs * 1.2 < cpuMs;
       const pick: "GPU" | "CPU" = useGpu ? "GPU" : "CPU";
       if (pick === "GPU") {
-        landmarkerRef.current = gpuLm ?? (await makeLm("GPU"));
+        landmarkerRef.current = gpuLm ?? (await makeLmRetry("GPU"));
         try {
           cpuLm?.close?.();
         } catch {
           /* تجاهل */
         }
       } else {
-        landmarkerRef.current = cpuLm ?? (await makeLm("CPU"));
+        landmarkerRef.current = cpuLm ?? (await makeLmRetry("CPU"));
         try {
           gpuLm?.close?.();
         } catch {
           /* تجاهل */
         }
       }
-      tsRef.current = probeTs + 1000;
+      // بعد البنشمارك بنرفع عدّاد التوقيت فوق أي قيمة استخدمها القياس
+      tsRef.current = Math.max(tsRef.current, 1000000);
       (window as any).__signDelegate = pick;
       (window as any).__signProbe = {
         gpu: Number.isFinite(gpuMs) ? Math.round(gpuMs) : null,
@@ -1361,6 +1377,7 @@ function SignPage() {
       delegateRef.current = pick;
       return true;
     } catch (e) {
+      (window as any).__signModelErr = String(e).slice(0, 220);
       toast.error("تعذّر تحميل محرّك تحليل الإيد — تأكد إن النت شغال وجرّب تاني");
       return false;
     } finally {
