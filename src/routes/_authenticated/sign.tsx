@@ -231,6 +231,7 @@ function SignPage() {
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [camOn, setCamOn] = useState(false);
   const [loadingModel, setLoadingModel] = useState(false);
+  const [benchMsg, setBenchMsg] = useState("");
   const [handSeen, setHandSeen] = useState(false);
   const [live, setLive] = useState<{ letter: string; name: string } | null>(null);
   const [progress, setProgress] = useState(0);
@@ -1088,7 +1089,7 @@ function SignPage() {
   };
 
   let benchTs = 1000;
-  const bench = async (lm: any) => {
+  const bench = async (lm: any, abortOver = Infinity) => {
     const c = document.createElement("canvas");
     c.width = SRC_W;
     c.height = SRC_H;
@@ -1097,23 +1098,26 @@ function SignPage() {
       ctx.fillStyle = "#8a8a8a";
       ctx.fillRect(0, 0, SRC_W, SRC_H);
     }
-    // ٥ تسخين (shader compile / warmup) مش بتتحسب
-    for (let i = 0; i < 5; i += 1) {
+    // ٣ تسخين مش بتتحسب — ولو قراءة واحدة عدّت الحد، بنقطع فورًا (مش بنسيب المستخدم يستنى)
+    for (let i = 0; i < 3; i += 1) {
       benchTs += 33;
+      const w0 = performance.now();
       lm.detectForVideo(c, benchTs);
+      if (performance.now() - w0 > abortOver) return Infinity;
     }
     const t0 = performance.now();
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
       benchTs += 33;
       lm.detectForVideo(c, benchTs);
     }
-    const ms = (performance.now() - t0) / 10;
+    const ms = (performance.now() - t0) / 3;
     return Number.isFinite(ms) && ms > 0 ? ms : Infinity;
   };
 
   async function ensureModel() {
     if (landmarkerRef.current) return true;
     setLoadingModel(true);
+    setBenchMsg("بجرب أسرع وضع…");
     try {
       const stored = (() => {
         try {
@@ -1152,7 +1156,7 @@ function SignPage() {
       if (!Number.isFinite(gpuMs)) {
         try {
           gpuLm = await makeLm("GPU");
-          gpuMs = await bench(gpuLm);
+          gpuMs = await bench(gpuLm, 100);
         } catch (e) {
           gpuErr = String(e).slice(0, 140);
           gpuMs = Infinity;
@@ -1207,6 +1211,7 @@ function SignPage() {
       toast.error("تعذّر تحميل محرّك تحليل الإيد — تأكد إن النت شغال وجرّب تاني");
       return false;
     } finally {
+      setBenchMsg("");
       setLoadingModel(false);
     }
   }
@@ -1485,6 +1490,7 @@ function SignPage() {
             <div className="mb-3 flex gap-2">
               <Button onClick={() => (camOn ? stopCam() : void startCam())} className="min-h-11 flex-1" variant={camOn ? "destructive" : "default"}>
                 {loadingModel ? <Loader2 className="size-4 animate-spin" /> : camOn ? <CameraOff className="size-4" /> : <Camera className="size-4" />}
+                {loadingModel && benchMsg ? <span className="ms-1 text-[10px] font-bold opacity-80">{benchMsg}</span> : null}
                 {camOn ? "اقفل الكاميرا" : "شغّل الكاميرا"}
               </Button>
               <Button onClick={() => void flip()} disabled={!camOn} className="min-h-11" variant="secondary">
