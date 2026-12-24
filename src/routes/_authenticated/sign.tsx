@@ -71,6 +71,9 @@ const CALIB_LETTERS = ["ا", "ب", "س", "ش", "م", "ن", "ل", "و"];
 const ADD_TAKES = 5;
 const ADD_TAKE_MS = 5000;
 const ADD_MIN_HAND_RATIO = 0.8;
+// مسار التسجيل: ٢٫٥ ثانية × فريم كل ١٢٠ مللي ≈ ٢٠ فريم
+const RECORD_MS = 2500;
+const RECORD_STEP_MS = 150;
 const HAND_PROFILE_KEY = "mansitk-sign-hand";
 
 // صورة الحرف الحقيقية من مجموعة الأبجدية
@@ -274,6 +277,20 @@ function SignPage() {
   const gpuSlowStreakRef = useRef(0);
   const [simd, setSimd] = useState(false);
   const [lightMode, setLightMode] = useState(false);
+  // مسار التسجيل: بنسجّل فريمات من غير تحليل، وبعدين بنحلّلهم براحتنا.
+  // ده المسار المضمون على أي موبايل — مش مربوط بأي فحص سرعة.
+  const recFramesRef = useRef<HTMLCanvasElement[]>([]);
+  const recTimerRef = useRef<number | null>(null);
+  const recBusyRef = useRef(false);
+  const [recState, setRecState] = useState<{
+    phase: "idle" | "recording" | "analyzing" | "done";
+    captured: number;
+    analyzed: number;
+    total: number;
+    word: { ar: string; confidence: number } | null;
+    letter: string | null;
+    note: string;
+  }>({ phase: "idle", captured: 0, analyzed: 0, total: 0, word: null, letter: null, note: "" });
   const addRecRef = useRef<{
     word: string;
     take: number;
@@ -805,6 +822,12 @@ function SignPage() {
       schedRef.current();
       return;
     }
+    // أثناء التسجيل والتحليل بعد كده: الحلقة الحية بتقف —
+    // الموديل واحد بوضع VIDEO، ومينفعش اتنين يغذّوه بتوقيتات مختلفة في نفس الوقت
+    if (recBusyRef.current) {
+      schedRef.current();
+      return;
+    }
     const gate = performance.now();
     const due = gate - lastDetectAtRef.current >= detectIntervalRef.current;
     if (v.readyState >= 2 && v.currentTime !== lastVideoTimeRef.current && !busyDetectRef.current && due) {
@@ -1079,10 +1102,10 @@ function SignPage() {
         // وبنطلب سلسلة قراءات بطيئة متتالية — مش قراءة واحدة عابرة
         if (framesCountRef.current > 6 && !lightModeRef.current) {
           if (delegateRef.current === "GPU") {
-            gpuSlowStreakRef.current = cost > 100 ? gpuSlowStreakRef.current + 1 : 0;
+            gpuSlowStreakRef.current = cost > 400 ? gpuSlowStreakRef.current + 1 : 0;
             if (gpuSlowStreakRef.current >= 3) void downgradeToCpu("gpu-slow-runtime");
           } else if (delegateRef.current === "CPU" && !addRecRef.current) {
-            slowStreakRef.current = cost > 220 ? slowStreakRef.current + 1 : 0;
+            slowStreakRef.current = cost > 400 ? slowStreakRef.current + 1 : 0;
             if (slowStreakRef.current >= 6) {
               // الجهاز مش قادر على الكاميرا خالص — بنطلع من وضع الكاميرا بوضوح
               lightModeRef.current = true;
@@ -1267,7 +1290,7 @@ function SignPage() {
       if (!Number.isFinite(gpuMs)) {
         try {
           gpuLm = await makeLm("GPU");
-          gpuMs = await bench(gpuLm, 100);
+          gpuMs = await bench(gpuLm, 600);
         } catch (e) {
           gpuErr = String(e).slice(0, 140);
           gpuMs = Infinity;
@@ -1493,6 +1516,115 @@ function SignPage() {
     } catch {
       /* سيبها */
     }
+  }
+
+  // ===== مسار التسجيل: بنسجّل ٢٫٥ ثانية فريمات، وبعدين بنحلّلهم واحد ورا التاني =====
+  async function startRecordSign() {
+    if (recBusyRef.current) return;
+    if (!camOn) {
+      lightModeRef.current = false;
+      setLightMode(false);
+      await startCam();
+    }
+    const v = videoRef.current;
+    if (!v) return;
+    recBusyRef.current = true;
+    errCountRef.current = 0;
+    recFramesRef.current = [];
+    setRecState({ phase: "recording", captured: 0, analyzed: 0, total: 0, word: null, letter: null, note: "بنسجّل… حرّك إيدك بالإشارة" });
+    const snap = document.createElement("canvas");
+    snap.width = 160;
+    snap.height = 120;
+    const sctx = snap.getContext("2d");
+    const stopAt = performance.now() + RECORD_MS;
+    recTimerRef.current = window.setInterval(() => {
+      const vid = videoRef.current;
+      if (!vid || !sctx) return;
+      sctx.drawImage(vid, 0, 0, 160, 120);
+      const copy = document.createElement("canvas");
+      copy.width = 160;
+      copy.height = 120;
+      copy.getContext("2d")?.drawImage(snap, 0, 0);
+      recFramesRef.current.push(copy);
+      setRecState((p) => ({ ...p, captured: recFramesRef.current.length }));
+      if (performance.now() >= stopAt) {
+        if (recTimerRef.current) window.clearInterval(recTimerRef.current);
+        recTimerRef.current = null;
+        void analyzeRecorded();
+      }
+    }, RECORD_STEP_MS);
+  }
+
+  async function analyzeRecorded() {
+    const frames = recFramesRef.current;
+    const lm = landmarkerRef.current;
+    setRecState((p) => ({ ...p, phase: "analyzing", total: frames.length, analyzed: 0 }));
+    if (!lm || !frames.length) {
+      recBusyRef.current = false;
+      setRecState((p) => ({ ...p, phase: "done", note: "التسجيل فاضي — جرّب تاني" }));
+      return;
+    }
+    const tracker = new WordTracker();
+    tracker.setClassifier((wordTrackerRef.current as unknown as { clf?: unknown })?.clf ?? null);
+    tracker.addClasses(addedClassesRef.current);
+
+    // التوقيت لازم يبقى تصاعدي وآخر من توقيتات الحلقة الحية، وإلا الموديل بيرمي الفريمات
+    const base = performance.now() + 1000;
+    const pts: { x: number; y: number }[][] = [];
+    for (let i = 0; i < frames.length; i += 1) {
+      try {
+        const res = lm.detectForVideo(frames[i], base + i * 100);
+        const hand = res?.landmarks?.[0];
+        if (hand && hand.length >= 21) {
+          const p2 = hand.map((q: { x: number; y: number }) => ({ x: q.x, y: q.y }));
+          pts.push(p2);
+          tracker.push(p2, 160, 120);
+        }
+      } catch {
+        /* فريم وحش — بنعديه */
+      }
+      if (i % 3 === 0) setRecState((p) => ({ ...p, analyzed: i + 1 }));
+    }
+    setRecState((p) => ({ ...p, analyzed: frames.length }));
+
+    const hit = tracker.tryClassify();
+    let word: { ar: string; confidence: number } | null = null;
+    if (wordIsConfident(hit)) word = { ar: hit!.ar, confidence: hit!.confidence };
+
+    let letter: string | null = null;
+    const fpSet = fpRef.current;
+    if (fpSet && pts.length) {
+      const votes = new Map<string, number>();
+      for (const p2 of pts.slice(-6)) {
+        const m = classify(
+          p2.map((q) => [q.x, q.y, 0]),
+          fpSet,
+          {
+            W: 160,
+            H: 120,
+            maxDistance: 4.5,
+            personal: personalRef.current,
+            personalBoost: 1.35,
+            personalOverrideMin: 3,
+          },
+        );
+        if (m) votes.set(m.letter, (votes.get(m.letter) ?? 0) + 1);
+      }
+      const top = [...votes.entries()].sort((a, b) => b[1] - a[1])[0];
+      if (top) letter = top[0];
+    }
+
+    recBusyRef.current = false;
+    setRecState({
+      phase: "done",
+      captured: frames.length,
+      analyzed: frames.length,
+      total: frames.length,
+      word,
+      letter,
+      note: pts.length ? `${pts.length} فريم فيه إيد من ${frames.length}` : "ما شفتش إيد في التسجيل — جرّب تاني",
+    });
+    (window as any).__signRec = { frames: frames.length, hands: pts.length, word, letter };
   }
 
   async function startCam(nextFacing: "user" | "environment" = facing) {
@@ -1818,6 +1950,51 @@ function SignPage() {
                 صور الأبجدية لسه بتتحمّل — استنى لحظة
               </p>
             )}
+            <div className="mb-2 rounded-2xl border-2 border-primary/30 bg-card p-3 shadow-card">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-primary">تسجيل إشارة (٢٫٥ ثانية)</p>
+                <Button
+                  size="sm"
+                  className="min-h-9"
+                  onClick={() => void startRecordSign()}
+                  disabled={recState.phase === "recording" || recState.phase === "analyzing"}
+                >
+                  <Play className="size-4" />
+                  {recState.phase === "recording"
+                    ? `بيسجّل… ${recState.captured}`
+                    : recState.phase === "analyzing"
+                      ? `بيفهم… ${recState.analyzed}/${recState.total}`
+                      : "سجّل الإشارة"}
+                </Button>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                بيشتغل على أي موبايل: بنسجّل الأول وبعدين بنحلّل، فالسرعة مش مشكلة. التحليل بياخد وقت أطول على الأجهزة البطيئة.
+              </p>
+              {recState.phase === "analyzing" && (
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full bg-primary transition-[width] duration-150"
+                    style={{ width: `${recState.total ? Math.round((recState.analyzed / recState.total) * 100) : 0}%` }}
+                  />
+                </div>
+              )}
+              {recState.phase === "done" && (
+                <div className="mt-2 rounded-xl bg-muted/40 p-2">
+                  {recState.word ? (
+                    <p dir="rtl" className="text-sm font-bold">
+                      الكلمة: <b className="text-primary">{recState.word.ar}</b> · ثقة {Math.round(recState.word.confidence * 100)}%
+                    </p>
+                  ) : null}
+                  {recState.letter ? (
+                    <p dir="rtl" className="text-sm font-bold">
+                      أقرب حرف: <b>{recState.letter}</b>
+                    </p>
+                  ) : null}
+                  <p className="mt-1 text-[10px] text-muted-foreground">{recState.note}</p>
+                </div>
+              )}
+            </div>
+
             {lightMode && (
               <div className="mb-2 rounded-2xl border-2 border-warning/40 bg-warning/10 p-3">
                 <p className="text-sm font-bold text-warning">الكاميرا مقفولة على الجهاز ده</p>
