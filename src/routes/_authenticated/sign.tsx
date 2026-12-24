@@ -42,14 +42,28 @@ const MOTION_MIN = 0.11; // أقل مسافة حركة (نسبة من عرض ا�
 
 // صورة الحرف الحقيقية من مجموعة الأبجدية
 function LetterVisual({ letter, file, size }: { letter: string; file?: string; size: number }) {
-  if (!file) return <span className="flex items-center justify-center text-[11px] text-muted-foreground" style={{ width: size, height: size }}>—</span>;
+  const [failed, setFailed] = useState(false);
+  if (!file || failed) {
+    // لو الصورة ما حمّلتش: الحرف نفسه بشكل نضيف بدل نص بديل مقطوع
+    return (
+      <span
+        className="flex items-center justify-center rounded-xl bg-white font-bold text-foreground"
+        style={{ width: size, height: size, fontSize: Math.max(14, Math.round(size * 0.5)) }}
+        aria-label={`إشارة حرف ${letter}`}
+      >
+        {letter}
+      </span>
+    );
+  }
   return (
     <img
       src={`/sign/${file}`}
       alt={`إشارة حرف ${letter}`}
       width={size}
       height={size}
-      loading="lazy"
+      loading="eager"
+      decoding="async"
+      onError={() => setFailed(true)}
       className="rounded-xl bg-white object-contain"
       style={{ width: size, height: size }}
     />
