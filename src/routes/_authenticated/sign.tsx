@@ -46,8 +46,8 @@ const HOLD_MS = 900; // ثبات الشكل المطلوب قبل ما الحر�
 const AWAY_MS = 1100; // غياب الإيد اللي بيقفل الكلمة
 const MOTION_WINDOW = 500; // نافذة قياس الحركة
 const MOTION_MIN = 0.11; // أقل مسافة حركة (نسبة من عرض الكادر)
-const SRC_W = 256;
-const SRC_H = 192;
+const SRC_W = 160;
+const SRC_H = 120;
 const DETECT_FAST_MS = 16; // ~٦٠ تحليل/ثانية لما الجهاز يستحمل
 const DETECT_SLOW_MS = 33; // ~٣٠ لما التحليل نفسه يبقى تقيل
 const DETECT_SLOW_AT_MS = 26; // متوسط تكلفة التحليل اللي يخلّينا نرجع لـ٣٠
@@ -194,9 +194,9 @@ function SignPage() {
   const dotSpriteRef = useRef<HTMLCanvasElement[] | null>(null);
   const cloudDirtyRef = useRef(false);
   const srcCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const inputModeRef = useRef<"video" | "canvas" | null>(null);
-  const usedCanvasRef = useRef(false);
-  const inputProbeRef = useRef<{ v: number[]; c: number[] }>({ v: [], c: [] });
+  const visionRef = useRef<any>(null);
+  const filesetRef = useRef<any>(null);
+  const lastDrawAtRef = useRef(0);
   const drawWinRef = useRef({ t: 0, frames: 0 });
   const schedRef = useRef<() => void>(() => {});
   const frameNoRef = useRef(0);
@@ -669,11 +669,17 @@ function SignPage() {
           });
         }
         const prevDraw = drawPosRef.current;
+        // interpolation حقيقي بالوقت: الحركة بتوصل للنقطة الجديدة في نفس مدة الفاصل بين التحليلات
+        const nowDraw = performance.now();
+        const dtDraw = Math.min(140, nowDraw - (lastDrawAtRef.current || nowDraw - 16));
+        lastDrawAtRef.current = nowDraw;
+        const tau = Math.max(30, detectIntervalRef.current * 0.55);
+        const k = 1 - Math.exp(-dtDraw / tau);
         const drawn =
           prevDraw && prevDraw.length === target.length
             ? target.map((p, i) => ({
-                x: prevDraw[i].x + (p.x - prevDraw[i].x) * 0.75,
-                y: prevDraw[i].y + (p.y - prevDraw[i].y) * 0.75,
+                x: prevDraw[i].x + (p.x - prevDraw[i].x) * k,
+                y: prevDraw[i].y + (p.y - prevDraw[i].y) * k,
                 z: p.z,
               }))
             : target.map((p) => ({ ...p }));
@@ -738,25 +744,18 @@ function SignPage() {
       const now = performance.now();
       const t0 = now;
       try {
-        // الإدخال: بنقيس المسارين (فيديو مباشر / كانفس ٢٥٦×١٩٢) أول ٦ قراءات
-        // وبعدها بنقفل على الأسرع للجهاز ده.
-        const ip = inputProbeRef.current;
-        let useCanvas = inputModeRef.current === "canvas";
-        if (!inputModeRef.current) useCanvas = ip.c.length < ip.v.length;
+        // التحليل على صورة صغيرة ١٦٠×١٢٠ — الكاميرا بتفضل بدقتها للعرض بس
         let src: HTMLCanvasElement | HTMLVideoElement = v;
-        if (useCanvas) {
-          const small = srcCanvasRef.current ?? (srcCanvasRef.current = document.createElement("canvas"));
-          if (small.width !== SRC_W || small.height !== SRC_H) {
-            small.width = SRC_W;
-            small.height = SRC_H;
-          }
-          const sctx0 = small.getContext("2d");
-          if (sctx0) {
-            sctx0.drawImage(v, 0, 0, SRC_W, SRC_H);
-            src = small;
-          }
+        const small = srcCanvasRef.current ?? (srcCanvasRef.current = document.createElement("canvas"));
+        if (small.width !== SRC_W || small.height !== SRC_H) {
+          small.width = SRC_W;
+          small.height = SRC_H;
         }
-        usedCanvasRef.current = useCanvas;
+        const sctx0 = small.getContext("2d");
+        if (sctx0) {
+          sctx0.drawImage(v, 0, 0, SRC_W, SRC_H);
+          src = small;
+        }
         const res = lm.detectForVideo(src, now);
         const hands = res?.landmarks ?? [];
 
@@ -934,25 +933,12 @@ function SignPage() {
       } finally {
         // قياس تكلفة التحليل وضبط المعدل: سريع لو الجهاز قادر، ٣٠ لو بطيء
         const cost = performance.now() - t0;
-        const ipr = inputProbeRef.current;
-        if (!inputModeRef.current) {
-          (usedCanvasRef.current ? ipr.c : ipr.v).push(cost);
-          if (ipr.v.length >= 4 && ipr.c.length >= 4) {
-            // بنقارن أسرع قراءة في كل مسار (المتوسط بيتلوث بتسخين أول فريمات)
-            const best = (a: number[]) => Math.min(...a);
-            const vAvg = best(ipr.v);
-            const cAvg = best(ipr.c);
-            // بنحوّل للكانفس بس لو أسرع بفرق كبير — الفيديو المباشر هو المسار المجرّب
-            inputModeRef.current = cAvg < vAvg * 0.6 ? "canvas" : "video";
-            (window as any).__signInput = { video: Math.round(vAvg), canvas: Math.round(cAvg), chosen: inputModeRef.current };
-          }
-        }
         detectCostRef.current = detectCostRef.current ? detectCostRef.current * 0.85 + cost * 0.15 : cost;
-        // فريم سكيب ذكي: الفاصل بين التحليلات = تكلفة التحليل نفسها (بحد أدنى ١٦ وأقصى ١٢٠ مللي)
+        // الفاصل بين التحليلات = تكلفة التحليل نفسها. لو أبطأ من ٥٠ مللي بنثبت على ١٠ تحليل/ث
+        // والرسم بيعمل interpolation بين آخر قراءتين، فالحركة تفضل ناعمة.
+        const c = detectCostRef.current;
         detectIntervalRef.current =
-          detectCostRef.current > DETECT_SLOW_AT_MS
-            ? Math.min(120, Math.max(DETECT_SLOW_MS, Math.round(detectCostRef.current * 1.1)))
-            : DETECT_FAST_MS;
+          c > 50 ? Math.max(100, Math.round(c * 1.05)) : Math.max(16, Math.round(c * 1.1));
         busyDetectRef.current = false;
         rateTickRef.current += 1;
         const win = rateWinRef.current;
@@ -999,99 +985,183 @@ function SignPage() {
     detectLoopRef.current = detectLoop;
   }, [detectLoop]);
 
+  // تحميل الموديل: بنشمارك حقيقي (٥ تسخين + ١٠ قراءات لكل delegate) مرة واحدة،
+  // والنتيجة تتخزن على الجهاز. وفي زرار يدوي يقلب GPU/CPU لو حب.
+  const loadVision = async () => {
+    if (visionRef.current && filesetRef.current) return { vision: visionRef.current, fileset: filesetRef.current };
+    const bundleUrl = ["/mediapipe", "vision_bundle.mjs"].join("/");
+    const vision: any = await import(/* @vite-ignore */ bundleUrl);
+    const fileset = await vision.FilesetResolver.forVisionTasks("/mediapipe/wasm");
+    visionRef.current = vision;
+    filesetRef.current = fileset;
+    return { vision, fileset };
+  };
+
+  const makeLm = async (delegate: "GPU" | "CPU") => {
+    const { vision, fileset } = await loadVision();
+    return vision.HandLandmarker.createFromOptions(fileset, {
+      runningMode: "VIDEO" as const,
+      numHands: 1,
+      minHandDetectionConfidence: 0.4,
+      minHandPresenceConfidence: 0.4,
+      minTrackingConfidence: 0.4,
+      baseOptions: { modelAssetPath: "/mediapipe/hand_landmarker.task", delegate },
+    });
+  };
+
+  let benchTs = 1000;
+  const bench = async (lm: any) => {
+    const c = document.createElement("canvas");
+    c.width = SRC_W;
+    c.height = SRC_H;
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#8a8a8a";
+      ctx.fillRect(0, 0, SRC_W, SRC_H);
+    }
+    // ٥ تسخين (shader compile / warmup) مش بتتحسب
+    for (let i = 0; i < 5; i += 1) {
+      benchTs += 33;
+      lm.detectForVideo(c, benchTs);
+    }
+    const t0 = performance.now();
+    for (let i = 0; i < 10; i += 1) {
+      benchTs += 33;
+      lm.detectForVideo(c, benchTs);
+    }
+    const ms = (performance.now() - t0) / 10;
+    return Number.isFinite(ms) && ms > 0 ? ms : Infinity;
+  };
+
   async function ensureModel() {
     if (landmarkerRef.current) return true;
     setLoadingModel(true);
     try {
-      // الرابط بيتحسب في وقت التشغيل عشان الـbundler ميحاولش يضمّه
-      const bundleUrl = ["/mediapipe", "vision_bundle.mjs"].join("/");
-      const vision: any = await import(/* @vite-ignore */ bundleUrl);
-      const fileset = await vision.FilesetResolver.forVisionTasks("/mediapipe/wasm");
-      const opts = {
-        runningMode: "VIDEO" as const,
-        numHands: 1,
-        minHandDetectionConfidence: 0.4,
-        minHandPresenceConfidence: 0.4,
-        minTrackingConfidence: 0.4,
-      };
-      // بنجرّب GPU الأول (أسرع بكتير على موبايل حقيقي)، وبنقيس ٣ قراءات:
-      // لو طلع بطيء (زي بيئة رسم برمجي) بنرجع للمعالج تلقائيًا.
-      const make = (delegate: "GPU" | "CPU") =>
-        vision.HandLandmarker.createFromOptions(fileset, {
-          ...opts,
-          baseOptions: { modelAssetPath: "/mediapipe/hand_landmarker.task", delegate },
-        });
-      // القياس: أول قراءتين تسخين (shader compile على الموبايل بياكل ٢٠٠-٥٠٠ مللي)،
-      // وبعدها ٥ قراءات على نفس مقاس الإدخال اللي بنستخدمه فعلاً.
-      let probeTs = 1000;
-      const probe = async (lm: any) => {
+      const stored = (() => {
         try {
-          const c = document.createElement("canvas");
-          c.width = 256;
-          c.height = 192;
-          const ctx = c.getContext("2d");
-          if (ctx) {
-            ctx.fillStyle = "#888";
-            ctx.fillRect(0, 0, 256, 192);
-          }
-          // الموديل في وضع VIDEO — لازم detectForVideo بتوقيت تصاعدي، مش detect
-          for (let i = 0; i < 2; i += 1) {
-            probeTs += 33;
-            lm.detectForVideo(c, probeTs);
-          }
-          const t0 = performance.now();
-          for (let i = 0; i < 3; i += 1) {
-            probeTs += 33;
-            lm.detectForVideo(c, probeTs);
-          }
-          const ms = (performance.now() - t0) / 3;
-          return Number.isFinite(ms) ? ms : Infinity;
+          return localStorage.getItem("mansitk-sign-delegate");
         } catch {
-          return Infinity;
+          return null;
         }
-      };
-      let chosen: "GPU" | "CPU" = "CPU";
-      let gpuMs = Infinity;
+      })();
+      const benchSaved = (() => {
+        try {
+          const raw = localStorage.getItem("mansitk-sign-bench");
+          return raw ? (JSON.parse(raw) as { gpu?: number; cpu?: number }) : null;
+        } catch {
+          return null;
+        }
+      })();
+
+      // لو المستخدم اختار بنفسه — بنحترم اختياره
+      if (stored === "GPU" || stored === "CPU") {
+        try {
+          landmarkerRef.current = await makeLm(stored);
+          setDelegate(stored);
+          (window as any).__signDelegate = stored;
+          return true;
+        } catch {
+          /* لو فشل، هنكمل بالبنشمارك */
+        }
+      }
+
+      let gpuMs = benchSaved?.gpu && benchSaved.gpu > 0 ? benchSaved.gpu : Infinity;
+      let cpuMs = benchSaved?.cpu && benchSaved.cpu > 0 ? benchSaved.cpu : Infinity;
       let gpuLm: any = null;
-      try {
-        gpuLm = await make("GPU");
-        gpuMs = await probe(gpuLm);
-      } catch {
-        gpuMs = Infinity;
-      }
-      let cpuMs = Infinity;
       let cpuLm: any = null;
-      if (Number.isFinite(gpuMs) && gpuMs < 45) {
-        landmarkerRef.current = gpuLm;
-        chosen = "GPU";
-      } else {
-        cpuLm = await make("CPU");
-        cpuMs = await probe(cpuLm);
-        if (Number.isFinite(gpuMs) && gpuMs <= cpuMs) {
-          landmarkerRef.current = gpuLm;
-          chosen = "GPU";
-        } else {
-          landmarkerRef.current = cpuLm;
-          chosen = "CPU";
-          try {
-            gpuLm?.close?.();
-          } catch {
-            /* تجاهل */
-          }
+      let gpuErr: string | null = null;
+
+      if (!Number.isFinite(gpuMs)) {
+        try {
+          gpuLm = await makeLm("GPU");
+          gpuMs = await bench(gpuLm);
+        } catch (e) {
+          gpuErr = String(e).slice(0, 140);
+          gpuMs = Infinity;
         }
       }
-      (window as any).__signDelegate = chosen;
+      if (!Number.isFinite(cpuMs)) {
+        try {
+          cpuLm = await makeLm("CPU");
+          cpuMs = await bench(cpuLm);
+        } catch (e) {
+          cpuMs = Infinity;
+          gpuErr = `${gpuErr ?? ""} cpu:${String(e).slice(0, 100)}`;
+        }
+      }
+      try {
+        localStorage.setItem("mansitk-sign-bench", JSON.stringify({
+          gpu: Number.isFinite(gpuMs) ? Math.round(gpuMs) : 0,
+          cpu: Number.isFinite(cpuMs) ? Math.round(cpuMs) : 0,
+        }));
+      } catch {
+        /* التخزين مش متاح */
+      }
+
+      // GPU بس لو أسرع بفرق واضح (٢٠٪+) — غير كده CPU لأنه أثبت
+      const useGpu = Number.isFinite(gpuMs) && gpuMs * 1.2 < cpuMs;
+      const pick: "GPU" | "CPU" = useGpu ? "GPU" : "CPU";
+      if (pick === "GPU") {
+        landmarkerRef.current = gpuLm ?? (await makeLm("GPU"));
+        try {
+          cpuLm?.close?.();
+        } catch {
+          /* تجاهل */
+        }
+      } else {
+        landmarkerRef.current = cpuLm ?? (await makeLm("CPU"));
+        try {
+          gpuLm?.close?.();
+        } catch {
+          /* تجاهل */
+        }
+      }
+      (window as any).__signDelegate = pick;
       (window as any).__signProbe = {
         gpu: Number.isFinite(gpuMs) ? Math.round(gpuMs) : null,
         cpu: Number.isFinite(cpuMs) ? Math.round(cpuMs) : null,
+        chosen: pick,
+        gpuErr,
       };
-      setDelegate(chosen);
+      setDelegate(pick);
       return true;
     } catch (e) {
       toast.error("تعذّر تحميل محرّك تحليل الإيد — تأكد إن النت شغال وجرّب تاني");
       return false;
     } finally {
       setLoadingModel(false);
+    }
+  }
+
+  // زرار يدوي: يقلب بين GPU و CPU ويعيد بناء الموديل، والاختيار بيتخزن
+  async function switchDelegate(next: "GPU" | "CPU") {
+    if (next === delegate) return;
+    try {
+      landmarkerRef.current?.close?.();
+    } catch {
+      /* تجاهل */
+    }
+    landmarkerRef.current = null;
+    setDelegate(next);
+    try {
+      localStorage.setItem("mansitk-sign-delegate", next);
+    } catch {
+      /* التخزين مش متاح */
+    }
+    try {
+      landmarkerRef.current = await makeLm(next);
+      (window as any).__signDelegate = next;
+      toast.success(next === "GPU" ? "شغّال على GPU" : "شغّال على المعالج (CPU)");
+    } catch {
+      landmarkerRef.current = null;
+      toast.error("الموديل ده مش شغال على جهازك — رجّعنا للمعالج");
+      try {
+        localStorage.removeItem("mansitk-sign-delegate");
+      } catch {
+        /* تجاهل */
+      }
+      setDelegate("CPU");
+      landmarkerRef.current = await makeLm("CPU");
     }
   }
 
@@ -1365,11 +1435,13 @@ function SignPage() {
                     تحليل {rate.fps}/ث · {detectMs}ms
                   </span>
                   {delegate && (
-                    <span
+                    <button
+                      type="button"
+                      onClick={() => void switchDelegate(delegate === "GPU" ? "CPU" : "GPU")}
                       className={`rounded-full px-2 py-1 text-[10px] font-bold text-white ${delegate === "GPU" ? "bg-emerald-600/80" : "bg-amber-600/80"}`}
                     >
-                      {delegate}
-                    </span>
+                      {delegate} ⇄
+                    </button>
                   )}
                   {handProfile ? <span className="rounded-full bg-black/60 px-2 py-1 text-[10px] font-bold text-white">مسجّل ✓</span> : null}
                 </div>
