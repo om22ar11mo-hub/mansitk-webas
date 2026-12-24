@@ -263,6 +263,7 @@ function SignPage() {
   const [speakText, setSpeakText] = useState("");
   const [playing, setPlaying] = useState(-1);
   const [engineIssue, setEngineIssue] = useState(false);
+  const engineIssueRef = useRef(false);
   const [fp, setFp] = useState<FingerprintSet | null>(null);
   const fpRef = useRef<FingerprintSet | null>(null);
   const errCountRef = useRef(0);
@@ -273,6 +274,8 @@ function SignPage() {
   const delegateRef = useRef<"GPU" | "CPU" | "">("");
   const autoDowngradedRef = useRef(false);
   const framesCountRef = useRef(0);
+  // توقيت واحد تصاعدي لكل نداءات الموديل (حي + تحليل تسجيل) — MediaPipe بيرفض أي رجوع لورا
+  const tsRef = useRef(1000);
   const slowStreakRef = useRef(0);
   const gpuSlowStreakRef = useRef(0);
   const [simd, setSimd] = useState(false);
@@ -815,6 +818,11 @@ function SignPage() {
 
   // حلقة التحليل: بتحاول ٦٠ تحليل/ثانية، ولو الجهاز اتعب بترجع لـ٣٠ لوحدها.
   // النقاط بتعدّي على منعّم One Euro قبل الرسم والتصنيف — ناعم من غير تأخير.
+  const nextTs = () => {
+    tsRef.current += 33;
+    return tsRef.current;
+  };
+
   const detectLoop = useCallback(() => {
     const v = videoRef.current;
     const lm = landmarkerRef.current;
@@ -856,7 +864,13 @@ function SignPage() {
           }
         }
         usedCanvasRef.current = useCanvas && src !== v;
-        const res = lm.detectForVideo(src, now);
+        const res = lm.detectForVideo(src, nextTs());
+        // أي قراءة ناجحة بتصفّر عدّاد الأخطاء — البانر بيظهر بس لو الموديل واقف فعلًا
+        errCountRef.current = 0;
+        if (engineIssueRef.current) {
+          engineIssueRef.current = false;
+          setEngineIssue(false);
+        }
         const hands = res?.landmarks ?? [];
         if (addRecRef.current) addRecRef.current.frames += 1;
 
@@ -1093,7 +1107,10 @@ function SignPage() {
       } catch (e) {
         (window as any).__signErr = String(e).slice(0, 160);
         errCountRef.current += 1;
-        if (errCountRef.current === 12) setEngineIssue(true);
+        if (errCountRef.current >= 12 && !engineIssueRef.current) {
+          engineIssueRef.current = true;
+          setEngineIssue(true);
+        }
       } finally {
         // قياس تكلفة التحليل وضبط المعدل: سريع لو الجهاز قادر، ٣٠ لو بطيء
         const cost = performance.now() - t0;
@@ -1332,6 +1349,7 @@ function SignPage() {
           /* تجاهل */
         }
       }
+      tsRef.current = probeTs + 1000;
       (window as any).__signDelegate = pick;
       (window as any).__signProbe = {
         gpu: Number.isFinite(gpuMs) ? Math.round(gpuMs) : null,
@@ -1521,13 +1539,20 @@ function SignPage() {
   // ===== مسار التسجيل: بنسجّل ٢٫٥ ثانية فريمات، وبعدين بنحلّلهم واحد ورا التاني =====
   async function startRecordSign() {
     if (recBusyRef.current) return;
+    // لازم الكاميرا تكون شغالة — بنقفل وضع «الكاميرا مقفولة» ونطلب تشغيلها بزرار واضح
     if (!camOn) {
       lightModeRef.current = false;
       setLightMode(false);
-      await startCam();
+      toast.error("دوس «شغّل الكاميرا» الأول، وبعدها «سجّل الإشارة»");
+      return;
     }
     const v = videoRef.current;
     if (!v) return;
+    // بنستنى أول فريم حقيقي (currentTime > 0) قبل ما نسجّل — مش بس readyState
+    const waitStart = performance.now();
+    while (performance.now() - waitStart < 5000 && (v.readyState < 2 || !v.videoWidth || v.currentTime === 0)) {
+      await new Promise((r) => window.setTimeout(r, 100));
+    }
     recBusyRef.current = true;
     errCountRef.current = 0;
     recFramesRef.current = [];
@@ -1540,7 +1565,13 @@ function SignPage() {
     recTimerRef.current = window.setInterval(() => {
       const vid = videoRef.current;
       if (!vid || !sctx) return;
+      if (vid.readyState < 2 || !vid.videoWidth) return;
       sctx.drawImage(vid, 0, 0, 160, 120);
+      // فريم أسود = الكاميرا لسه ما جابتش صورة — بنعديه بدل ما نسجّل ضلمة
+      const probe = sctx.getImageData(0, 0, 160, 120).data;
+      let lum = 0;
+      for (let i = 0; i < probe.length; i += 400) lum += probe[i];
+      if (lum <= 0) return;
       const copy = document.createElement("canvas");
       copy.width = 160;
       copy.height = 120;
@@ -1561,19 +1592,26 @@ function SignPage() {
     setRecState((p) => ({ ...p, phase: "analyzing", total: frames.length, analyzed: 0 }));
     if (!lm || !frames.length) {
       recBusyRef.current = false;
-      setRecState((p) => ({ ...p, phase: "done", note: "التسجيل فاضي — جرّب تاني" }));
+      setRecState((p) => ({
+        ...p,
+        phase: "done",
+        note: camOn ? "التسجيل فاضي — جرّب تاني" : "الكاميرا مش شغالة — دوس «شغّل الكاميرا» الأول",
+      }));
+      (window as any).__signRec = { frames: frames.length, hands: 0, word: null, letter: null, camOn };
       return;
     }
     const tracker = new WordTracker();
     tracker.setClassifier((wordTrackerRef.current as unknown as { clf?: unknown })?.clf ?? null);
     tracker.addClasses(addedClassesRef.current);
 
-    // التوقيت لازم يبقى تصاعدي وآخر من توقيتات الحلقة الحية، وإلا الموديل بيرمي الفريمات
-    const base = performance.now() + 1000;
+    // التوقيت: بنكمّل من آخر توقيت في الحلقة الحية بفرق واضح، وبعدين بنرجّع العدّاد
+    // لآخر توقيت استخدمناه — كده مفيش رجوع لورا ولا تصادم
+    let ts = nextTs() + 2000;
     const pts: { x: number; y: number }[][] = [];
     for (let i = 0; i < frames.length; i += 1) {
       try {
-        const res = lm.detectForVideo(frames[i], base + i * 100);
+        const res = lm.detectForVideo(frames[i], ts);
+        ts += 100;
         const hand = res?.landmarks?.[0];
         if (hand && hand.length >= 21) {
           const p2 = hand.map((q: { x: number; y: number }) => ({ x: q.x, y: q.y }));
@@ -1586,6 +1624,7 @@ function SignPage() {
       if (i % 3 === 0) setRecState((p) => ({ ...p, analyzed: i + 1 }));
     }
     setRecState((p) => ({ ...p, analyzed: frames.length }));
+    tsRef.current = ts + 1000;
 
     const hit = tracker.tryClassify();
     let word: { ar: string; confidence: number } | null = null;
@@ -1624,7 +1663,19 @@ function SignPage() {
       letter,
       note: pts.length ? `${pts.length} فريم فيه إيد من ${frames.length}` : "ما شفتش إيد في التسجيل — جرّب تاني",
     });
-    (window as any).__signRec = { frames: frames.length, hands: pts.length, word, letter };
+    const f0 = frames[0];
+    let bright = -1;
+    try {
+      const c0 = f0.getContext("2d")?.getImageData(0, 0, f0.width, f0.height);
+      if (c0) {
+        let sum = 0;
+        for (let i = 0; i < c0.data.length; i += 4) sum += c0.data[i] + c0.data[i + 1] + c0.data[i + 2];
+        bright = Math.round(sum / (c0.data.length / 4) / 3);
+      }
+    } catch {
+      /* تجاهل */
+    }
+    (window as any).__signRec = { frames: frames.length, hands: pts.length, word, letter, bright };
   }
 
   async function startCam(nextFacing: "user" | "environment" = facing) {
