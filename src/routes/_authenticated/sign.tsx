@@ -182,7 +182,23 @@ function SignPage() {
   // الرسم بياخد آخر فريم خام على طول (من غير تنعيم) + توقّع سرعة بسيط
   const rawRef = useRef<{ pts: Pt[]; t: number; prev: Pt[] | null; prevT: number } | null>(null);
   const drawPosRef = useRef<Pt[] | null>(null);
-  const [meshMode, setMeshMode] = useState<"mesh" | "skeleton">("mesh");
+  const [meshMode, setMeshMode] = useState<"cloud" | "mesh" | "skeleton">("cloud");
+  const meshModeRef = useRef<"cloud" | "mesh" | "skeleton">("cloud");
+  const maskOkRef = useRef(false);
+  const noMaskFramesRef = useRef(0);
+  // سحابة النقط: بتتبني من ماسك الإيد مرة كل قراءة، وبتترسم كل فريم
+  const cloudCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cloudImgRef = useRef<ImageData | null>(null);
+  const schedRef = useRef<() => void>(() => {});
+  const frameNoRef = useRef(0);
+  const cloudRef = useRef<{
+    xs: Float32Array;
+    ys: Float32Array;
+    as: Float32Array;
+    n: number;
+    segs: Float32Array;
+    t: number;
+  } | null>(null);
 
   const [tab, setTab] = useState<"camera" | "speak">("camera");
   const [facing, setFacing] = useState<"user" | "environment">("user");
@@ -267,6 +283,300 @@ function SignPage() {
     calibRef.current = { until: performance.now() + CALIB_MS, frames: 0, ok: 0, samples: [] };
     setCalib({ state: "running", remaining: CALIB_MS, ok: false });
   }
+
+  // سحابة نقط: شبكة ٤٠×٤٠ نقطة جوه شكل الإيد (كف + صوابع)، والعمق من أقرب ٣ نقاط.
+  // الموديل اللي عندنا مش بيرجّع ماسك، فبنبني الشكل من هندسة الـ٢١ نقطة نفسها.
+  const buildCloud = (pts: Pt[], t: number, wantPoints = true, wantContour = true) => {
+    const prev = cloudRef.current;
+    if (!wantPoints && !wantContour && prev) {
+      cloudRef.current = { ...prev, t };
+      return;
+    }
+    const G = 56;
+    const xs = new Float32Array(G * G);
+    const ys = new Float32Array(G * G);
+    const as = new Float32Array(G * G);
+    let zmin = Infinity;
+    let zmax = -Infinity;
+    for (const p of pts) {
+      const z = p.z ?? 0;
+      if (z < zmin) zmin = z;
+      if (z > zmax) zmax = z;
+    }
+    const zr = Math.max(1e-6, zmax - zmin);
+
+    const polys: [number, number][][] = [];
+    polys.push([0, 1, 5, 9, 13, 17].map((i) => [pts[i].x, pts[i].y] as [number, number]));
+    for (const chain of [
+      [1, 2, 3, 4],
+      [5, 6, 7, 8],
+      [9, 10, 11, 12],
+      [13, 14, 15, 16],
+      [17, 18, 19, 20],
+    ]) {
+      const A = pts[chain[0]];
+      const B = pts[chain[1]];
+      const w = Math.max(0.012, Math.hypot(B.x - A.x, B.y - A.y) * 0.45);
+      for (let k = 0; k < chain.length - 1; k += 1) {
+        const a = pts[chain[k]];
+        const b = pts[chain[k + 1]];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len = Math.hypot(dx, dy) || 1e-6;
+        const nx = (-dy / len) * w;
+        const ny = (dx / len) * w;
+        polys.push([
+          [a.x + nx, a.y + ny],
+          [b.x + nx, b.y + ny],
+          [b.x - nx, b.y - ny],
+          [a.x - nx, a.y - ny],
+        ]);
+      }
+    }
+
+    const inside = (px: number, py: number) => {
+      for (const poly of polys) {
+        let hit = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const xi = poly[i][0];
+          const yi = poly[i][1];
+          const xj = poly[j][0];
+          const yj = poly[j][1];
+          if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) hit = !hit;
+        }
+        if (hit) return true;
+      }
+      return false;
+    };
+
+    // خريطة إشغال: بنمر على كل مضلع جوه الـbbox بتاعه بس (أرخص بكتير من فحص كل خلية)
+    const grid = new Uint8Array(G * G);
+    const insidePoly = (poly: [number, number][], px: number, py: number) => {
+      let hit = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i][0];
+        const yi = poly[i][1];
+        const xj = poly[j][0];
+        const yj = poly[j][1];
+        if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) hit = !hit;
+      }
+      return hit;
+    };
+    for (const poly of polys) {
+      let minX = 1;
+      let minY = 1;
+      let maxX = 0;
+      let maxY = 0;
+      for (const [x, y] of poly) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+      const gx0 = Math.max(0, Math.floor(minX * G) - 1);
+      const gx1 = Math.min(G - 1, Math.ceil(maxX * G) + 1);
+      const gy0 = Math.max(0, Math.floor(minY * G) - 1);
+      const gy1 = Math.min(G - 1, Math.ceil(maxY * G) + 1);
+      for (let gy = gy0; gy <= gy1; gy += 1) {
+        const v = (gy + 0.5) / G;
+        for (let gx = gx0; gx <= gx1; gx += 1) {
+          const u = (gx + 0.5) / G;
+          if (grid[gy * G + gx]) continue;
+          if (insidePoly(poly, u, v)) grid[gy * G + gx] = 1;
+        }
+      }
+    }
+    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= G || y >= G ? 0 : grid[y * G + x]);
+    const segsArr: number[] = [];
+    const px = (i: number) => (i + 0.5) / G;
+    for (let y = -1; wantContour && y < G; y += 1) {
+      for (let x = -1; x < G; x += 1) {
+        const a = at(x, y);
+        const b = at(x + 1, y);
+        const c = at(x + 1, y + 1);
+        const d = at(x, y + 1);
+        const idx = a * 8 + b * 4 + c * 2 + d;
+        if (idx === 0 || idx === 15) continue;
+        const top: [number, number] = [(px(x) + px(x + 1)) / 2, px(y)];
+        const bottom: [number, number] = [(px(x) + px(x + 1)) / 2, px(y + 1)];
+        const left: [number, number] = [px(x), (px(y) + px(y + 1)) / 2];
+        const right: [number, number] = [px(x + 1), (px(y) + px(y + 1)) / 2];
+        const push = (p: [number, number], q: [number, number]) => segsArr.push(p[0], p[1], q[0], q[1]);
+        switch (idx) {
+          case 1: case 14: push(left, bottom); break;
+          case 2: case 13: push(bottom, right); break;
+          case 3: case 12: push(left, right); break;
+          case 4: case 11: push(top, right); break;
+          case 6: case 9: push(top, bottom); break;
+          case 7: case 8: push(left, top); break;
+          case 5: push(left, top); push(bottom, right); break;
+          case 10: push(top, right); push(left, bottom); break;
+          default: break;
+        }
+      }
+    }
+
+    if (!wantPoints && prev) {
+      cloudRef.current = {
+        xs: prev.xs,
+        ys: prev.ys,
+        as: prev.as,
+        n: prev.n,
+        segs: wantContour ? new Float32Array(segsArr) : prev.segs,
+        t,
+      };
+      return;
+    }
+    let n = 0;
+    for (let gy = 0; gy < G; gy += 1) {
+      const v = (gy + 0.5) / G;
+      for (let gx = 0; gx < G; gx += 1) {
+        const u = (gx + 0.5) / G;
+        if (!grid[gy * G + gx]) continue;
+        let b1 = Infinity, b2 = Infinity, b3 = Infinity, i1 = -1, i2 = -1, i3 = -1;
+        for (let i = 0; i < pts.length; i += 1) {
+          const dx = pts[i].x - u;
+          const dy = pts[i].y - v;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < b1) {
+            b3 = b2; i3 = i2; b2 = b1; i2 = i1; b1 = d2; i1 = i;
+          } else if (d2 < b2) {
+            b3 = b2; i3 = i2; b2 = d2; i2 = i;
+          } else if (d2 < b3) {
+            b3 = d2; i3 = i;
+          }
+        }
+        let wsum = 0;
+        let zsum = 0;
+        for (const [idx, d2] of [
+          [i1, b1],
+          [i2, b2],
+          [i3, b3],
+        ] as [number, number][]) {
+          if (idx < 0) continue;
+          const w = 1 / Math.max(1e-6, Math.sqrt(d2));
+          wsum += w;
+          zsum += w * (pts[idx].z ?? 0);
+        }
+        const zn = wsum > 0 ? (zsum / wsum - zmin) / zr : 0.5;
+        xs[n] = u;
+        ys[n] = v;
+        as[n] = Math.max(0.18, Math.min(0.55, 0.5 - zn * 0.3));
+        n += 1;
+      }
+    }
+    cloudRef.current = {
+      xs,
+      ys,
+      as,
+      n,
+      segs: wantContour ? new Float32Array(segsArr) : (prev?.segs ?? new Float32Array(0)),
+      t,
+    };
+  };
+
+  const drawCloud = (
+    ctx: CanvasRenderingContext2D,
+    cloud: { xs: Float32Array; ys: Float32Array; as: Float32Array; n: number; segs: Float32Array },
+    pts: Pt[],
+    W: number,
+    H: number,
+  ) => {
+    const CONN = [
+      [0, 1], [1, 2], [2, 3], [3, 4],
+      [0, 5], [5, 6], [6, 7], [7, 8],
+      [5, 9], [9, 10], [10, 11], [11, 12],
+      [9, 13], [13, 14], [14, 15], [15, 16],
+      [13, 17], [17, 18], [18, 19], [19, 20], [0, 17],
+    ];
+    ctx.strokeStyle = "rgba(140,225,255,0.28)";
+    ctx.lineWidth = Math.max(1, W / 460);
+    ctx.beginPath();
+    for (const [a, b] of CONN) {
+      ctx.moveTo(pts[a].x * W, pts[a].y * H);
+      ctx.lineTo(pts[b].x * W, pts[b].y * H);
+    }
+    ctx.stroke();
+
+    const img = cloudImgRef.current;
+    if (img && img.width === W && img.height === H) {
+      const buf = img.data;
+      buf.fill(0);
+      for (let i = 0; i < cloud.n; i += 1) {
+        const x = (cloud.xs[i] * W) | 0;
+        const y = (cloud.ys[i] * H) | 0;
+        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        const a = (cloud.as[i] * 255) | 0;
+        const o = (y * W + x) * 4;
+        buf[o] = 214;
+        buf[o + 1] = 246;
+        buf[o + 2] = 255;
+        buf[o + 3] = a;
+        if (x + 1 < W) {
+          const o2 = o + 4;
+          buf[o2] = 214;
+          buf[o2 + 1] = 246;
+          buf[o2 + 2] = 255;
+          buf[o2 + 3] = a;
+        }
+        if (y + 1 < H) {
+          const o3 = o + W * 4;
+          buf[o3] = 214;
+          buf[o3 + 1] = 246;
+          buf[o3 + 2] = 255;
+          buf[o3 + 3] = a;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    // الكنتور: توهّج بخطوط متعددة بدل shadowBlur (أسرع بكتير على المعالج)
+    const segs = cloud.segs;
+    if (segs.length) {
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      for (let i = 0; i < segs.length; i += 4) {
+        ctx.moveTo(segs[i] * W, segs[i + 1] * H);
+        ctx.lineTo(segs[i + 2] * W, segs[i + 3] * H);
+      }
+      const glow: [number, string][] = [
+        [W / 60, "rgba(95,228,255,0.16)"],
+        [W / 190, "rgba(150,245,255,0.45)"],
+        [Math.max(1.4, W / 320), "rgba(245,255,255,0.95)"],
+      ];
+      for (const [lw, color] of glow) {
+        ctx.lineWidth = lw;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+      }
+    }
+
+    const tipR = Math.max(2.6, W / 130);
+    const dot = (x: number, y: number, r: number, rgb: string) => {
+      for (const [k, a] of [
+        [2.6, 0.12],
+        [1.7, 0.25],
+        [1, 0.95],
+      ] as [number, number][]) {
+        ctx.fillStyle = `rgba(${rgb},${a})`;
+        ctx.beginPath();
+        ctx.arc(x, y, r * k, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+    for (const i of [4, 8, 12, 16, 20]) dot(pts[i].x * W, pts[i].y * H, tipR, "255,140,205");
+    const cx = [5, 9, 13, 17].reduce((a, i) => a + pts[i].x, 0) / 4;
+    const cy = [5, 9, 13, 17].reduce((a, i) => a + pts[i].y, 0) / 4;
+    dot(cx * W, cy * H, tipR * 1.1, "255,175,70");
+    ctx.fillStyle = "rgba(190,235,255,0.55)";
+    for (let i = 0; i < 21; i += 1) {
+      if ([4, 8, 12, 16, 20].includes(i)) continue;
+      ctx.beginPath();
+      ctx.arc(pts[i].x * W, pts[i].y * H, Math.max(1.4, W / 320), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
 
   // رسم الإيد على canvas: شبكة مثلثات مغطّية (أو هيكل خطوط لو المستخدم اختار)
   const drawHand = (ctx: CanvasRenderingContext2D, pts: Pt[], W: number, H: number, mode: "mesh" | "skeleton") => {
@@ -356,7 +666,29 @@ function SignPage() {
               }))
             : target.map((p) => ({ ...p }));
         drawPosRef.current = drawn;
-        drawHand(ctx, drawn, W, H, meshMode);
+        if (meshMode === "cloud") {
+          const cloud = cloudRef.current;
+          if (cloud && performance.now() - cloud.t < 450 && cloud.n > 0) {
+            const small = cloudCanvasRef.current ?? (cloudCanvasRef.current = document.createElement("canvas"));
+            const SW = 240;
+            const SH = Math.round((SW * H) / W);
+            if (small.width !== SW || small.height !== SH) {
+              small.width = SW;
+              small.height = SH;
+            }
+            const sctx = small.getContext("2d");
+            if (sctx) {
+              if (!cloudImgRef.current || cloudImgRef.current.width !== SW || cloudImgRef.current.height !== SH) {
+                cloudImgRef.current = sctx.createImageData(SW, SH);
+              }
+              sctx.clearRect(0, 0, SW, SH);
+              drawCloud(sctx, cloud, drawn, SW, SH);
+              ctx.drawImage(small, 0, 0, W, H);
+            }
+          }
+        } else {
+          drawHand(ctx, drawn, W, H, meshMode);
+        }
       } else if (drawPosRef.current) {
         drawPosRef.current = null;
       }
@@ -371,7 +703,7 @@ function SignPage() {
     const v = videoRef.current;
     const lm = landmarkerRef.current;
     if (!v || !lm) {
-      rafRef.current = requestAnimationFrame(detectLoop);
+      schedRef.current();
       return;
     }
     const gate = performance.now();
@@ -399,6 +731,13 @@ function SignPage() {
           };
           const filtered = smootherRef.current.smooth(raw, now) as Pt[];
           targetRef.current = filtered;
+          // سحابة النقط: النقط كل ٣ قراءات، والكنتور كل قرايتين — أخف على المعالج
+          if (meshModeRef.current === "cloud") {
+            frameNoRef.current += 1;
+            const wantPoints = frameNoRef.current % 3 === 1;
+            const wantContour = frameNoRef.current % 2 === 1;
+            buildCloud(filtered, now, wantPoints, wantContour);
+          }
           lastSeenAtRef.current = performance.now();
           if (lastSeenRef.current !== true) {
             lastSeenRef.current = true;
@@ -497,7 +836,7 @@ function SignPage() {
                 holdRef.current = { code: "", since: 0, fired: false };
                 setProgress(0);
                 busyDetectRef.current = false;
-                rafRef.current = requestAnimationFrame(detectLoop);
+                schedRef.current();
                 return;
               }
             }
@@ -539,6 +878,7 @@ function SignPage() {
             setLive(null);
             setProgress(0);
             smootherRef.current.reset();
+            cloudRef.current = null;
           }
           holdRef.current = { code: "", since: 0, fired: false };
           trailRef.current = [];
@@ -574,12 +914,30 @@ function SignPage() {
           interval: Math.round(detectIntervalRef.current),
           cost: Math.round(detectCostRef.current),
           profile: Boolean(handProfileRef.current),
+          cloud: cloudRef.current?.n ?? 0,
+          mask: maskOkRef.current,
         };
       }
     }
-    rafRef.current = requestAnimationFrame(detectLoop);
+    schedRef.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speak]);
+
+  // الجدولة: requestVideoFrameCallback لو متاح (فريم واحد لكل معالجة)، وإلا rAF
+  useEffect(() => {
+    schedRef.current = () => {
+      const v = videoRef.current;
+      if (v && typeof (v as any).requestVideoFrameCallback === "function") {
+        (v as any).requestVideoFrameCallback(() => detectLoopRef.current());
+      } else {
+        rafRef.current = requestAnimationFrame(() => detectLoopRef.current());
+      }
+    };
+  }, []);
+  const detectLoopRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    detectLoopRef.current = detectLoop;
+  }, [detectLoop]);
 
   async function ensureModel() {
     if (landmarkerRef.current) return true;
@@ -596,13 +954,51 @@ function SignPage() {
         minHandPresenceConfidence: 0.4,
         minTrackingConfidence: 0.4,
       };
-      // المعالج (CPU) أضمن من GPU: بيشتغل على أي موبايل وأي متصفح.
-      // جرّبنا GPU في بيئة اختبار برمجية (SwiftShader) وكان أبطأ كتير، فسبناه.
-      landmarkerRef.current = await vision.HandLandmarker.createFromOptions(fileset, {
-        ...opts,
-        baseOptions: { modelAssetPath: "/mediapipe/hand_landmarker.task", delegate: "CPU" },
-      });
-      (window as any).__signDelegate = "CPU";
+      // بنجرّب GPU الأول (أسرع بكتير على موبايل حقيقي)، وبنقيس ٣ قراءات:
+      // لو طلع بطيء (زي بيئة رسم برمجي) بنرجع للمعالج تلقائيًا.
+      const make = (delegate: "GPU" | "CPU") =>
+        vision.HandLandmarker.createFromOptions(fileset, {
+          ...opts,
+          baseOptions: { modelAssetPath: "/mediapipe/hand_landmarker.task", delegate },
+        });
+      const probe = async (lm: any) => {
+        try {
+          const c = document.createElement("canvas");
+          c.width = 224;
+          c.height = 224;
+          const ctx = c.getContext("2d");
+          if (ctx) {
+            ctx.fillStyle = "#888";
+            ctx.fillRect(0, 0, 224, 224);
+          }
+          const t0 = performance.now();
+          for (let i = 0; i < 3; i += 1) lm.detect(c);
+          return (performance.now() - t0) / 3;
+        } catch {
+          return Infinity;
+        }
+      };
+      let chosen: "GPU" | "CPU" = "CPU";
+      try {
+        const gpuLm = await make("GPU");
+        const ms = await probe(gpuLm);
+        if (ms < 80) {
+          landmarkerRef.current = gpuLm;
+          chosen = "GPU";
+        } else {
+          try {
+            gpuLm.close?.();
+          } catch {
+            /* تجاهل */
+          }
+        }
+      } catch {
+        /* مفيش GPU — هنكمل بالمعالج */
+      }
+      if (!landmarkerRef.current) {
+        landmarkerRef.current = await make("CPU");
+      }
+      (window as any).__signDelegate = chosen;
       return true;
     } catch (e) {
       toast.error("تعذّر تحميل محرّك تحليل الإيد — تأكد إن النت شغال وجرّب تاني");
@@ -630,7 +1026,7 @@ function SignPage() {
           // بنرسم على ٤٨٠ عرض بالكتير — نفس الشكل بجزء من تكلفة الرسم
           const vw = v.videoWidth || 640;
           const vh = v.videoHeight || 480;
-          const w = Math.min(480, vw);
+          const w = Math.min(400, vw);
           canvas.width = w;
           canvas.height = Math.round((w * vh) / vw);
         }
@@ -685,11 +1081,15 @@ function SignPage() {
     };
   }, []);
 
+  useEffect(() => {
+    meshModeRef.current = meshMode;
+  }, [meshMode]);
+
   // معايير الإيد اللي اتسجلت قبل كده + قائمة إشارات الكلمات
   useEffect(() => {
     try {
       const m = localStorage.getItem("mansitk-sign-mesh");
-      if (m === "skeleton" || m === "mesh") setMeshMode(m);
+      if (m === "skeleton" || m === "mesh" || m === "cloud") setMeshMode(m);
     } catch {
       /* التخزين مش متاح */
     }
@@ -846,7 +1246,8 @@ function SignPage() {
             <div className="mb-2 flex gap-2">
               {(
                 [
-                  { id: "mesh", label: "شبكة كاملة" },
+                  { id: "cloud", label: "سحابة نقط" },
+                  { id: "mesh", label: "شبكة" },
                   { id: "skeleton", label: "هيكل" },
                 ] as const
               ).map((m) => (
