@@ -9,8 +9,19 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Camera, CameraOff, Copy, Eraser, Loader2, Play, ScanLine, SwitchCamera, Volume2 } from "lucide-react";
 import { classify, normalizeHand, type FingerprintSet } from "@/lib/sign-knn";
-import { addPersonal, clearPersonal, countByLetter, loadPersonal, type PersonalProto } from "@/lib/sign-personal";
-import { loadWordClassifier, WordTracker, wordIsConfident, wordMeta, type WordHit } from "@/lib/sign-dtw";
+import {
+  addLocalWord,
+  addPersonal,
+  clearPersonal,
+  countByLetter,
+  loadLocalWords,
+  loadPersonal,
+  markLocalWordUploaded,
+  type LocalWord,
+  type PersonalProto,
+} from "@/lib/sign-personal";
+import { supabase } from "@/integrations/supabase/client";
+import { buildSequence, loadWordClassifier, WordTracker, wordIsConfident, wordMeta, type WordHit } from "@/lib/sign-dtw";
 import { HandSmoother, jitterScore, type Pt3 } from "@/lib/one-euro";
 import { suggestWord, type Suggestion } from "@/lib/word-suggest";
 
@@ -56,6 +67,10 @@ const DETECT_SLOW_AT_MS = 26; // متوسط تكلفة التحليل اللي �
 const CALIB_MS = 5000; // مدة تسجيل الحرف الواحد
 // الحروف الأكثر استخدامًا والأقل لبس — معايرة شخصية في دقيقة
 const CALIB_LETTERS = ["ا", "ب", "س", "ش", "م", "ن", "ل", "و"];
+// «أضف إشارة»: ٥ تسجيلات × ٥ ثواني، ومقبول بس لو الإيد اتعرّف عليها في ٨٠٪ من الفريمات
+const ADD_TAKES = 5;
+const ADD_TAKE_MS = 5000;
+const ADD_MIN_HAND_RATIO = 0.8;
 const HAND_PROFILE_KEY = "mansitk-sign-hand";
 
 // صورة الحرف الحقيقية من مجموعة الأبجدية
@@ -255,8 +270,28 @@ function SignPage() {
   const delegateRef = useRef<"GPU" | "CPU" | "">("");
   const autoDowngradedRef = useRef(false);
   const framesCountRef = useRef(0);
+  const slowStreakRef = useRef(0);
+  const gpuSlowStreakRef = useRef(0);
   const [simd, setSimd] = useState(false);
   const [lightMode, setLightMode] = useState(false);
+  const addRecRef = useRef<{
+    word: string;
+    take: number;
+    until: number;
+    frames: number;
+    okFrames: number;
+    pts: { x: number; y: number }[][];
+  } | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [addWordText, setAddWordText] = useState("");
+  const [addProg, setAddProg] = useState<{ running: boolean; take: number; left: number; word: string }>({
+    running: false,
+    take: 0,
+    left: 0,
+    word: "",
+  });
+  const [localWords, setLocalWords] = useState<LocalWord[]>([]);
+  const [approvedWords, setApprovedWords] = useState<string[]>([]);
   const lightModeRef = useRef(false);
   const detectMsRef = useRef(0);
   const drawMsRef = useRef(0);
@@ -798,6 +833,7 @@ function SignPage() {
         usedCanvasRef.current = useCanvas && src !== v;
         const res = lm.detectForVideo(src, now);
         const hands = res?.landmarks ?? [];
+        if (addRecRef.current) addRecRef.current.frames += 1;
 
         if (hands.length > 0) {
           // تنعيم One Euro لكل نقطة من الـ٢١
@@ -819,6 +855,11 @@ function SignPage() {
             if (frameNoRef.current % 3 === 1) buildCloud(filtered, now, true, true);
             else if (cloudRef.current) cloudRef.current.t = now;
           }
+          // تسجيل «أضف إشارة»: بنجمع نقاط الإيد في نافذة التسجيل
+          const ar = addRecRef.current;
+          if (ar && ar.pts.length < 40) ar.pts.push(filtered.map((p) => ({ x: p.x, y: p.y })));
+          if (ar) ar.okFrames += 1;
+
           // مصنّف الكلمات: آخر ٢٤ فريم — لو الإيد بتتحرك بنجرّب الكلمات
           const wt = wordTrackerRef.current;
           if (wt?.ready) {
@@ -1032,17 +1073,22 @@ function SignPage() {
         // قياس تكلفة التحليل وضبط المعدل: سريع لو الجهاز قادر، ٣٠ لو بطيء
         const cost = performance.now() - t0;
         framesCountRef.current += 1;
-        // حرس التشغيل: لو GPU بطيء في الواقع (مش بس في البنشمارك) بنقفل عليه فورًا
-        if (framesCountRef.current >= 3 && !lightModeRef.current) {
-          const avg = detectCostRef.current || cost;
-          if (delegateRef.current === "GPU" && avg > 100) {
-            void downgradeToCpu("gpu-slow-runtime");
-          } else if (delegateRef.current === "CPU" && framesCountRef.current >= 6 && avg > 150) {
-            // الجهاز مش قادر على الكاميرا خالص — بنطلع من وضع الكاميرا بوضوح
-            lightModeRef.current = true;
-            setLightMode(true);
-            stopCam(false);
-            toast.error("جهازك مش سريع كفاية للكاميرا — استخدم التعلّم والصور");
+        // حرس التشغيل: بنحكم بعد ما نسخّن (أول ٦ قراءات بتشيل بناء الموديل والـshader)
+        // وبنطلب سلسلة قراءات بطيئة متتالية — مش قراءة واحدة عابرة
+        if (framesCountRef.current > 6 && !lightModeRef.current) {
+          if (delegateRef.current === "GPU") {
+            gpuSlowStreakRef.current = cost > 100 ? gpuSlowStreakRef.current + 1 : 0;
+            if (gpuSlowStreakRef.current >= 3) void downgradeToCpu("gpu-slow-runtime");
+          } else if (delegateRef.current === "CPU" && !addRecRef.current) {
+            slowStreakRef.current = cost > 220 ? slowStreakRef.current + 1 : 0;
+            if (slowStreakRef.current >= 6) {
+              // الجهاز مش قادر على الكاميرا خالص — بنطلع من وضع الكاميرا بوضوح
+              lightModeRef.current = true;
+              setLightMode(true);
+              stopCam(false);
+              toast.error("جهازك مش سريع كفاية للكاميرا — استخدم التعلّم والصور");
+              slowStreakRef.current = 0;
+            }
           }
         }
         if (!inputModeRef.current) {
@@ -1074,6 +1120,8 @@ function SignPage() {
         detectIntervalRef.current =
           c > 60 ? Math.min(200, Math.max(100, Math.round(c * 1.1))) : Math.max(16, Math.round(c * 1.1));
         busyDetectRef.current = false;
+        const arRec = addRecRef.current;
+        if (arRec && performance.now() >= arRec.until) void finishAddTake();
         rateTickRef.current += 1;
         const win = rateWinRef.current;
         if (!win.t) win.t = now;
@@ -1081,6 +1129,10 @@ function SignPage() {
         if (now - win.t >= 1000) {
           const measured = Math.round((win.frames * 1000) / (now - win.t));
           setDetectMs(Math.round(detectCostRef.current));
+          if (addRecRef.current) {
+            const a = addRecRef.current;
+            setAddProg({ running: true, take: a.take, left: Math.max(0, a.until - performance.now()), word: a.word });
+          }
           setRate((prev) => ({
             fps: prev.fps ? Math.round(prev.fps * 0.5 + measured * 0.5) : measured,
             interval: Math.round(detectIntervalRef.current),
@@ -1307,6 +1359,90 @@ function SignPage() {
     }
   }
 
+  // ===== «أضف إشارة»: تسجيل كلمة جديدة من المستخدم =====
+  async function refreshWords() {
+    const local = await loadLocalWords();
+    setLocalWords(local);
+    try {
+      const { data, error } = await supabase
+        .from("sign_prototypes")
+        .select("word")
+        .eq("status", "approved")
+        .limit(2000);
+      if (!error && data) setApprovedWords([...new Set((data as { word: string }[]).map((r) => r.word))]);
+    } catch {
+      /* الجدول لسه مش موجود — بنكمل بالمحلي */
+    }
+  }
+
+  async function uploadWord(word: string, sequence: number[][]) {
+    try {
+      const { data } = await supabase.auth.getUser();
+      const uid = data?.user?.id;
+      if (!uid) return false;
+      const { error } = await supabase
+        .from("sign_prototypes")
+        .insert({ word, sequence, frames: sequence.length, dim: 42, created_by: uid });
+      return !error;
+    } catch {
+      return false;
+    }
+  }
+
+  function startAddWord() {
+    const w = addWordText.trim();
+    if (!w) {
+      toast.error("اكتب الكلمة الأول");
+      return;
+    }
+    if (!camOn) {
+      toast.error("شغّل الكاميرا الأول");
+      return;
+    }
+    addRecRef.current = { word: w, take: 1, until: performance.now() + ADD_TAKE_MS, frames: 0, okFrames: 0, pts: [] };
+    setAddProg({ running: true, take: 1, left: ADD_TAKE_MS, word: w });
+    toast.message(`سجّل «${w}» — التسجيل ١ من ${ADD_TAKES}`);
+  }
+
+  async function finishAddTake() {
+    const ar = addRecRef.current;
+    if (!ar) return;
+    addRecRef.current = null;
+    const ratio = ar.frames ? ar.okFrames / ar.frames : 0;
+    if (ratio < ADD_MIN_HAND_RATIO || ar.pts.length < 12) {
+      setAddProg({ running: false, take: ar.take, left: 0, word: ar.word });
+      toast.error(`مرفوض — الإيد اتعرّف عليها في ${Math.round(ratio * 100)}٪ من الفريمات، والمطلوب ٨٠٪`);
+      return;
+    }
+    const v = videoRef.current;
+    const seq = await buildSequence(ar.pts, v?.videoWidth || 640, v?.videoHeight || 480);
+    if (!seq) {
+      setAddProg({ running: false, take: ar.take, left: 0, word: ar.word });
+      toast.error("التسجيل مش واضح — جرّب تاني");
+      return;
+    }
+    const id = await addLocalWord(ar.word, seq, seq.length);
+    const uploaded = await uploadWord(ar.word, seq);
+    if (uploaded && id) await markLocalWordUploaded(id);
+    await refreshWords();
+    if (ar.take < ADD_TAKES) {
+      addRecRef.current = {
+        word: ar.word,
+        take: ar.take + 1,
+        until: performance.now() + ADD_TAKE_MS,
+        frames: 0,
+        okFrames: 0,
+        pts: [],
+      };
+      setAddProg({ running: true, take: ar.take + 1, left: ADD_TAKE_MS, word: ar.word });
+      toast.message(`تمام ✓ — التسجيل ${ar.take + 1} من ${ADD_TAKES}`);
+    } else {
+      setAddProg({ running: false, take: ADD_TAKES, left: 0, word: ar.word });
+      setAddWordText("");
+      toast.success(`اتضافت «${ar.word}» — ${ADD_TAKES} تسجيلات${uploaded ? " واترفعت" : " ومحفوظة على جهازك"}`);
+    }
+  }
+
   // GPU اتطلع بطيء في التشغيل الفعلي → نقفل عليه للجلسة كلها ونكمل CPU، ومش بنجربه تاني
   async function downgradeToCpu(reason: string) {
     if (autoDowngradedRef.current) return;
@@ -1382,6 +1518,11 @@ function SignPage() {
     setCamOn(false);
     rawRef.current = null;
     drawPosRef.current = null;
+    if (addRecRef.current) {
+      addRecRef.current = null;
+      setAddProg({ running: false, take: 0, left: 0, word: "" });
+      toast.error("اتلغى التسجيل لأن الكاميرا اتقفلت");
+    }
     if (clearState) {
       setHandSeen(false);
       setLive(null);
@@ -1442,6 +1583,12 @@ function SignPage() {
       alive = false;
       window.clearTimeout(t);
     };
+  }, []);
+
+  // الكلمات المتاحة (الداتاسيت + المضافة المعتمدة) — بتتحمّل مع الصفحة
+  useEffect(() => {
+    void refreshWords();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // بصمات المستخدم الشخصية (IndexedDB على الجهاز)
@@ -1560,6 +1707,16 @@ function SignPage() {
     (window as any).__signWords = () => wordSignsRef.current;
     (window as any).__signCommit = (w: string) => commitWord(w);
     (window as any).__signPending = () => setPendingLetter("ظط");
+    (window as any).__signAdd = () => {
+      const a = addRecRef.current;
+      return {
+        rec: a ? { word: a.word, take: a.take, frames: a.frames, okFrames: a.okFrames, pts: a.pts.length, until: a.until } : null,
+        cam: camOn,
+        light: lightModeRef.current,
+        cost: Math.round(detectCostRef.current),
+        frames: framesCountRef.current,
+      };
+    };
     (window as any).__signLight = () => {
       lightModeRef.current = true;
       setLightMode(true);
@@ -1809,6 +1966,61 @@ function SignPage() {
                 <p className="text-[11px] text-muted-foreground">الكلمة دي بتتعمل بإشارة واحدة مش حرف حرف</p>
               </div>
             )}
+
+            <div className="mb-2 rounded-2xl bg-card p-3 shadow-card">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-muted-foreground">
+                  الكلمات المتاحة ({15 + approvedWords.length + new Set(localWords.map((w) => w.word)).size})
+                </p>
+                <button
+                  type="button"
+                  className="rounded-xl bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground"
+                  onClick={() => setAddOpen((v) => !v)}
+                >
+                  {addOpen ? "اقفل" : "أضف إشارة"}
+                </button>
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                ١٥ كلمة من الداتاسيت + {new Set(localWords.map((w) => w.word)).size} منك
+                {approvedWords.length ? ` + ${approvedWords.length} معتمدة من المنصة` : ""}
+              </p>
+
+              {addOpen && (
+                <div className="mt-2 rounded-xl bg-muted/40 p-2">
+                  <label className="text-[11px] font-bold text-muted-foreground">الكلمة (عربي)</label>
+                  <input
+                    value={addWordText}
+                    onChange={(e) => setAddWordText(e.target.value)}
+                    placeholder="مثال: صباح الخير"
+                    disabled={addProg.running}
+                    className="mt-1 w-full rounded-lg border border-input bg-background px-2 py-2 text-sm"
+                  />
+                  <div className="mt-2 flex items-center gap-2">
+                    <Button size="sm" className="min-h-9" onClick={startAddWord} disabled={addProg.running || !camOn}>
+                      <ScanLine className="size-4" />
+                      {addProg.running ? "بيسجّل…" : `سجّل (${ADD_TAKES} مرات)`}
+                    </Button>
+                    {addProg.running && (
+                      <span className="text-[11px] font-bold text-primary">
+                        تسجيل {addProg.take}/{ADD_TAKES} · {Math.ceil(addProg.left / 1000)}ث
+                      </span>
+                    )}
+                  </div>
+                  {addProg.running && (
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full bg-primary transition-[width] duration-150"
+                        style={{ width: `${Math.round((1 - addProg.left / ADD_TAKE_MS) * 100)}%` }}
+                      />
+                    </div>
+                  )}
+                  <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+                    كل تسجيل ٥ ثواني. بنرفض التسجيل لو الإيد مش متعرّف عليها في ٨٠٪ من الفريمات. الكلمة بتظهرلك انت بس لحد ما
+                    تتوافق (٣ مستخدمين أو الأدمن).
+                  </p>
+                </div>
+              )}
+            </div>
 
             {wordGuess && (
               <div className="mb-2 rounded-2xl border-2 border-primary/40 bg-card p-3 shadow-card">

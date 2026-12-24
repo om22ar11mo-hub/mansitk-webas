@@ -139,6 +139,36 @@ export class WordTracker {
   }
 }
 
+// بناء تسلسل من فريمات خام (نقاط ٢١ بإحداثيات ٠..١) بنفس تطبيع المصنّف بالحرف.
+// بنستخدم نفس دوال المصنّف (normalizeFrame/resample) عشان مفيش نسختين من الرياضيات.
+export async function buildSequence(
+  frames: { x: number; y: number }[][],
+  W: number,
+  H: number,
+): Promise<number[][] | null> {
+  const clf = await loadWordClassifier();
+  const mod = await import(/* @vite-ignore */ "/arsl_words15_classifier.mjs");
+  const C = (mod as { ArSLClassifier?: { normalizeFrame: Function; resample: Function } }).ArSLClassifier;
+  if (!C || frames.length < 8) return null;
+  const norm: Float32Array[] = [];
+  for (const f of frames) {
+    // normalizeFrame بياخد [x, y] مش {x, y}
+    const arr = f.map((p) => [p.x, p.y]);
+    const n = C.normalizeFrame(arr, W, H, true) as Float32Array | null;
+    if (n) norm.push(n);
+  }
+  if (norm.length < 8) return null;
+  const flat = C.resample(norm, WORD_FRAMES) as Float32Array;
+  const out: number[][] = [];
+  for (let t = 0; t < WORD_FRAMES; t += 1) {
+    const row: number[] = [];
+    for (let d = 0; d < 42; d += 1) row.push(Math.round(flat[t * 42 + d] * 10000) / 10000);
+    out.push(row);
+  }
+  void clf;
+  return out;
+}
+
 // العتبات اللي الرقم الرسمي بيقولها: ثقة ≥ ٠.٣٥ وفريمات ≥ ١٢
 export function wordIsConfident(hit: WordHit | null): boolean {
   return Boolean(hit && hit.confidence >= 0.35 && hit.frames >= 12);
