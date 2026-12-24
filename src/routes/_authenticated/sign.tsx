@@ -47,8 +47,8 @@ function LetterVisual({ letter, file, size }: { letter: string; file?: string; s
     // لو الصورة ما حمّلتش: الحرف نفسه بشكل نضيف بدل نص بديل مقطوع
     return (
       <span
-        className="flex items-center justify-center rounded-xl bg-white font-bold text-foreground"
-        style={{ width: size, height: size, fontSize: Math.max(14, Math.round(size * 0.5)) }}
+        className="flex items-center justify-center rounded-xl bg-white font-bold"
+        style={{ width: size, height: size, fontSize: Math.max(14, Math.round(size * 0.5)), color: "#0f172a" }}
         aria-label={`إشارة حرف ${letter}`}
       >
         {letter}
