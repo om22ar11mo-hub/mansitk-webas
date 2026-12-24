@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Camera, CameraOff, Copy, Eraser, Loader2, Play, ScanLine, SwitchCamera, Volume2 } from "lucide-react";
 import { classify, normalizeHand, type FingerprintSet } from "@/lib/sign-knn";
 import { addPersonal, clearPersonal, countByLetter, loadPersonal, type PersonalProto } from "@/lib/sign-personal";
+import { loadWordClassifier, WordTracker, wordIsConfident, wordMeta, type WordHit } from "@/lib/sign-dtw";
 import { HandSmoother, jitterScore, type Pt3 } from "@/lib/one-euro";
 import { suggestWord, type Suggestion } from "@/lib/word-suggest";
 
@@ -183,6 +184,9 @@ function SignPage() {
   const calibRef = useRef<{ until: number; frames: number; ok: number; samples: Pt3[][] } | null>(null);
   const calibLetterRef = useRef(0);
   const personalRef = useRef<PersonalProto[]>([]);
+  const wordTrackerRef = useRef<WordTracker | null>(null);
+  const wordGuessRef = useRef(false);
+  const lastWordTryRef = useRef(0);
   const handProfileRef = useRef<HandProfile | null>(null);
   const rateTickRef = useRef(0);
   const rateWinRef = useRef({ t: 0, frames: 0 });
@@ -257,6 +261,7 @@ function SignPage() {
   });
   const [handProfile, setHandProfile] = useState<HandProfile | null>(null);
   const [personalCounts, setPersonalCounts] = useState<Record<string, number>>({});
+  const [wordGuess, setWordGuess] = useState<WordHit | null>(null);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [wordSigns, setWordSigns] = useState<WordSignSet | null>(null);
   // ظ وط شكلهم واحد في الـlandmarks: بنسأل المستخدم يختار بدل ما نخمّن
@@ -808,6 +813,30 @@ function SignPage() {
             if (frameNoRef.current % 3 === 1) buildCloud(filtered, now, true, true);
             else if (cloudRef.current) cloudRef.current.t = now;
           }
+          // مصنّف الكلمات: آخر ٢٤ فريم — لو الإيد بتتحرك بنجرّب الكلمات
+          const wt = wordTrackerRef.current;
+          if (wt?.ready) {
+            wt.push(filtered, v.videoWidth || 640, v.videoHeight || 480);
+            if (!wordGuessRef.current && now - lastWordTryRef.current > 400) {
+              lastWordTryRef.current = now;
+              const hit = wt.tryClassify();
+              (window as any).__signDtw = {
+                word: hit?.word ?? null,
+                conf: hit ? Math.round(hit.confidence * 100) / 100 : null,
+                frames: wt.frames(),
+                motion: Math.round(wt.motion() * 100) / 100,
+                ms: hit ? Math.round(hit.ms * 10) / 10 : null,
+              };
+              if (wordIsConfident(hit)) {
+                wordGuessRef.current = true;
+                setWordGuess(hit);
+                wordRef.current = "";
+                setWord("");
+                holdRef.current = { code: "", since: 0, fired: false };
+                setProgress(0);
+              }
+            }
+          }
           lastSeenAtRef.current = performance.now();
           if (lastSeenRef.current !== true) {
             lastSeenRef.current = true;
@@ -941,9 +970,9 @@ function SignPage() {
             }
           }
 
-          // ثبات الشكل = حرف
+          // ثبات الشكل = حرف (بنوقف الحروف طول ما كارت كلمة معروض)
           const h = holdRef.current;
-          if (shape) {
+          if (shape && !wordGuessRef.current) {
             if (h.code !== code) {
               holdRef.current = { code, since: now, fired: false };
               setProgress(0);
@@ -981,6 +1010,11 @@ function SignPage() {
           }
           holdRef.current = { code: "", since: 0, fired: false };
           trailRef.current = [];
+          if (wordGuessRef.current) {
+            wordGuessRef.current = false;
+            setWordGuess(null);
+          }
+          wordTrackerRef.current?.reset();
           if (!awayRef.current) awayRef.current = nowAway;
           if (nowAway - awayRef.current > AWAY_MS && wordRef.current) commitWord(wordRef.current);
         }
@@ -1325,6 +1359,24 @@ function SignPage() {
     meshModeRef.current = meshMode;
   }, [meshMode]);
 
+  // مصنّف كلمات الإشارة — تحميل lazy بعد ما الصفحة تبقى جاهزة
+  useEffect(() => {
+    let alive = true;
+    const t = window.setTimeout(() => {
+      void loadWordClassifier().then((clf) => {
+        if (!alive) return;
+        const tracker = new WordTracker();
+        tracker.setClassifier(clf);
+        wordTrackerRef.current = tracker;
+        (window as any).__signWordsReady = Boolean(clf);
+      });
+    }, 2500);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
+  }, []);
+
   // بصمات المستخدم الشخصية (IndexedDB على الجهاز)
   useEffect(() => {
     let alive = true;
@@ -1441,6 +1493,13 @@ function SignPage() {
     (window as any).__signWords = () => wordSignsRef.current;
     (window as any).__signCommit = (w: string) => commitWord(w);
     (window as any).__signPending = () => setPendingLetter("ظط");
+    (window as any).__signShowWord = (key: string) => {
+      const meta = wordMeta(key);
+      const hit: WordHit = { word: key, ar: meta.ar, file: meta.file, confidence: 0.72, frames: 24, ms: 1.2 };
+      wordGuessRef.current = true;
+      setWordGuess(hit);
+      return hit;
+    };
     (window as any).__signClassify = (pts: number[][], W = 1, H = 1) =>
       classify(pts, fpRef.current as FingerprintSet, { W, H, maxDistance: 1e9 });
   }, []);
@@ -1644,6 +1703,58 @@ function SignPage() {
                 <WordVisual word={currentWordSign.word} file={currentWordSign.file} size={96} />
                 <p className="text-sm font-extrabold">دي إشارة كلمة: {currentWordSign.word}</p>
                 <p className="text-[11px] text-muted-foreground">الكلمة دي بتتعمل بإشارة واحدة مش حرف حرف</p>
+              </div>
+            )}
+
+            {wordGuess && (
+              <div className="mb-2 rounded-2xl border-2 border-primary/40 bg-card p-3 shadow-card">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-primary">كلمة إشارة كاملة</p>
+                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
+                    ثقة {Math.round(wordGuess.confidence * 100)}%
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center gap-3">
+                  {wordGuess.file ? (
+                    <img
+                      src={`/sign-words/${wordGuess.file}`}
+                      alt={wordGuess.ar}
+                      className="size-20 rounded-xl bg-muted object-cover"
+                    />
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <p dir="rtl" className="truncate text-2xl font-extrabold">
+                      {wordGuess.ar}
+                    </p>
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        className="min-h-8"
+                        onClick={() => {
+                          wordRef.current += wordGuess.ar + " ";
+                          setWord(wordRef.current);
+                          wordGuessRef.current = false;
+                          setWordGuess(null);
+                          wordTrackerRef.current?.reset();
+                        }}
+                      >
+                        ضيفها للجملة
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="min-h-8"
+                        onClick={() => {
+                          wordGuessRef.current = false;
+                          setWordGuess(null);
+                          wordTrackerRef.current?.reset();
+                        }}
+                      >
+                        مش دي؟
+                      </Button>
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
 
