@@ -189,6 +189,9 @@ function SignPage() {
   // سحابة النقط: بتتبني من ماسك الإيد مرة كل قراءة، وبتترسم كل فريم
   const cloudCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const cloudImgRef = useRef<ImageData | null>(null);
+  const dotSpriteRef = useRef<HTMLCanvasElement[] | null>(null);
+  const cloudDirtyRef = useRef(false);
+  const drawWinRef = useRef({ t: 0, frames: 0 });
   const schedRef = useRef<() => void>(() => {});
   const frameNoRef = useRef(0);
   const cloudRef = useRef<{
@@ -217,6 +220,7 @@ function SignPage() {
   const fpRef = useRef<FingerprintSet | null>(null);
   const errCountRef = useRef(0);
   const [rate, setRate] = useState({ fps: 0, interval: DETECT_FAST_MS });
+  const [drawFps, setDrawFps] = useState(0);
   const [calib, setCalib] = useState<{ state: "idle" | "running" | "done"; remaining: number; ok: boolean }>({
     state: "idle",
     remaining: 0,
@@ -461,7 +465,7 @@ function SignPage() {
         const zn = wsum > 0 ? (zsum / wsum - zmin) / zr : 0.5;
         xs[n] = u;
         ys[n] = v;
-        as[n] = Math.max(0.18, Math.min(0.55, 0.5 - zn * 0.3));
+        as[n] = Math.max(0.5, Math.min(0.95, 0.85 - zn * 0.3));
         n += 1;
       }
     }
@@ -473,6 +477,7 @@ function SignPage() {
       segs: wantContour ? new Float32Array(segsArr) : (prev?.segs ?? new Float32Array(0)),
       t,
     };
+    cloudDirtyRef.current = true;
   };
 
   const drawCloud = (
@@ -498,36 +503,32 @@ function SignPage() {
     }
     ctx.stroke();
 
-    const img = cloudImgRef.current;
-    if (img && img.width === W && img.height === H) {
-      const buf = img.data;
-      buf.fill(0);
-      for (let i = 0; i < cloud.n; i += 1) {
-        const x = (cloud.xs[i] * W) | 0;
-        const y = (cloud.ys[i] * H) | 0;
-        if (x < 0 || y < 0 || x >= W || y >= H) continue;
-        const a = (cloud.as[i] * 255) | 0;
-        const o = (y * W + x) * 4;
-        buf[o] = 214;
-        buf[o + 1] = 246;
-        buf[o + 2] = 255;
-        buf[o + 3] = a;
-        if (x + 1 < W) {
-          const o2 = o + 4;
-          buf[o2] = 214;
-          buf[o2 + 1] = 246;
-          buf[o2 + 2] = 255;
-          buf[o2 + 3] = a;
+    // النقط: ٨ نسخ sprite بشفافيات جاهزة (من غير globalAlpha لكل نقطة)
+    let sprites = dotSpriteRef.current;
+    if (!sprites) {
+      sprites = [];
+      for (let k = 0; k < 8; k += 1) {
+        const c = document.createElement("canvas");
+        c.width = 4;
+        c.height = 4;
+        const sc = c.getContext("2d");
+        if (sc) {
+          const g = sc.createRadialGradient(2, 2, 0, 2, 2, 2);
+          const al = (k + 1) / 8;
+          g.addColorStop(0, `rgba(240,253,255,${al})`);
+          g.addColorStop(0.55, `rgba(215,245,255,${al * 0.85})`);
+          g.addColorStop(1, "rgba(190,235,255,0)");
+          sc.fillStyle = g;
+          sc.fillRect(0, 0, 4, 4);
         }
-        if (y + 1 < H) {
-          const o3 = o + W * 4;
-          buf[o3] = 214;
-          buf[o3 + 1] = 246;
-          buf[o3 + 2] = 255;
-          buf[o3 + 3] = a;
-        }
+        sprites.push(c);
       }
-      ctx.putImageData(img, 0, 0);
+      dotSpriteRef.current = sprites;
+    }
+    const pr = Math.max(2.6, W / 55);
+    for (let i = 0; i < cloud.n; i += 1) {
+      const b = Math.min(7, Math.max(0, (cloud.as[i] * 8) | 0));
+      ctx.drawImage(sprites[b], cloud.xs[i] * W - pr / 2, cloud.ys[i] * H - pr / 2, pr, pr);
     }
 
     // الكنتور: توهّج بخطوط متعددة بدل shadowBlur (أسرع بكتير على المعالج)
@@ -670,7 +671,7 @@ function SignPage() {
           const cloud = cloudRef.current;
           if (cloud && performance.now() - cloud.t < 450 && cloud.n > 0) {
             const small = cloudCanvasRef.current ?? (cloudCanvasRef.current = document.createElement("canvas"));
-            const SW = 240;
+            const SW = 200;
             const SH = Math.round((SW * H) / W);
             if (small.width !== SW || small.height !== SH) {
               small.width = SW;
@@ -678,11 +679,11 @@ function SignPage() {
             }
             const sctx = small.getContext("2d");
             if (sctx) {
-              if (!cloudImgRef.current || cloudImgRef.current.width !== SW || cloudImgRef.current.height !== SH) {
-                cloudImgRef.current = sctx.createImageData(SW, SH);
+              if (cloudDirtyRef.current) {
+                cloudDirtyRef.current = false;
+                sctx.clearRect(0, 0, SW, SH);
+                drawCloud(sctx, cloud, drawn, SW, SH);
               }
-              sctx.clearRect(0, 0, SW, SH);
-              drawCloud(sctx, cloud, drawn, SW, SH);
               ctx.drawImage(small, 0, 0, W, H);
             }
           }
@@ -692,6 +693,15 @@ function SignPage() {
       } else if (drawPosRef.current) {
         drawPosRef.current = null;
       }
+    }
+    const win = drawWinRef.current;
+    const tNow = performance.now();
+    if (!win.t) win.t = tNow;
+    win.frames += 1;
+    if (tNow - win.t >= 1000) {
+      setDrawFps(Math.round((win.frames * 1000) / (tNow - win.t)));
+      win.t = tNow;
+      win.frames = 0;
     }
     drawRafRef.current = requestAnimationFrame(drawLoop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -734,9 +744,9 @@ function SignPage() {
           // سحابة النقط: النقط كل ٣ قراءات، والكنتور كل قرايتين — أخف على المعالج
           if (meshModeRef.current === "cloud") {
             frameNoRef.current += 1;
-            const wantPoints = frameNoRef.current % 3 === 1;
-            const wantContour = frameNoRef.current % 2 === 1;
-            buildCloud(filtered, now, wantPoints, wantContour);
+            // الخريطة والكنتور والنقط بيتبنوا كل ٣ قراءات — وبينهم بنعيد استخدام اللي عندنا
+            if (frameNoRef.current % 3 === 1) buildCloud(filtered, now, true, true);
+            else if (cloudRef.current) cloudRef.current.t = now;
           }
           lastSeenAtRef.current = performance.now();
           if (lastSeenRef.current !== true) {
@@ -1299,8 +1309,11 @@ function SignPage() {
                 {handSeen ? (live ? `إيد ظاهرة · ${live.letter}` : "إيد ظاهرة — مش متأكد") : "مفيش إيد في الكادر"}
               </div>
               {camOn && (
-                <div className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-1 text-[10px] font-bold text-white">
-                  تحليل {rate.fps}/ث{handProfile ? " · مسجّل ✓" : ""}
+                <div className="absolute bottom-2 left-2 flex gap-1">
+                  <span className="rounded-full bg-black/70 px-2 py-1 text-[10px] font-bold text-white">FPS {drawFps}</span>
+                  <span className="rounded-full bg-black/60 px-2 py-1 text-[10px] font-bold text-white">
+                    تحليل {rate.fps}/ث{handProfile ? " · مسجّل ✓" : ""}
+                  </span>
                 </div>
               )}
             </div>
