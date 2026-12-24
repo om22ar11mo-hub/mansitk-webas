@@ -48,6 +48,7 @@ import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticate
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
 import { Route as ApiAiUploadRouteImport } from './routes/api/ai-upload'
 import { Route as ApiBooksListRouteImport } from './routes/api/books-list'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiHealthCronRouteImport } from './routes/api/health-cron'
 import { Route as ApiModerateRouteImport } from './routes/api/moderate'
 import { Route as ApiResetCronRouteImport } from './routes/api/reset-cron'
@@ -262,6 +263,11 @@ const ApiBooksListRoute = ApiBooksListRouteImport.update({
   path: '/api/books-list',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHealthCronRoute = ApiHealthCronRouteImport.update({
   id: '/api/health-cron',
   path: '/api/health-cron',
@@ -386,6 +392,7 @@ export interface FileRoutesByFullPath {
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/health-cron': typeof ApiHealthCronRoute
   '/api/moderate': typeof ApiModerateRoute
   '/api/reset-cron': typeof ApiResetCronRoute
@@ -442,6 +449,7 @@ export interface FileRoutesByTo {
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/health-cron': typeof ApiHealthCronRoute
   '/api/moderate': typeof ApiModerateRoute
   '/api/reset-cron': typeof ApiResetCronRoute
@@ -500,6 +508,7 @@ export interface FileRoutesById {
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/health-cron': typeof ApiHealthCronRoute
   '/api/moderate': typeof ApiModerateRoute
   '/api/reset-cron': typeof ApiResetCronRoute
@@ -558,6 +567,7 @@ export interface FileRouteTypes {
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/health'
     | '/api/health-cron'
     | '/api/moderate'
     | '/api/reset-cron'
@@ -614,6 +624,7 @@ export interface FileRouteTypes {
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/health'
     | '/api/health-cron'
     | '/api/moderate'
     | '/api/reset-cron'
@@ -671,6 +682,7 @@ export interface FileRouteTypes {
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/health'
     | '/api/health-cron'
     | '/api/moderate'
     | '/api/reset-cron'
@@ -714,6 +726,7 @@ export interface RootRouteChildren {
   ApiAiStreamRoute: typeof ApiAiStreamRoute
   ApiAiUploadRoute: typeof ApiAiUploadRoute
   ApiBooksListRoute: typeof ApiBooksListRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   ApiHealthCronRoute: typeof ApiHealthCronRoute
   ApiModerateRoute: typeof ApiModerateRoute
   ApiResetCronRoute: typeof ApiResetCronRoute
@@ -1003,6 +1016,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBooksListRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/health-cron': {
       id: '/api/health-cron'
       path: '/api/health-cron'
@@ -1191,6 +1211,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiStreamRoute: ApiAiStreamRoute,
   ApiAiUploadRoute: ApiAiUploadRoute,
   ApiBooksListRoute: ApiBooksListRoute,
+  ApiHealthRoute: ApiHealthRoute,
   ApiHealthCronRoute: ApiHealthCronRoute,
   ApiModerateRoute: ApiModerateRoute,
   ApiResetCronRoute: ApiResetCronRoute,
