@@ -82,6 +82,16 @@ function LetterVisual({ letter, file, size }: { letter: string; file?: string; s
   );
 }
 
+// ملفات صور الحروف المحلية (الترتيب أبجدي)
+const LETTER_FILES: Record<string, string> = {
+  "ا": "01-alef.png", "ب": "02-beh.png", "ت": "03-teh.png", "ث": "04-theh.png", "ج": "05-jeem.png",
+  "ح": "06-hah.png", "خ": "07-khah.png", "د": "08-dal.png", "ذ": "09-thal.png", "ر": "10-reh.png",
+  "ز": "11-zain.png", "س": "12-seen.png", "ش": "13-sheen.png", "ص": "14-sad.png", "ض": "15-dad.png",
+  "ط": "16-tah.png", "ظ": "17-zah.png", "ع": "18-ain.png", "غ": "19-ghain.png", "ف": "20-feh.png",
+  "ق": "21-qaf.png", "ك": "22-kaf.png", "ل": "23-lam.png", "م": "24-meem.png", "ن": "25-noon.png",
+  "ه": "26-heh.png", "و": "27-waw.png", "ي": "28-yeh.png",
+};
+
 // إشارة كلمة كاملة: لو الصورة موجودة بنعرضها، ولو لسه ما وصلتش بنعرض الكلمة بشكل نضيف
 function WordVisual({ word, file, size }: { word: string; file?: string | null; size: number }) {
   const [failed, setFailed] = useState(false);
@@ -167,6 +177,8 @@ function SignPage() {
   const [handProfile, setHandProfile] = useState<HandProfile | null>(null);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [wordSigns, setWordSigns] = useState<WordSignSet | null>(null);
+  // ظ وط شكلهم واحد في الـlandmarks: بنسأل المستخدم يختار بدل ما نخمّن
+  const [pendingLetter, setPendingLetter] = useState<string | null>(null);
   const wordSignsRef = useRef<WordSignSet | null>(null);
 
   const speak = useCallback((s: string) => {
@@ -205,6 +217,13 @@ function SignPage() {
     });
     setLog((prev) => [best, ...prev].slice(0, 10));
     setSuggestion(null);
+  }
+
+  // اختيار الحرف لما الشكل يبقى مشترك بين ظ وط
+  function pickPending(letter: string) {
+    wordRef.current += letter;
+    setWord(wordRef.current);
+    setPendingLetter(null);
   }
 
   function startCalibration() {
@@ -355,20 +374,21 @@ function SignPage() {
           const fpSet = fpRef.current;
           if (fpSet) {
             const hp = handProfileRef.current;
-            const maxD = hp ? Math.min(0.5, 0.42 + Math.min(0.04, hp.jitter * 1.5)) : 0.42;
+            // سماحية أوسع شوية لو الإيد بعيدة/مرتعشة (من تسجيل الإيد)
+            const maxD = hp ? 4.5 + Math.min(1.2, hp.jitter * 40) : 4.5;
             const match = classify(
-              filtered.map((p) => [p.x, p.y]),
+              filtered.map((p) => [p.x, p.y, p.z ?? 0]),
               fpSet,
-              maxD,
+              { W: v.videoWidth || 640, H: v.videoHeight || 480, maxDistance: maxD },
             );
             if (match) {
-              const alt =
-                match.runnerUp && match.runnerUp.distance - match.distance < 0.05 ? match.runnerUp.letter : "";
+              const gap = match.runnerUp ? match.runnerUp.distance - match.distance : 9;
+              const alt = match.runnerUp && gap < 0.35 ? match.runnerUp.label : "";
               shape = {
-                letter: match.letter,
+                letter: match.label,
                 name: alt ? `ثقة ${match.confidence}% · قريب منه: ${alt}` : `ثقة ${match.confidence}%`,
               };
-              code = `fp:${match.letter}`;
+              code = `fp:${match.label}`;
             }
           }
           const liveKey = shape ? shape.letter : "?";
@@ -417,8 +437,12 @@ function SignPage() {
               }
               if (held >= HOLD_MS) {
                 holdRef.current = { code, since: now, fired: true };
-                wordRef.current += shape.letter;
-                setWord(wordRef.current);
+                if (shape.letter === "ظ / ط") {
+                  setPendingLetter("ظط");
+                } else {
+                  wordRef.current += shape.letter;
+                  setWord(wordRef.current);
+                }
                 setProgress(1);
               }
             }
@@ -646,7 +670,7 @@ function SignPage() {
   const currentWordSign = word ? (wordLookup.get(word) ?? wordLookup.get(stripWord(word)) ?? null) : null;
 
   function letterFile(letter: string): string | undefined {
-    return fp?.letters?.find((l) => l.letter === letter)?.file;
+    return LETTER_FILES[letter];
   }
 
   // خطّافات للفحص الآلي: دوال نقية بس (مفيش أي بيانات)
@@ -654,6 +678,9 @@ function SignPage() {
     (window as any).__signSuggest = (w: string) => suggestWord(w, (wordSignsRef.current?.words ?? []).map((x) => x.word));
     (window as any).__signWords = () => wordSignsRef.current;
     (window as any).__signCommit = (w: string) => commitWord(w);
+    (window as any).__signPending = () => setPendingLetter("ظط");
+    (window as any).__signClassify = (pts: number[][], W = 1, H = 1) =>
+      classify(pts, fpRef.current as FingerprintSet, { W, H, maxDistance: 1e9 });
   }, []);
 
   async function copy() {
@@ -803,6 +830,23 @@ function SignPage() {
               </div>
             )}
 
+            {pendingLetter && (
+              <div className="mb-2 rounded-2xl bg-primary/10 p-3 shadow-card">
+                <p className="text-sm font-bold">الشكل ده ينفع «ظ» أو «ط» — اختار اللي تقصده:</p>
+                <div className="mt-2 flex gap-2">
+                  <Button size="sm" className="min-h-9 px-5 text-lg" onClick={() => pickPending("ظ")}>
+                    ظ
+                  </Button>
+                  <Button size="sm" className="min-h-9 px-5 text-lg" onClick={() => pickPending("ط")}>
+                    ط
+                  </Button>
+                  <Button size="sm" variant="outline" className="min-h-9" onClick={() => setPendingLetter(null)}>
+                    تجاهل
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {currentWordSign && (
               <div className="mb-2 flex flex-col items-center gap-1 rounded-2xl bg-primary/10 p-3 shadow-card">
                 <WordVisual word={currentWordSign.word} file={currentWordSign.file} size={96} />
@@ -863,7 +907,7 @@ function SignPage() {
               <div className="mt-2 grid grid-cols-3 gap-2 min-[390px]:grid-cols-4">
                 {(fp?.letters ?? []).map((item) => (
                   <div key={item.letter} className="flex flex-col items-center gap-1 rounded-xl bg-muted/30 p-1.5 text-primary">
-                    <LetterVisual letter={item.letter} file={item.file} size={62} />
+                    <LetterVisual letter={item.letter} file={LETTER_FILES[item.letter]} size={62} />
                     <span className="text-sm font-extrabold">{item.letter}</span>
                   </div>
                 ))}
