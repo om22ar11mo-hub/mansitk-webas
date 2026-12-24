@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assistantKey } from "@/lib/ai-keys";
 
 export const askAiAssistant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -35,7 +36,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    const geminiKey = process.env["GEMINI_KEY_ASSISTANT"] || process.env["GEMINI_API_KEY"];
+    const geminiKey = assistantKey();
     const groqKey = process.env["GROQ_API_KEY"];
 
     const message = data.message.trim();

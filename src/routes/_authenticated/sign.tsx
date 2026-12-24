@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Camera, CameraOff, Copy, Eraser, Loader2, Play, SwitchCamera, Volume2 } from "lucide-react";
+import { classify, type FingerprintSet } from "@/lib/sign-knn";
 
 export const Route = createFileRoute("/_authenticated/sign")({
   ssr: false,
@@ -124,6 +125,26 @@ function HandGlyph({ code, size = 96 }: { code: string; size?: number }) {
   );
 }
 
+// صورة الحرف الحقيقية لو موجودة، وإلا الرسمة اليدوية
+function LetterVisual({ letter, file, size }: { letter: string; file?: string; size: number }) {
+  if (file) {
+    return (
+      <img
+        src={`/sign/${file}`}
+        alt={`إشارة حرف ${letter}`}
+        width={size}
+        height={size}
+        loading="lazy"
+        className="rounded-xl bg-white object-contain"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  const shape = BY_LETTER.get(letter);
+  if (!shape) return <span className="py-6 text-[11px] text-muted-foreground">—</span>;
+  return <HandGlyph code={shape.code} size={size} />;
+}
+
 // شريط نمط الصوابع: نقطة مليانة = صباع مفرود
 function FingerStrip({ code }: { code: string }) {
   return (
@@ -145,6 +166,12 @@ function SignPage() {
   const landmarkerRef = useRef<any>(null);
   const rafRef = useRef<number>(0);
   const lastVideoTimeRef = useRef(-1);
+  const targetRef = useRef<Pt[] | null>(null);
+  const smoothRef = useRef<Pt[] | null>(null);
+  const lastSeenAtRef = useRef(0);
+  const offRef = useRef<HTMLCanvasElement | null>(null);
+  const busyDetectRef = useRef(false);
+  const drawRafRef = useRef(0);
   const lastDetectRef = useRef(0);
   const lastLiveRef = useRef("");
   const lastProgressRef = useRef(-1);
@@ -168,6 +195,8 @@ function SignPage() {
   const [speakText, setSpeakText] = useState("");
   const [playing, setPlaying] = useState(-1);
   const [engineIssue, setEngineIssue] = useState(false);
+  const [fp, setFp] = useState<FingerprintSet | null>(null);
+  const fpRef = useRef<FingerprintSet | null>(null);
   const errCountRef = useRef(0);
 
   const speak = useCallback((s: string) => {
@@ -193,68 +222,122 @@ function SignPage() {
     speak(clean);
   }
 
+  // رسم الهيكل على canvas
+  const drawSkeleton = (ctx: CanvasRenderingContext2D, pts: Pt[], W: number, H: number) => {
+    const CONN = [
+      [0, 1], [1, 2], [2, 3], [3, 4],
+      [0, 5], [5, 6], [6, 7], [7, 8],
+      [5, 9], [9, 10], [10, 11], [11, 12],
+      [9, 13], [13, 14], [14, 15], [15, 16],
+      [13, 17], [17, 18], [18, 19], [19, 20], [0, 17],
+    ];
+    ctx.strokeStyle = "rgba(52,211,153,0.95)";
+    ctx.lineWidth = Math.max(2, W / 220);
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    for (const [a, b] of CONN) {
+      ctx.moveTo(pts[a].x * W, pts[a].y * H);
+      ctx.lineTo(pts[b].x * W, pts[b].y * H);
+    }
+    ctx.stroke();
+    ctx.fillStyle = "rgba(250,204,21,0.95)";
+    const r = Math.max(2.5, W / 160);
+    for (const p of pts) {
+      ctx.beginPath();
+      ctx.arc(p.x * W, p.y * H, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
+  // حلقة الرسم: ٦٠ فريم/ثانية، بتنعّم الحركة بين قراءات الموديل — عشان مفيش تقطيع
+  const drawLoop = useCallback(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (canvas && ctx) {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const target = targetRef.current;
+      const fresh = performance.now() - lastSeenAtRef.current < 450;
+      if (fresh && target) {
+        const prev = smoothRef.current;
+        smoothRef.current =
+          prev && prev.length === target.length
+            ? prev.map((p, i) => ({
+                x: p.x + (target[i].x - p.x) * 0.45,
+                y: p.y + (target[i].y - p.y) * 0.45,
+                z: target[i].z,
+              }))
+            : target.map((p) => ({ ...p }));
+        drawSkeleton(ctx, smoothRef.current, W, H);
+      } else if (smoothRef.current) {
+        smoothRef.current = null;
+      }
+    }
+    drawRafRef.current = requestAnimationFrame(drawLoop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // حلقة التحليل: أسرع ما يمكن على صورة ٣٢٠×٢٤٠ (أخف ٤ مرات من ٦٤٠×٤٨٠)
   const detectLoop = useCallback(() => {
     const v = videoRef.current;
-    const canvas = canvasRef.current;
     const lm = landmarkerRef.current;
-    if (!v || !canvas || !lm) {
+    if (!v || !lm) {
       rafRef.current = requestAnimationFrame(detectLoop);
       return;
     }
-    const nowMs = performance.now();
-    // ~١١ تحليل في الثانية بدل ٦٠ — كفاية للحركة وأخف بكتير على الموبايل
-    if (v.readyState >= 2 && v.currentTime !== lastVideoTimeRef.current && nowMs - lastDetectRef.current >= 60) {
-      lastDetectRef.current = nowMs;
+    if (v.readyState >= 2 && v.currentTime !== lastVideoTimeRef.current && !busyDetectRef.current) {
       lastVideoTimeRef.current = v.currentTime;
+      busyDetectRef.current = true;
+      const now = performance.now();
       try {
-        const res = lm.detectForVideo(v, performance.now());
-        const ctx = canvas.getContext("2d");
-        const W = canvas.width;
-        const H = canvas.height;
-        if (ctx) ctx.clearRect(0, 0, W, H);
+        const off = offRef.current ?? (offRef.current = document.createElement("canvas"));
+        if (off.width !== 320) {
+          off.width = 320;
+          off.height = 240;
+        }
+        const octx = off.getContext("2d");
+        if (octx) octx.drawImage(v, 0, 0, 320, 240);
+        const res = lm.detectForVideo(off, now);
         const hands = res?.landmarks ?? [];
-        (window as any).__sign = { frames: ((window as any).__sign?.frames || 0) + 1, hands: hands.length, t: v.currentTime, rs: v.readyState };
+        (window as any).__sign = { frames: ((window as any).__sign?.frames || 0) + 1, hands: hands.length };
+
         if (hands.length > 0) {
           const pts: Pt[] = hands[0];
+          targetRef.current = pts;
+          lastSeenAtRef.current = performance.now();
           if (lastSeenRef.current !== true) {
             lastSeenRef.current = true;
             setHandSeen(true);
           }
           awayRef.current = 0;
-          if (ctx) {
-            // شبكة الإيد: خطوط بين النقط
-            const CONN = [
-              [0, 1], [1, 2], [2, 3], [3, 4],
-              [0, 5], [5, 6], [6, 7], [7, 8],
-              [5, 9], [9, 10], [10, 11], [11, 12],
-              [9, 13], [13, 14], [14, 15], [15, 16],
-              [13, 17], [17, 18], [18, 19], [19, 20], [0, 17],
-            ];
-            ctx.strokeStyle = "rgba(52,211,153,0.95)";
-            ctx.lineWidth = Math.max(2, W / 220);
-            ctx.beginPath();
-            for (const [a, b] of CONN) {
-              ctx.moveTo(pts[a].x * W, pts[a].y * H);
-              ctx.lineTo(pts[b].x * W, pts[b].y * H);
+
+          // التصنيف: بصمات حقيقية (k-NN) لو متاحة، وإلا الأشكال اليدوية
+          let code = "?";
+          let shape: { letter: string; name: string } | null = null;
+          const fpSet = fpRef.current;
+          if (fpSet) {
+            const match = classify(
+              pts.map((p) => [p.x, p.y]),
+              fpSet,
+            );
+            if (match) {
+              shape = { letter: match.letter, name: `ثقة ${match.confidence}%` };
+              code = `fp:${match.letter}`;
             }
-            ctx.stroke();
-            ctx.fillStyle = "rgba(250,204,21,0.95)";
-            for (const p of pts) {
-              ctx.beginPath();
-              ctx.arc(p.x * W, p.y * H, Math.max(2.5, W / 160), 0, Math.PI * 2);
-              ctx.fill();
-            }
+          } else {
+            const c = codeOf(pts);
+            const sh = BY_CODE.get(c);
+            if (sh) shape = { letter: sh.letter, name: sh.name };
+            code = c;
           }
-          const code = codeOf(pts);
-          const shape = BY_CODE.get(code);
           const liveKey = shape ? shape.letter : "?";
           if (lastLiveRef.current !== liveKey) {
             lastLiveRef.current = liveKey;
             setLive(shape ? { letter: shape.letter, name: shape.name } : null);
           }
 
-          // حركة الإيد: نسجّل مسار المعصم ونشوف الاتجاه
-          const now = performance.now();
+          // حركة الإيد
           const wrist = pts[0];
           trailRef.current.push({ t: now, x: wrist.x, y: wrist.y });
           trailRef.current = trailRef.current.filter((p) => now - p.t < MOTION_WINDOW);
@@ -272,6 +355,8 @@ function SignPage() {
                 trailRef.current = [];
                 holdRef.current = { code: "", since: 0, fired: false };
                 setProgress(0);
+                busyDetectRef.current = false;
+                rafRef.current = requestAnimationFrame(detectLoop);
                 return;
               }
             }
@@ -301,24 +386,25 @@ function SignPage() {
             setProgress(0);
           }
         } else {
-          if (lastSeenRef.current !== false) {
+          // الإيد مش في الكادر — بنستنى شوية قبل ما نقفل الكلمة
+          const nowAway = performance.now();
+          if (nowAway - lastSeenAtRef.current > 450 && lastSeenRef.current !== false) {
             lastSeenRef.current = false;
             setHandSeen(false);
             setLive(null);
+            setProgress(0);
           }
-          setProgress(0);
           holdRef.current = { code: "", since: 0, fired: false };
           trailRef.current = [];
-          const now = performance.now();
-          if (!awayRef.current) awayRef.current = now;
-          if (now - awayRef.current > AWAY_MS && wordRef.current) commitWord(wordRef.current);
+          if (!awayRef.current) awayRef.current = nowAway;
+          if (nowAway - awayRef.current > AWAY_MS && wordRef.current) commitWord(wordRef.current);
         }
       } catch (e) {
         (window as any).__signErr = String(e).slice(0, 160);
-        // لو التحليل بيرمي أخطاء (متصفح من غير WebGL مثلاً) بنقولها للطالب بدل ما يفضل مستني
         errCountRef.current += 1;
         if (errCountRef.current === 12) setEngineIssue(true);
       }
+      busyDetectRef.current = false;
     }
     rafRef.current = requestAnimationFrame(detectLoop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -375,7 +461,9 @@ function SignPage() {
       setCamOn(true);
       setFacing(nextFacing);
       cancelAnimationFrame(rafRef.current);
+      cancelAnimationFrame(drawRafRef.current);
       rafRef.current = requestAnimationFrame(detectLoop);
+      drawRafRef.current = requestAnimationFrame(drawLoop);
     } catch {
       toast.error("مش قادر أفتح الكاميرا — اسمح للموقع بالكاميرا من إعدادات المتصفح");
     }
@@ -383,6 +471,7 @@ function SignPage() {
 
   function stopCam(clearState = true) {
     cancelAnimationFrame(rafRef.current);
+    cancelAnimationFrame(drawRafRef.current);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     setCamOn(false);
@@ -394,6 +483,22 @@ function SignPage() {
   }
 
   useEffect(() => () => stopCam(false), []);
+
+  // بصمات الإيد الحقيقية (٢١ نقطة لكل حرف) — لو موجودة بنقارن بيها، ولو لأ بنرجع للأشكال
+  useEffect(() => {
+    let alive = true;
+    fetch("/sign-landmarks.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: FingerprintSet | null) => {
+        if (!alive || !data?.letters?.length) return;
+        fpRef.current = data;
+        setFp(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   async function flip() {
     await startCam(facing === "user" ? "environment" : "user");
@@ -407,6 +512,10 @@ function SignPage() {
     return { ch, shape: shape ? { code: shape.code, letter: shape.letter } : null, gap: false };
   });
   const signCount = signCards.filter((c) => c.shape).length;
+
+  function letterFile(letter: string): string | undefined {
+    return fp?.letters?.find((l) => l.letter === letter)?.file;
+  }
 
   async function copy() {
     if (!text.trim()) return;
@@ -535,13 +644,14 @@ function SignPage() {
             <details className="rounded-2xl bg-card p-3 text-xs shadow-card">
               <summary className="cursor-pointer font-bold">الأشكال والحركات المعروفة ({SHAPES.length} حرف + {MOTIONS.length} حركة)</summary>
               <div className="mt-2 grid grid-cols-3 gap-2 min-[390px]:grid-cols-4">
-                {SHAPES.map((s) => (
-                  <div key={s.code} className="flex flex-col items-center gap-1 rounded-xl bg-muted/30 p-1.5 text-primary">
-                    <HandGlyph code={s.code} size={62} />
-                    <span className="text-sm font-extrabold">{s.letter}</span>
-                    <FingerStrip code={s.code} />
-                  </div>
-                ))}
+                {(fp?.letters?.length ? fp.letters.map((l) => ({ letter: l.letter, file: l.file })) : SHAPES.map((x) => ({ letter: x.letter, file: undefined as string | undefined }))).map(
+                  (item) => (
+                    <div key={item.letter} className="flex flex-col items-center gap-1 rounded-xl bg-muted/30 p-1.5 text-primary">
+                      <LetterVisual letter={item.letter} file={item.file} size={62} />
+                      <span className="text-sm font-extrabold">{item.letter}</span>
+                    </div>
+                  ),
+                )}
               </div>
               <p className="mt-2 font-bold text-muted-foreground">حركات الإيد:</p>
               <ul className="mt-1 space-y-0.5">
@@ -615,9 +725,8 @@ function SignPage() {
                     <span className="text-[11px] font-bold text-muted-foreground">{i + 1}</span>
                     {c.shape ? (
                       <>
-                        <HandGlyph code={c.shape.code} size={88} />
+                        <LetterVisual letter={c.shape.letter} file={letterFile(c.shape.letter)} size={88} />
                         <span className="text-lg font-extrabold">{c.shape.letter}</span>
-                        <FingerStrip code={c.shape.code} />
                       </>
                     ) : (
                       <span className="py-6 text-center text-[11px] font-bold text-muted-foreground">
@@ -632,6 +741,12 @@ function SignPage() {
         )}
 
         <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+          {fp?.source ? (
+            <>
+              صور الحروف من مجموعة <b>{fp.source}</b> — ترخيص {fp.license || "CC BY-SA 4.0"}، والاستخدام بشرط ذكر المصدر.
+              <br />
+            </>
+          ) : null}
           مهم: دي <b>أبجدية المنصة</b> — كل شكل صوابع متعارف عليه بين المستخدم واللي قدامه، مش بديل رسمي عن لغة الإشارة المصرية.
           عشان نبقى مطابقين للغة الإشارة الحقيقية محتاجين مراجعة من مختص/أصم.
         </p>

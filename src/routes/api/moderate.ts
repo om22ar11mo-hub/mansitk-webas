@@ -2,6 +2,7 @@
 // بيمنع الإساءة، بيسجّل التحذيرات، وبيعلّق الحساب لو كرر.
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
+import { moderationKey } from "@/lib/ai-keys";
 
 type Body = { text?: string; context?: "chat" | "dm" };
 
@@ -20,7 +21,7 @@ function json(obj: unknown, status = 200) {
 }
 
 async function aiJson(prompt: string, temperature: number): Promise<string> {
-  const geminiKey = process.env.GEMINI_KEY_MODERATION || process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY;
+  const geminiKey = moderationKey();
   const groqKey = process.env.GROQ_API_KEY;
   if (geminiKey) {
     try {
