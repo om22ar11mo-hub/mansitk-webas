@@ -1175,9 +1175,9 @@ function SignPage() {
   // معايير الإيد اللي اتسجلت قبل كده + قائمة إشارات الكلمات
   useEffect(() => {
     try {
-      const m = localStorage.getItem("mansitk-sign-mesh");
-      // سحابة النقط اتشالت — أي قيمة قديمة محفوظة بترجع للهيكل
-      if (m === "skeleton" || m === "mesh") setMeshMode(m);
+      // وضع الرسم بقى «هيكل» رفيع بس — أي قيمة قديمة محفوظة بتتشال
+      localStorage.removeItem("mansitk-sign-mesh");
+      setMeshMode("skeleton");
     } catch {
       /* التخزين مش متاح */
     }
@@ -1329,33 +1329,6 @@ function SignPage() {
               <Button onClick={() => void flip()} disabled={!camOn} className="min-h-11" variant="secondary">
                 <SwitchCamera className="size-4" /> اقلب
               </Button>
-            </div>
-
-            <div className="mb-2 flex gap-2">
-              {(
-                [
-                  { id: "mesh", label: "شبكة" },
-                  { id: "skeleton", label: "هيكل" },
-                ] as const
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    setMeshMode(m.id);
-                    try {
-                      localStorage.setItem("mansitk-sign-mesh", m.id);
-                    } catch {
-                      /* التخزين مش متاح */
-                    }
-                  }}
-                  className={`min-h-9 flex-1 rounded-xl text-xs font-bold ${
-                    meshMode === m.id ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
             </div>
 
             {!fp && (
