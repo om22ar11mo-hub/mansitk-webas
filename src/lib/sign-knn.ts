@@ -123,7 +123,19 @@ export type Match = {
   mirrored: boolean;
 };
 
-export type ClassifyOptions = { W?: number; H?: number; maxDistance?: number };
+// بصمة شخصية من معايرة المستخدم — وزنها أعلى من الداتاسيت
+export type PersonalSample = { letter: string; sample: number[][] };
+
+export type ClassifyOptions = {
+  W?: number;
+  H?: number;
+  maxDistance?: number;
+  personal?: PersonalSample[];
+  // الوزن: ٣ أصوات = البصمة الشخصية بتفوز لو مسافتها لحد ١.٣٥× مسافة الداتاسيت
+  personalBoost?: number;
+  // لو الحرف عنده العدد ده من البصمات الشخصية، بيانات الداتاسيت بتتشال للحرف ده
+  personalOverrideMin?: number;
+};
 
 // تحضير البصمات مرة واحدة: مصفوفات أرقام مسطّحة (٦٣ رقم) عشان المقارنة تبقى سريعة
 type Prepared = { label: string; letter: string; samples: number; data: Float32Array[] };
@@ -191,7 +203,30 @@ export function classify(pts: number[][], set: FingerprintSet, opts: ClassifyOpt
   const prepared = prepareSet(set);
   const query = flatten(normalizeHand(pts, W, H));
 
+  const boost = opts.personalBoost ?? 1.35;
+  const overrideMin = opts.personalOverrideMin ?? 3;
+
+  // بصمات المستخدم: بنحسب أقرب مسافة لكل حرف من عيّناته هو
+  const personalBest = new Map<string, number>();
+  for (const pr of opts.personal ?? []) {
+    if (!Array.isArray(pr.sample) || pr.sample.length < 21) continue;
+    const f = flatten(normalizeHand(pr.sample, W, H));
+    const d = flatDistance(query, f);
+    const prev = personalBest.get(pr.letter);
+    if (prev === undefined || d < prev) personalBest.set(pr.letter, d);
+  }
+  const personalCount = new Map<string, number>();
+  for (const pr of opts.personal ?? []) {
+    personalCount.set(pr.letter, (personalCount.get(pr.letter) ?? 0) + 1);
+  }
+  // الحروف اللي معايرة المستخدم كفت فيها — بتغلب الداتاسيت تمامًا
+  const overridden = new Set<string>();
+  for (const [letter, n] of personalCount) {
+    if (n >= overrideMin) overridden.add(MERGE[letter] ?? letter);
+  }
+
   const ranked = prepared
+    .filter((p) => !overridden.has(p.label))
     .map((p) => {
       let best = Infinity;
       for (const sample of p.data) {
@@ -201,6 +236,13 @@ export function classify(pts: number[][], set: FingerprintSet, opts: ClassifyOpt
       return { label: p.label, letter: p.letter, samples: p.samples, distance: best };
     })
     .sort((a, b) => a.distance - b.distance);
+
+  // نضيف بصمات المستخدم للمنافسة بوزن أعلى
+  for (const [letter, d] of personalBest) {
+    const label = CLASS_LABEL[MERGE[letter] ?? letter] ?? letter;
+    ranked.push({ label, letter, samples: personalCount.get(letter) ?? 1, distance: d / boost });
+  }
+  ranked.sort((a, b) => a.distance - b.distance);
 
   const top = ranked[0];
   if (!top || top.distance > maxDistance) return null;

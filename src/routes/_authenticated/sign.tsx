@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Camera, CameraOff, Copy, Eraser, Loader2, Play, ScanLine, SwitchCamera, Volume2 } from "lucide-react";
-import { classify, type FingerprintSet } from "@/lib/sign-knn";
+import { classify, normalizeHand, type FingerprintSet } from "@/lib/sign-knn";
+import { addPersonal, clearPersonal, countByLetter, loadPersonal, type PersonalProto } from "@/lib/sign-personal";
 import { HandSmoother, jitterScore, type Pt3 } from "@/lib/one-euro";
 import { suggestWord, type Suggestion } from "@/lib/word-suggest";
 
@@ -51,7 +52,9 @@ const SRC_H = 120;
 const DETECT_FAST_MS = 16; // ~٦٠ تحليل/ثانية لما الجهاز يستحمل
 const DETECT_SLOW_MS = 33; // ~٣٠ لما التحليل نفسه يبقى تقيل
 const DETECT_SLOW_AT_MS = 26; // متوسط تكلفة التحليل اللي يخلّينا نرجع لـ٣٠
-const CALIB_MS = 5000; // مدة تسجيل الإيد
+const CALIB_MS = 5000; // مدة تسجيل الحرف الواحد
+// الحروف الأكثر استخدامًا والأقل لبس — معايرة شخصية في دقيقة
+const CALIB_LETTERS = ["ا", "ب", "س", "ش", "م", "ن", "ل", "و"];
 const HAND_PROFILE_KEY = "mansitk-sign-hand";
 
 // صورة الحرف الحقيقية من مجموعة الأبجدية
@@ -178,6 +181,8 @@ function SignPage() {
   const detectCostRef = useRef(0);
   const detectIntervalRef = useRef(DETECT_FAST_MS);
   const calibRef = useRef<{ until: number; frames: number; ok: number; samples: Pt3[][] } | null>(null);
+  const calibLetterRef = useRef(0);
+  const personalRef = useRef<PersonalProto[]>([]);
   const handProfileRef = useRef<HandProfile | null>(null);
   const rateTickRef = useRef(0);
   const rateWinRef = useRef({ t: 0, frames: 0 });
@@ -197,6 +202,18 @@ function SignPage() {
   const visionRef = useRef<any>(null);
   const filesetRef = useRef<any>(null);
   const lastDrawAtRef = useRef(0);
+  const usedCanvasRef = useRef(false);
+  const inputProbeRef = useRef<{ v: number[]; c: number[] }>({ v: [], c: [] });
+  const inputModeRef = useRef<"video" | "canvas" | null>(
+    (() => {
+      try {
+        const m = localStorage.getItem("mansitk-sign-input");
+        return m === "video" || m === "canvas" ? m : null;
+      } catch {
+        return null;
+      }
+    })(),
+  );
   const drawWinRef = useRef({ t: 0, frames: 0 });
   const schedRef = useRef<() => void>(() => {});
   const frameNoRef = useRef(0);
@@ -237,6 +254,7 @@ function SignPage() {
     ok: false,
   });
   const [handProfile, setHandProfile] = useState<HandProfile | null>(null);
+  const [personalCounts, setPersonalCounts] = useState<Record<string, number>>({});
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [wordSigns, setWordSigns] = useState<WordSignSet | null>(null);
   // ظ وط شكلهم واحد في الـlandmarks: بنسأل المستخدم يختار بدل ما نخمّن
@@ -294,8 +312,10 @@ function SignPage() {
       return;
     }
     smootherRef.current.reset();
+    calibLetterRef.current = 0;
     calibRef.current = { until: performance.now() + CALIB_MS, frames: 0, ok: 0, samples: [] };
     setCalib({ state: "running", remaining: CALIB_MS, ok: false });
+    toast.message(`سجّل حرف «${CALIB_LETTERS[0]}» — ٥ ثواني`);
   }
 
   // سحابة نقط: شبكة ٤٠×٤٠ نقطة جوه شكل الإيد (كف + صوابع)، والعمق من أقرب ٣ نقاط.
@@ -744,18 +764,25 @@ function SignPage() {
       const now = performance.now();
       const t0 = now;
       try {
-        // التحليل على صورة صغيرة ١٦٠×١٢٠ — الكاميرا بتفضل بدقتها للعرض بس
+        // مسار الإدخال: كانفس ١٦٠×١٢٠ أو الفيديو مباشرة — بنقيس الاتنين مرة واحدة
+        // على الجهاز ده (٤ قراءات لكل واحد) ونحفظ الأسرع، زي اختيار الـdelegate.
+        const mode = inputModeRef.current;
+        const ipr = inputProbeRef.current;
+        const useCanvas = mode ? mode === "canvas" : ipr.c.length < ipr.v.length;
         let src: HTMLCanvasElement | HTMLVideoElement = v;
-        const small = srcCanvasRef.current ?? (srcCanvasRef.current = document.createElement("canvas"));
-        if (small.width !== SRC_W || small.height !== SRC_H) {
-          small.width = SRC_W;
-          small.height = SRC_H;
+        if (useCanvas) {
+          const small = srcCanvasRef.current ?? (srcCanvasRef.current = document.createElement("canvas"));
+          if (small.width !== SRC_W || small.height !== SRC_H) {
+            small.width = SRC_W;
+            small.height = SRC_H;
+          }
+          const sctx0 = small.getContext("2d");
+          if (sctx0) {
+            sctx0.drawImage(v, 0, 0, SRC_W, SRC_H);
+            src = small;
+          }
         }
-        const sctx0 = small.getContext("2d");
-        if (sctx0) {
-          sctx0.drawImage(v, 0, 0, SRC_W, SRC_H);
-          src = small;
-        }
+        usedCanvasRef.current = useCanvas && src !== v;
         const res = lm.detectForVideo(src, now);
         const hands = res?.landmarks ?? [];
 
@@ -801,6 +828,20 @@ function SignPage() {
             setCalib({ state: "running", remaining: left, ok: full });
             if (left <= 0) {
               calibRef.current = null;
+              const letter = CALIB_LETTERS[calibLetterRef.current] ?? "";
+              const good = c.ok >= c.frames * 0.7 && c.samples.length > 5;
+              if (good && letter) {
+                const vw = v.videoWidth || 640;
+                const vh = v.videoHeight || 480;
+                const take = c.samples.slice(0, 15).map((sm) =>
+                  normalizeHand(sm.map((q) => [q.x, q.y, q.z]), vw, vh),
+                );
+                void addPersonal(letter, take).then(async () => {
+                  const all = await loadPersonal();
+                  personalRef.current = all;
+                  setPersonalCounts(countByLetter(all));
+                });
+              }
               if (c.ok >= c.frames * 0.7 && c.samples.length > 5) {
                 const palmSize =
                   c.samples.reduce((a, s) => a + Math.hypot(s[9].x - s[0].x, s[9].y - s[0].y), 0) / c.samples.length;
@@ -820,11 +861,19 @@ function SignPage() {
                 }
                 handProfileRef.current = profile;
                 setHandProfile(profile);
+              }
+              const next = calibLetterRef.current + 1;
+              if (good && letter && next < CALIB_LETTERS.length) {
+                calibLetterRef.current = next;
+                calibRef.current = { until: performance.now() + CALIB_MS, frames: 0, ok: 0, samples: [] };
+                setCalib({ state: "running", remaining: CALIB_MS, ok: false });
+                toast.message(`تمام ✓ — سجّل حرف «${CALIB_LETTERS[next]}» (${next + 1}/${CALIB_LETTERS.length})`);
+              } else if (good && letter) {
                 setCalib({ state: "done", remaining: 0, ok: true });
-                toast.success("خلصنا تسجيل إيدك ✓ — دلوقتي بفهمها أسرع");
+                toast.success(`اتعايرت على ${CALIB_LETTERS.length} حروف ✓ — بفهم إيدك أحسن دلوقتي`);
               } else {
                 setCalib({ state: "idle", remaining: 0, ok: false });
-                toast.error("ما شفتش إيدك كاملة — خلي إيدك كلها في الكادر وجرّب تاني");
+                toast.error(`ما شفتش إيدك كاملة على حرف «${letter}» — جرّب تاني`);
               }
             }
           }
@@ -840,7 +889,14 @@ function SignPage() {
             const match = classify(
               filtered.map((p) => [p.x, p.y, p.z ?? 0]),
               fpSet,
-              { W: v.videoWidth || 640, H: v.videoHeight || 480, maxDistance: maxD },
+              {
+                W: v.videoWidth || 640,
+                H: v.videoHeight || 480,
+                maxDistance: maxD,
+                personal: personalRef.current,
+                personalBoost: 1.35,
+                personalOverrideMin: 3,
+              },
             );
             if (match) {
               const gap = match.runnerUp ? match.runnerUp.distance - match.distance : 9;
@@ -933,6 +989,23 @@ function SignPage() {
       } finally {
         // قياس تكلفة التحليل وضبط المعدل: سريع لو الجهاز قادر، ٣٠ لو بطيء
         const cost = performance.now() - t0;
+        if (!inputModeRef.current) {
+          const pr = inputProbeRef.current;
+          (usedCanvasRef.current ? pr.c : pr.v).push(cost);
+          if (pr.v.length >= 4 && pr.c.length >= 4) {
+            const best = (a: number[]) => Math.min(...a);
+            const vMs = best(pr.v);
+            const cMs = best(pr.c);
+            const chosen: "video" | "canvas" = cMs < vMs ? "canvas" : "video";
+            inputModeRef.current = chosen;
+            try {
+              localStorage.setItem("mansitk-sign-input", chosen);
+            } catch {
+              /* التخزين مش متاح */
+            }
+            (window as any).__signInput = { video: Math.round(vMs), canvas: Math.round(cMs), chosen };
+          }
+        }
         detectCostRef.current = detectCostRef.current ? detectCostRef.current * 0.85 + cost * 0.15 : cost;
         // الفاصل بين التحليلات = تكلفة التحليل نفسها. لو أبطأ من ٥٠ مللي بنثبت على ١٠ تحليل/ث
         // والرسم بيعمل interpolation بين آخر قراءتين، فالحركة تفضل ناعمة.
@@ -1242,6 +1315,19 @@ function SignPage() {
     meshModeRef.current = meshMode;
   }, [meshMode]);
 
+  // بصمات المستخدم الشخصية (IndexedDB على الجهاز)
+  useEffect(() => {
+    let alive = true;
+    void loadPersonal().then((all) => {
+      if (!alive) return;
+      personalRef.current = all;
+      setPersonalCounts(countByLetter(all));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   // معايير الإيد اللي اتسجلت قبل كده + قائمة إشارات الكلمات
   useEffect(() => {
     try {
@@ -1454,15 +1540,13 @@ function SignPage() {
 
             <div className="mb-2 rounded-2xl bg-card p-3 shadow-card">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold">تسجيل الإيد (٥ ثواني)</p>
+                <p className="text-xs font-bold">معايرة شخصية ({CALIB_LETTERS.length} حروف · ٥ ثواني لكل حرف)</p>
                 <span className="text-[11px] font-bold text-muted-foreground">
                   {calib.state === "running"
-                    ? calib.ok
-                      ? "شايف إيدك كاملة — خلّيها ثابتة"
-                      : "قرّب إيدك وخليها كلها في الكادر"
-                    : handProfile
-                      ? "مسجّل ✓"
-                      : "لسه مسجلتش"}
+                    ? `سجّل حرف «${CALIB_LETTERS[calibLetterRef.current]}» (${calibLetterRef.current + 1}/${CALIB_LETTERS.length})`
+                    : Object.keys(personalCounts).length
+                      ? `معاير على ${Object.keys(personalCounts).length} حرف ✓`
+                      : "لسه معملتش معايرة"}
                 </span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
@@ -1472,7 +1556,7 @@ function SignPage() {
                     width:
                       calib.state === "running"
                         ? `${Math.round((1 - calib.remaining / CALIB_MS) * 100)}%`
-                        : handProfile
+                        : Object.keys(personalCounts).length
                           ? "100%"
                           : "0%",
                   }}
@@ -1481,8 +1565,23 @@ function SignPage() {
               <div className="mt-2 flex items-center gap-2">
                 <Button size="sm" className="min-h-9" onClick={startCalibration} disabled={!camOn || calib.state === "running"}>
                   <ScanLine className="size-4" />
-                  {calib.state === "running" ? "بيسجّل…" : handProfile ? "سجّل تاني" : "سجّل إيدك"}
+                  {calib.state === "running" ? "بيسجّل…" : Object.keys(personalCounts).length ? "سجّل تاني" : "سجّل إيدك"}
                 </Button>
+                {Object.keys(personalCounts).length > 0 && (
+                  <button
+                    type="button"
+                    className="text-[11px] font-bold text-destructive underline"
+                    onClick={() => {
+                      void clearPersonal().then(() => {
+                        personalRef.current = [];
+                        setPersonalCounts({});
+                        toast.success("اتمسحت معايرتك الشخصية");
+                      });
+                    }}
+                  >
+                    امسح معايرتي
+                  </button>
+                )}
                 {handProfile && (
                   <span className="text-[11px] text-muted-foreground">
                     حجم الكف {Math.round(handProfile.palmSize * 100)}% · ميل {handProfile.angleDeg}° · اهتزاز{" "}
