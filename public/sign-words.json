@@ -1,22 +1,67 @@
 {
   "source": "Arabic Sign Language (ARSL) for words — Kaggle: eslamezzat/arabic-sign-language-arsl-for-words-videos",
   "license": "CC0 (public domain)",
-  "note": "الصور لسه متستلمه بنسخة واضحة — الكلمات مربوطة والكود جاهز، وأول ما توصل الصور بتظهر على طول",
+  "note": "صور الكلمات من مجموعة ARSL للكلمات (CC0) — ٢٢٠×٢٢٠ webp",
   "words": [
-    { "word": "بحبك", "file": null },
-    { "word": "شكرًا", "file": null },
-    { "word": "تمام", "file": null },
-    { "word": "آسف", "file": null },
-    { "word": "مساعدة", "file": null },
-    { "word": "إزيك", "file": null },
-    { "word": "أمي", "file": null },
-    { "word": "أبويا", "file": null },
-    { "word": "مدرسة", "file": null },
-    { "word": "مستشفى", "file": null },
-    { "word": "أتعلم", "file": null },
-    { "word": "محتاج", "file": null },
-    { "word": "فين", "file": null },
-    { "word": "النادي", "file": null },
-    { "word": "اسمك إيه", "file": null }
+    {
+      "word": "بحبك",
+      "file": "love.webp"
+    },
+    {
+      "word": "شكرًا",
+      "file": "thanks.webp"
+    },
+    {
+      "word": "تمام",
+      "file": "fine.webp"
+    },
+    {
+      "word": "آسف",
+      "file": "sorry.webp"
+    },
+    {
+      "word": "مساعدة",
+      "file": "help.webp"
+    },
+    {
+      "word": "إزيك",
+      "file": "howareyou.webp"
+    },
+    {
+      "word": "أمي",
+      "file": "mother.webp"
+    },
+    {
+      "word": "أبويا",
+      "file": "father.webp"
+    },
+    {
+      "word": "مدرسة",
+      "file": "school.webp"
+    },
+    {
+      "word": "مستشفى",
+      "file": "hospital.webp"
+    },
+    {
+      "word": "أتعلم",
+      "file": "learn.webp"
+    },
+    {
+      "word": "محتاج",
+      "file": "need.webp"
+    },
+    {
+      "word": "فين",
+      "file": "where.webp"
+    },
+    {
+      "word": "النادي",
+      "file": "club.webp"
+    },
+    {
+      "word": "اسمك إيه",
+      "file": "whatisyourname.webp"
+    }
   ]
 }

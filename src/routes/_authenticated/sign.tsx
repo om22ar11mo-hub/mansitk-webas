@@ -92,6 +92,34 @@ const LETTER_FILES: Record<string, string> = {
   "ه": "26-heh.png", "و": "27-waw.png", "ي": "28-yeh.png",
 };
 
+// مثلثات الشبكة: كف + صوابع — بترسم شكل شبكة ألواح شمسية على الإيد
+const MESH: [number, number, number][] = [
+  // الكف (مروحة من المعصم)
+  [0, 1, 5],
+  [0, 5, 9],
+  [0, 9, 13],
+  [0, 13, 17],
+  // الإبهام
+  [1, 2, 3],
+  [1, 3, 4],
+  // السبابة
+  [5, 6, 7],
+  [5, 7, 8],
+  // الوسطى
+  [9, 10, 11],
+  [9, 11, 12],
+  // البنصر
+  [13, 14, 15],
+  [13, 15, 16],
+  // الخنصر
+  [17, 18, 19],
+  [17, 19, 20],
+  // وصلات بين أصول الصوابع
+  [5, 9, 6],
+  [9, 13, 10],
+  [13, 17, 14],
+];
+
 // إشارة كلمة كاملة: لو الصورة موجودة بنعرضها، ولو لسه ما وصلتش بنعرض الكلمة بشكل نضيف
 function WordVisual({ word, file, size }: { word: string; file?: string | null; size: number }) {
   const [failed, setFailed] = useState(false);
@@ -151,6 +179,10 @@ function SignPage() {
   const handProfileRef = useRef<HandProfile | null>(null);
   const rateTickRef = useRef(0);
   const rateWinRef = useRef({ t: 0, frames: 0 });
+  // الرسم بياخد آخر فريم خام على طول (من غير تنعيم) + توقّع سرعة بسيط
+  const rawRef = useRef<{ pts: Pt[]; t: number; prev: Pt[] | null; prevT: number } | null>(null);
+  const drawPosRef = useRef<Pt[] | null>(null);
+  const [meshMode, setMeshMode] = useState<"mesh" | "skeleton">("mesh");
 
   const [tab, setTab] = useState<"camera" | "speak">("camera");
   const [facing, setFacing] = useState<"user" | "environment">("user");
@@ -236,61 +268,102 @@ function SignPage() {
     setCalib({ state: "running", remaining: CALIB_MS, ok: false });
   }
 
-  // رسم الهيكل على canvas
-  const drawSkeleton = (ctx: CanvasRenderingContext2D, pts: Pt[], W: number, H: number) => {
-    const CONN = [
-      [0, 1], [1, 2], [2, 3], [3, 4],
-      [0, 5], [5, 6], [6, 7], [7, 8],
-      [5, 9], [9, 10], [10, 11], [11, 12],
-      [9, 13], [13, 14], [14, 15], [15, 16],
-      [13, 17], [17, 18], [18, 19], [19, 20], [0, 17],
-    ];
-    ctx.strokeStyle = "rgba(52,211,153,0.95)";
-    ctx.lineWidth = Math.max(2, W / 220);
+  // رسم الإيد على canvas: شبكة مثلثات مغطّية (أو هيكل خطوط لو المستخدم اختار)
+  const drawHand = (ctx: CanvasRenderingContext2D, pts: Pt[], W: number, H: number, mode: "mesh" | "skeleton") => {
+    const px = (i: number) => [pts[i].x * W, pts[i].y * H] as [number, number];
     ctx.lineJoin = "round";
-    ctx.beginPath();
-    for (const [a, b] of CONN) {
-      ctx.moveTo(pts[a].x * W, pts[a].y * H);
-      ctx.lineTo(pts[b].x * W, pts[b].y * H);
-    }
-    ctx.stroke();
-    ctx.fillStyle = "rgba(250,204,21,0.95)";
-    const r = Math.max(2.5, W / 160);
-    for (const p of pts) {
+    ctx.lineCap = "round";
+    if (mode === "mesh") {
+      // التعبئة والحدود في مسار واحد لكل واحدة — أخف على المعالج
       ctx.beginPath();
-      ctx.arc(p.x * W, p.y * H, r, 0, Math.PI * 2);
+      for (const [a, b, c] of MESH) {
+        const A = px(a);
+        const B = px(b);
+        const C = px(c);
+        ctx.moveTo(A[0], A[1]);
+        ctx.lineTo(B[0], B[1]);
+        ctx.lineTo(C[0], C[1]);
+        ctx.closePath();
+      }
+      ctx.fillStyle = "rgba(52,211,153,0.22)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(110,231,183,0.75)";
+      ctx.lineWidth = Math.max(1, W / 400);
+      ctx.stroke();
+    } else {
+      const CONN = [
+        [0, 1], [1, 2], [2, 3], [3, 4],
+        [0, 5], [5, 6], [6, 7], [7, 8],
+        [5, 9], [9, 10], [10, 11], [11, 12],
+        [9, 13], [13, 14], [14, 15], [15, 16],
+        [13, 17], [17, 18], [18, 19], [19, 20], [0, 17],
+      ];
+      ctx.strokeStyle = "rgba(52,211,153,0.95)";
+      ctx.lineWidth = Math.max(2, W / 220);
+      ctx.beginPath();
+      for (const [a, b] of CONN) {
+        const A = px(a);
+        const B = px(b);
+        ctx.moveTo(A[0], A[1]);
+        ctx.lineTo(B[0], B[1]);
+      }
+      ctx.stroke();
+    }
+    // نقاط المفاصل
+    ctx.fillStyle = "rgba(250,204,21,0.95)";
+    const r = Math.max(2, W / 190);
+    for (let i = 0; i < 21; i += 1) {
+      const P = px(i);
+      ctx.beginPath();
+      ctx.arc(P[0], P[1], r, 0, Math.PI * 2);
       ctx.fill();
     }
   };
 
-  // حلقة الرسم: ٦٠ فريم/ثانية، بتنعّم الحركة بين قراءات الموديل — عشان مفيش تقطيع
+  // حلقة الرسم: ٦٠ فريم/ثانية — بتاخد آخر قراءة خام + توقّع بسيط للسرعة عشان تسبق الحركة
   const drawLoop = useCallback(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
+    const raw = rawRef.current;
     if (canvas && ctx) {
       const W = canvas.width;
       const H = canvas.height;
       ctx.clearRect(0, 0, W, H);
-      const target = targetRef.current;
-      const fresh = performance.now() - lastSeenAtRef.current < 450;
-      if (fresh && target) {
-        const prev = smoothRef.current;
-        smoothRef.current =
-          prev && prev.length === target.length
-            ? prev.map((p, i) => ({
-                x: p.x + (target[i].x - p.x) * 0.45,
-                y: p.y + (target[i].y - p.y) * 0.45,
-                z: target[i].z,
+      const fresh = raw && performance.now() - raw.t < 450;
+      if (fresh && raw) {
+        // توقّع: بنكمل الحركة بمقدار ~٤٥ مللي ثانية قدام
+        let target = raw.pts;
+        if (raw.prev && raw.prev.length === raw.pts.length) {
+          const dt = Math.max(1 / 120, (raw.t - raw.prevT) / 1000);
+          const lead = 0.045;
+          target = raw.pts.map((p, i) => {
+            const vx = (p.x - raw.prev![i].x) / dt;
+            const vy = (p.y - raw.prev![i].y) / dt;
+            return {
+              x: Math.min(1.05, Math.max(-0.05, p.x + vx * lead)),
+              y: Math.min(1.05, Math.max(-0.05, p.y + vy * lead)),
+              z: p.z,
+            };
+          });
+        }
+        const prevDraw = drawPosRef.current;
+        const drawn =
+          prevDraw && prevDraw.length === target.length
+            ? target.map((p, i) => ({
+                x: prevDraw[i].x + (p.x - prevDraw[i].x) * 0.75,
+                y: prevDraw[i].y + (p.y - prevDraw[i].y) * 0.75,
+                z: p.z,
               }))
             : target.map((p) => ({ ...p }));
-        drawSkeleton(ctx, smoothRef.current, W, H);
-      } else if (smoothRef.current) {
-        smoothRef.current = null;
+        drawPosRef.current = drawn;
+        drawHand(ctx, drawn, W, H, meshMode);
+      } else if (drawPosRef.current) {
+        drawPosRef.current = null;
       }
     }
     drawRafRef.current = requestAnimationFrame(drawLoop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [meshMode]);
 
   // حلقة التحليل: بتحاول ٦٠ تحليل/ثانية، ولو الجهاز اتعب بترجع لـ٣٠ لوحدها.
   // النقاط بتعدّي على منعّم One Euro قبل الرسم والتصنيف — ناعم من غير تأخير.
@@ -316,6 +389,14 @@ function SignPage() {
         if (hands.length > 0) {
           // تنعيم One Euro لكل نقطة من الـ٢١
           const raw: Pt3[] = (hands[0] as Pt[]).map((p) => ({ x: p.x, y: p.y, z: p.z }));
+          // الرسم بياخد الخام على طول (مفيش تأخير)، والتصنيف بياخد المتنعّم
+          const prevRaw = rawRef.current;
+          rawRef.current = {
+            pts: raw.map((p) => ({ x: p.x, y: p.y, z: p.z }) as Pt),
+            t: now,
+            prev: prevRaw ? prevRaw.pts : null,
+            prevT: prevRaw ? prevRaw.t : now,
+          };
           const filtered = smootherRef.current.smooth(raw, now) as Pt[];
           targetRef.current = filtered;
           lastSeenAtRef.current = performance.now();
@@ -546,13 +627,19 @@ function SignPage() {
         await v.play().catch(() => undefined);
         const canvas = canvasRef.current;
         if (canvas) {
-          canvas.width = v.videoWidth || 640;
-          canvas.height = v.videoHeight || 480;
+          // بنرسم على ٤٨٠ عرض بالكتير — نفس الشكل بجزء من تكلفة الرسم
+          const vw = v.videoWidth || 640;
+          const vh = v.videoHeight || 480;
+          const w = Math.min(480, vw);
+          canvas.width = w;
+          canvas.height = Math.round((w * vh) / vw);
         }
       }
       setCamOn(true);
       setFacing(nextFacing);
       smootherRef.current.reset();
+      rawRef.current = null;
+      drawPosRef.current = null;
       detectCostRef.current = 0;
       detectIntervalRef.current = DETECT_FAST_MS;
       lastDetectAtRef.current = 0;
@@ -571,6 +658,8 @@ function SignPage() {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     setCamOn(false);
+    rawRef.current = null;
+    drawPosRef.current = null;
     if (clearState) {
       setHandSeen(false);
       setLive(null);
@@ -598,6 +687,12 @@ function SignPage() {
 
   // معايير الإيد اللي اتسجلت قبل كده + قائمة إشارات الكلمات
   useEffect(() => {
+    try {
+      const m = localStorage.getItem("mansitk-sign-mesh");
+      if (m === "skeleton" || m === "mesh") setMeshMode(m);
+    } catch {
+      /* التخزين مش متاح */
+    }
     try {
       const raw = localStorage.getItem(HAND_PROFILE_KEY);
       if (raw) {
@@ -743,6 +838,33 @@ function SignPage() {
               <Button onClick={() => void flip()} disabled={!camOn} className="min-h-11" variant="secondary">
                 <SwitchCamera className="size-4" /> اقلب
               </Button>
+            </div>
+
+            <div className="mb-2 flex gap-2">
+              {(
+                [
+                  { id: "mesh", label: "شبكة كاملة" },
+                  { id: "skeleton", label: "هيكل" },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setMeshMode(m.id);
+                    try {
+                      localStorage.setItem("mansitk-sign-mesh", m.id);
+                    } catch {
+                      /* التخزين مش متاح */
+                    }
+                  }}
+                  className={`min-h-9 flex-1 rounded-xl text-xs font-bold ${
+                    meshMode === m.id ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
             </div>
 
             {!fp && (
