@@ -27,29 +27,6 @@ export const Route = createFileRoute("/_authenticated/sign")({
 
 type Pt = { x: number; y: number; z: number };
 
-// أبجدية المنصة (١٥ شكل). الفروق كلها في الصوابع الأربعة بس،
-// لأن قراءة الإبهام أقل ثباتًا. أي شكل مش في الجدول = «مش متأكد».
-const SHAPES: { code: string; letter: string; name: string }[] = [
-  { code: "0000", letter: "أ", name: "قبضة مقفولة" },
-  { code: "1111", letter: "ب", name: "كف مفتوح" },
-  { code: "1000", letter: "ت", name: "سبابة" },
-  { code: "1100", letter: "ث", name: "سبابة ووسطى" },
-  { code: "1110", letter: "ج", name: "تلات صوابع" },
-  { code: "0100", letter: "د", name: "وسطى" },
-  { code: "0110", letter: "ذ", name: "وسطى وبنصر" },
-  { code: "0011", letter: "ر", name: "بنصر وخنصر" },
-  { code: "1001", letter: "ز", name: "سبابة وخنصر" },
-  { code: "1011", letter: "س", name: "سبابة وبنصر وخنصر" },
-  { code: "0001", letter: "ص", name: "خنصر" },
-  { code: "0111", letter: "ق", name: "وسطى وبنصر وخنصر" },
-  { code: "1101", letter: "ش", name: "سبابة ووسطى وخنصر" },
-  { code: "1010", letter: "ن", name: "سبابة وبنصر" },
-  { code: "0101", letter: "ه", name: "وسطى وخنصر" },
-];
-
-const BY_CODE = new Map(SHAPES.map((s) => [s.code, s]));
-const BY_LETTER = new Map(SHAPES.map((s) => [s.letter, s]));
-
 // إشارات حركية: حركة الإيد في اتجاه معين = كلمة كاملة.
 const MOTIONS: { dir: "right" | "left" | "up" | "down"; word: string }[] = [
   { dir: "right", word: "تمام" },
@@ -63,99 +40,19 @@ const AWAY_MS = 1100; // غياب الإيد اللي بيقفل الكلمة
 const MOTION_WINDOW = 500; // نافذة قياس الحركة
 const MOTION_MIN = 0.11; // أقل مسافة حركة (نسبة من عرض الكادر)
 
-// الصوابع الأربعة بس (الإبهام مش بيدخل) — الفرق بين الحروف هنا
-function codeOf(lm: Pt[]): string {
-  const wrist = lm[0];
-  const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
-  const ext = (tip: number, pip: number) => d(lm[tip], wrist) > d(lm[pip], wrist) * 1.08;
-  return `${ext(8, 6) ? 1 : 0}${ext(12, 10) ? 1 : 0}${ext(16, 14) ? 1 : 0}${ext(20, 18) ? 1 : 0}`;
-}
-
-// رسمة إيد: خطوط رفيعة، الصوابع المفرودة كبسولات والمقفولة نقط المفاصل،
-// وشريط نقط تحت الرسمة بيوضح نمط الصوابع بالظبط عشان مفيش شكلين يتلخبطوا.
-function HandGlyph({ code, size = 96 }: { code: string; size?: number }) {
-  const X = [52, 70, 88, 104];
-  const LEN = [46, 54, 48, 36];
-  const up = code.split("").map((c) => c === "1");
-  const baseY = 112;
-  const palmBottom = baseY + 40;
-  const st = {
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 2.8,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-  return (
-    <svg viewBox="0 0 150 190" width={size} height={Math.round(size * 1.27)} className="shrink-0 text-primary">
-      {/* الإبهام */}
-      <rect x="14" y="114" width="34" height="18" rx="9" transform="rotate(-24 46 123)" {...st} />
-      {/* الكف */}
-      <path
-        d={`M42 ${baseY - 6} L108 ${baseY - 6} C114 ${baseY - 6} 116 ${baseY - 2} 116 ${baseY + 4} L116 ${palmBottom - 16} C116 ${palmBottom - 2} 106 ${palmBottom + 6} 92 ${palmBottom + 6} L64 ${palmBottom + 6} C50 ${palmBottom + 6} 40 ${palmBottom - 2} 40 ${palmBottom - 16} L40 ${baseY + 4} C40 ${baseY - 2} 42 ${baseY - 6} 42 ${baseY - 6} Z`}
-        {...st}
-      />
-      {/* الصوابع */}
-      {X.map((x, k) =>
-        up[k] ? (
-          <g key={k}>
-            <path
-              d={`M${x - 7} ${baseY - 2} L${x - 7} ${baseY - 8 - LEN[k] + 7} A7 7 0 0 1 ${x + 7} ${baseY - 8 - LEN[k] + 7} L${x + 7} ${baseY - 2}`}
-              {...st}
-            />
-            <line
-              x1={x - 6}
-              y1={baseY - 8 - LEN[k] + 7 + LEN[k] * 0.45}
-              x2={x + 6}
-              y2={baseY - 8 - LEN[k] + 7 + LEN[k] * 0.45}
-              stroke="currentColor"
-              strokeOpacity="0.3"
-              strokeWidth="1.6"
-            />
-            <line x1={x - 3.5} y1={baseY - 8 - LEN[k] + 9} x2={x + 3.5} y2={baseY - 8 - LEN[k] + 9} stroke="currentColor" strokeOpacity="0.55" strokeWidth="2.2" />
-          </g>
-        ) : (
-          <circle key={k} cx={x} cy={baseY - 2} r="6.5" fill="currentColor" fillOpacity="0.45" stroke="currentColor" strokeWidth="2.4" />
-        ),
-      )}
-      {/* الرسغ */}
-      <path d={`M54 ${palmBottom + 6} L54 ${palmBottom + 18}`} {...st} />
-      <path d={`M98 ${palmBottom + 6} L98 ${palmBottom + 18}`} {...st} />
-    </svg>
-  );
-}
-
-// صورة الحرف الحقيقية لو موجودة، وإلا الرسمة اليدوية
+// صورة الحرف الحقيقية من مجموعة الأبجدية
 function LetterVisual({ letter, file, size }: { letter: string; file?: string; size: number }) {
-  if (file) {
-    return (
-      <img
-        src={`/sign/${file}`}
-        alt={`إشارة حرف ${letter}`}
-        width={size}
-        height={size}
-        loading="lazy"
-        className="rounded-xl bg-white object-contain"
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-  const shape = BY_LETTER.get(letter);
-  if (!shape) return <span className="py-6 text-[11px] text-muted-foreground">—</span>;
-  return <HandGlyph code={shape.code} size={size} />;
-}
-
-// شريط نمط الصوابع: نقطة مليانة = صباع مفرود
-function FingerStrip({ code }: { code: string }) {
+  if (!file) return <span className="flex items-center justify-center text-[11px] text-muted-foreground" style={{ width: size, height: size }}>—</span>;
   return (
-    <div className="flex items-center justify-center gap-1">
-      {code.split("").map((c, k) => (
-        <span
-          key={k}
-          className={`block size-1.5 rounded-full ${c === "1" ? "bg-primary" : "bg-muted-foreground/30"}`}
-        />
-      ))}
-    </div>
+    <img
+      src={`/sign/${file}`}
+      alt={`إشارة حرف ${letter}`}
+      width={size}
+      height={size}
+      loading="lazy"
+      className="rounded-xl bg-white object-contain"
+      style={{ width: size, height: size }}
+    />
   );
 }
 
@@ -312,7 +209,7 @@ function SignPage() {
           }
           awayRef.current = 0;
 
-          // التصنيف: بصمات حقيقية (k-NN) لو متاحة، وإلا الأشكال اليدوية
+          // التصنيف بمقارنة البصمات الحقيقية (k-NN) — مفيش تخمين يدوي
           let code = "?";
           let shape: { letter: string; name: string } | null = null;
           const fpSet = fpRef.current;
@@ -325,11 +222,6 @@ function SignPage() {
               shape = { letter: match.letter, name: `ثقة ${match.confidence}%` };
               code = `fp:${match.letter}`;
             }
-          } else {
-            const c = codeOf(pts);
-            const sh = BY_CODE.get(c);
-            if (sh) shape = { letter: sh.letter, name: sh.name };
-            code = c;
           }
           const liveKey = shape ? shape.letter : "?";
           if (lastLiveRef.current !== liveKey) {
@@ -505,11 +397,15 @@ function SignPage() {
   }
 
   // الاتجاه العكسي: كلام → إشارات مرقّمة
+  // تطبيع الهمزات والألف المقصورة على الحروف المتاحة
+  const normalizeLetter = (ch: string) =>
+    /[أإآٱ]/.test(ch) ? "ا" : /[ىئ]/.test(ch) ? "ي" : /[ؤ]/.test(ch) ? "و" : /[ة]/.test(ch) ? "ه" : ch;
   const tokens = Array.from(speakText.replace(/\s+/g, " ").trim());
+  const knownLetters = new Set((fp?.letters ?? []).map((l) => l.letter));
   const signCards = tokens.map((ch) => {
-    if (ch === " ") return { ch, shape: null as null | { code: string; letter: string }, gap: true };
-    const shape = BY_LETTER.get(ch) ?? null;
-    return { ch, shape: shape ? { code: shape.code, letter: shape.letter } : null, gap: false };
+    if (ch === " ") return { ch, shape: null as null | { letter: string }, gap: true };
+    const norm = normalizeLetter(ch);
+    return { ch, shape: knownLetters.has(norm) ? { letter: norm } : null, gap: false };
   });
   const signCount = signCards.filter((c) => c.shape).length;
 
@@ -566,6 +462,11 @@ function SignPage() {
               </Button>
             </div>
 
+            {!fp && (
+              <p className="mb-2 rounded-xl bg-warning/15 p-2 text-center text-[11px] font-bold text-warning">
+                صور الأبجدية لسه بتتحمّل — استنى لحظة
+              </p>
+            )}
             <div className="relative mb-2 overflow-hidden rounded-2xl bg-black">
               <video
                 ref={videoRef}
@@ -642,16 +543,14 @@ function SignPage() {
             )}
 
             <details className="rounded-2xl bg-card p-3 text-xs shadow-card">
-              <summary className="cursor-pointer font-bold">الأشكال والحركات المعروفة ({SHAPES.length} حرف + {MOTIONS.length} حركة)</summary>
+              <summary className="cursor-pointer font-bold">الأبجدية والحركات ({fp?.letters.length ?? 0} حرف + {MOTIONS.length} حركة)</summary>
               <div className="mt-2 grid grid-cols-3 gap-2 min-[390px]:grid-cols-4">
-                {(fp?.letters?.length ? fp.letters.map((l) => ({ letter: l.letter, file: l.file })) : SHAPES.map((x) => ({ letter: x.letter, file: undefined as string | undefined }))).map(
-                  (item) => (
-                    <div key={item.letter} className="flex flex-col items-center gap-1 rounded-xl bg-muted/30 p-1.5 text-primary">
-                      <LetterVisual letter={item.letter} file={item.file} size={62} />
-                      <span className="text-sm font-extrabold">{item.letter}</span>
-                    </div>
-                  ),
-                )}
+                {(fp?.letters ?? []).map((item) => (
+                  <div key={item.letter} className="flex flex-col items-center gap-1 rounded-xl bg-muted/30 p-1.5 text-primary">
+                    <LetterVisual letter={item.letter} file={item.file} size={62} />
+                    <span className="text-sm font-extrabold">{item.letter}</span>
+                  </div>
+                ))}
               </div>
               <p className="mt-2 font-bold text-muted-foreground">حركات الإيد:</p>
               <ul className="mt-1 space-y-0.5">
@@ -710,8 +609,7 @@ function SignPage() {
             </div>
 
             <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">
-              المنصة بتدعم {SHAPES.length} حرف دلوقتي ({SHAPES.map((x) => x.letter).join(" ")}). أي حرف تاني بيظهر رمادي —
-              مش بنخمّن.
+              المنصة بتدعم {fp?.letters.length ?? 0} حرف دلوقتي. أي حرف تاني بيظهر رمادي — مش بنخمّن.
             </p>
             <div className="grid grid-cols-2 gap-2 min-[390px]:grid-cols-3">
               {signCards.map((c, i) =>
