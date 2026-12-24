@@ -48,8 +48,8 @@ const HOLD_MS = 900; // ثبات الشكل المطلوب قبل ما الحر�
 const AWAY_MS = 1100; // غياب الإيد اللي بيقفل الكلمة
 const MOTION_WINDOW = 500; // نافذة قياس الحركة
 const MOTION_MIN = 0.11; // أقل مسافة حركة (نسبة من عرض الكادر)
-const SRC_W = 160;
-const SRC_H = 120;
+const SRC_W = 128;
+const SRC_H = 96;
 const DETECT_FAST_MS = 16; // ~٦٠ تحليل/ثانية لما الجهاز يستحمل
 const DETECT_SLOW_MS = 33; // ~٣٠ لما التحليل نفسه يبقى تقيل
 const DETECT_SLOW_AT_MS = 26; // متوسط تكلفة التحليل اللي يخلّينا نرجع لـ٣٠
@@ -252,6 +252,12 @@ function SignPage() {
   const [detectMs, setDetectMs] = useState(0);
   const [drawFps, setDrawFps] = useState(0);
   const [delegate, setDelegate] = useState<"GPU" | "CPU" | "">("");
+  const delegateRef = useRef<"GPU" | "CPU" | "">("");
+  const autoDowngradedRef = useRef(false);
+  const framesCountRef = useRef(0);
+  const [simd, setSimd] = useState(false);
+  const [lightMode, setLightMode] = useState(false);
+  const lightModeRef = useRef(false);
   const detectMsRef = useRef(0);
   const drawMsRef = useRef(0);
   const [calib, setCalib] = useState<{ state: "idle" | "running" | "done"; remaining: number; ok: boolean }>({
@@ -1025,6 +1031,20 @@ function SignPage() {
       } finally {
         // قياس تكلفة التحليل وضبط المعدل: سريع لو الجهاز قادر، ٣٠ لو بطيء
         const cost = performance.now() - t0;
+        framesCountRef.current += 1;
+        // حرس التشغيل: لو GPU بطيء في الواقع (مش بس في البنشمارك) بنقفل عليه فورًا
+        if (framesCountRef.current >= 3 && !lightModeRef.current) {
+          const avg = detectCostRef.current || cost;
+          if (delegateRef.current === "GPU" && avg > 100) {
+            void downgradeToCpu("gpu-slow-runtime");
+          } else if (delegateRef.current === "CPU" && framesCountRef.current >= 6 && avg > 150) {
+            // الجهاز مش قادر على الكاميرا خالص — بنطلع من وضع الكاميرا بوضوح
+            lightModeRef.current = true;
+            setLightMode(true);
+            stopCam(false);
+            toast.error("جهازك مش سريع كفاية للكاميرا — استخدم التعلّم والصور");
+          }
+        }
         if (!inputModeRef.current) {
           // أول ٦ قراءات تسخين — مش بنقيس عليها عشان القرار يطلع صح
           probeSkipRef.current += 1;
@@ -1050,8 +1070,9 @@ function SignPage() {
         // الفاصل بين التحليلات = تكلفة التحليل نفسها. لو أبطأ من ٥٠ مللي بنثبت على ١٠ تحليل/ث
         // والرسم بيعمل interpolation بين آخر قراءتين، فالحركة تفضل ناعمة.
         const c = detectCostRef.current;
+        // أجهزة بطيئة: ٥ تحليل/ث كحد أقصى، والرسم بيعمل interpolation بين القراءات
         detectIntervalRef.current =
-          c > 50 ? Math.max(100, Math.round(c * 1.05)) : Math.max(16, Math.round(c * 1.1));
+          c > 60 ? Math.min(200, Math.max(100, Math.round(c * 1.1))) : Math.max(16, Math.round(c * 1.1));
         busyDetectRef.current = false;
         rateTickRef.current += 1;
         const win = rateWinRef.current;
@@ -1169,15 +1190,17 @@ function SignPage() {
         }
       })();
 
-      // لو المستخدم اختار بنفسه — بنحترم اختياره
-      if (stored === "GPU" || stored === "CPU") {
+      // اختيار CPU محفوظ = مسار سريع مباشر. اختيار GPU محفوظ مش بنثق بيه:
+      // لازم يعدي البنشمارك كل مرة، لأن GPU بطيء على أجهزة كتير.
+      if (stored === "CPU") {
         try {
-          landmarkerRef.current = await makeLm(stored);
-          setDelegate(stored);
-          (window as any).__signDelegate = stored;
+          landmarkerRef.current = await makeLm("CPU");
+          setDelegate("CPU");
+          delegateRef.current = "CPU";
+          (window as any).__signDelegate = "CPU";
           return true;
         } catch {
-          /* لو فشل، هنكمل بالبنشمارك */
+          /* هنكمل بالبنشمارك */
         }
       }
 
@@ -1240,6 +1263,7 @@ function SignPage() {
         gpuErr,
       };
       setDelegate(pick);
+      delegateRef.current = pick;
       return true;
     } catch (e) {
       toast.error("تعذّر تحميل محرّك تحليل الإيد — تأكد إن النت شغال وجرّب تاني");
@@ -1260,6 +1284,7 @@ function SignPage() {
     }
     landmarkerRef.current = null;
     setDelegate(next);
+    delegateRef.current = next;
     try {
       localStorage.setItem("mansitk-sign-delegate", next);
     } catch {
@@ -1279,6 +1304,33 @@ function SignPage() {
       }
       setDelegate("CPU");
       landmarkerRef.current = await makeLm("CPU");
+    }
+  }
+
+  // GPU اتطلع بطيء في التشغيل الفعلي → نقفل عليه للجلسة كلها ونكمل CPU، ومش بنجربه تاني
+  async function downgradeToCpu(reason: string) {
+    if (autoDowngradedRef.current) return;
+    autoDowngradedRef.current = true;
+    try {
+      landmarkerRef.current?.close?.();
+    } catch {
+      /* تجاهل */
+    }
+    landmarkerRef.current = null;
+    try {
+      landmarkerRef.current = await makeLm("CPU");
+      setDelegate("CPU");
+      delegateRef.current = "CPU";
+      (window as any).__signDelegate = "CPU";
+      (window as any).__signDowngrade = reason;
+      try {
+        localStorage.setItem("mansitk-sign-delegate", "CPU");
+      } catch {
+        /* تجاهل */
+      }
+      toast.message("الـGPU بطيء على جهازك — شغّال على المعالج من غير ما تحاول تاني");
+    } catch {
+      /* سيبها */
     }
   }
 
@@ -1358,6 +1410,21 @@ function SignPage() {
   useEffect(() => {
     meshModeRef.current = meshMode;
   }, [meshMode]);
+
+  // هل المتصفح بيدعم WASM SIMD؟ (MediaPipe أسرع بكتير معاه، وبدونه بيبقى بطيء جدًا)
+  useEffect(() => {
+    try {
+      const bytes = new Uint8Array([
+        0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11,
+      ]);
+      const ok = WebAssembly.validate(bytes);
+      setSimd(ok);
+      (window as any).__signSimd = ok;
+    } catch {
+      setSimd(false);
+      (window as any).__signSimd = false;
+    }
+  }, []);
 
   // مصنّف كلمات الإشارة — تحميل lazy بعد ما الصفحة تبقى جاهزة
   useEffect(() => {
@@ -1493,6 +1560,12 @@ function SignPage() {
     (window as any).__signWords = () => wordSignsRef.current;
     (window as any).__signCommit = (w: string) => commitWord(w);
     (window as any).__signPending = () => setPendingLetter("ظط");
+    (window as any).__signLight = () => {
+      lightModeRef.current = true;
+      setLightMode(true);
+      stopCam(false);
+      return true;
+    };
     (window as any).__signShowWord = (key: string) => {
       const meta = wordMeta(key);
       const hit: WordHit = { word: key, ar: meta.ar, file: meta.file, confidence: 0.72, frames: 24, ms: 1.2 };
@@ -1562,6 +1635,36 @@ function SignPage() {
                 صور الأبجدية لسه بتتحمّل — استنى لحظة
               </p>
             )}
+            {lightMode && (
+              <div className="mb-2 rounded-2xl border-2 border-warning/40 bg-warning/10 p-3">
+                <p className="text-sm font-bold text-warning">الكاميرا مقفولة على الجهاز ده</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                  التحليل بياخد أكتر من ١٥٠ مللي على جهازك، فالشاشة بتتجمّد ومش مفيد. التعلّم والصور شغالين عادي.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    className="min-h-9"
+                    onClick={() => {
+                      lightModeRef.current = false;
+                      setLightMode(false);
+                      framesCountRef.current = 0;
+                      detectCostRef.current = 0;
+                      void startCam();
+                    }}
+                  >
+                    جرّب الكاميرا تاني
+                  </Button>
+                  <a
+                    href="/learn-sign"
+                    className="inline-flex min-h-9 items-center rounded-xl bg-card px-3 text-xs font-bold text-foreground"
+                  >
+                    التعلّم والصور
+                  </a>
+                </div>
+              </div>
+            )}
+
             <div className="relative mb-2 overflow-hidden rounded-2xl bg-black">
               <video
                 ref={videoRef}
@@ -1596,7 +1699,8 @@ function SignPage() {
                       onClick={() => void switchDelegate(delegate === "GPU" ? "CPU" : "GPU")}
                       className={`rounded-full px-2 py-1 text-[10px] font-bold text-white ${delegate === "GPU" ? "bg-emerald-600/80" : "bg-amber-600/80"}`}
                     >
-                      {delegate} ⇄
+                      {delegate}
+                      {delegate === "CPU" ? (simd ? "·SIMD" : "·بدون SIMD") : ""} ⇄
                     </button>
                   )}
                   {handProfile ? <span className="rounded-full bg-black/60 px-2 py-1 text-[10px] font-bold text-white">مسجّل ✓</span> : null}
