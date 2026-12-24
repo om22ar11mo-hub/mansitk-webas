@@ -204,6 +204,7 @@ function SignPage() {
   const lastDrawAtRef = useRef(0);
   const usedCanvasRef = useRef(false);
   const inputProbeRef = useRef<{ v: number[]; c: number[] }>({ v: [], c: [] });
+  const probeSkipRef = useRef(0);
   const inputModeRef = useRef<"video" | "canvas" | null>(
     (() => {
       try {
@@ -990,6 +991,10 @@ function SignPage() {
         // قياس تكلفة التحليل وضبط المعدل: سريع لو الجهاز قادر، ٣٠ لو بطيء
         const cost = performance.now() - t0;
         if (!inputModeRef.current) {
+          // أول ٦ قراءات تسخين — مش بنقيس عليها عشان القرار يطلع صح
+          probeSkipRef.current += 1;
+        }
+        if (!inputModeRef.current && probeSkipRef.current > 6) {
           const pr = inputProbeRef.current;
           (usedCanvasRef.current ? pr.c : pr.v).push(cost);
           if (pr.v.length >= 4 && pr.c.length >= 4) {
