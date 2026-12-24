@@ -294,9 +294,22 @@ ${bookTitles.length ? `من كتب المنصة في المادة: ${bookTitles.
 قواعد: answer رقم الاختيار الصح (0-3)، الأسئلة بالعربي ومحددة وعلى المنهج، ممنوع أسئلة عامة عن المذاكرة.`;
 
         try {
-          const text = await aiJson(prompt, 0.5);
-          const questions = parseQuestions(text);
+          // الموديل بيرجّع عدد أقل من المطلوب ساعات — بنعيد المحاولة لحد ٣ مرات
+          let questions = parseQuestions(await aiJson(prompt, 0.5));
+          for (let attempt = 0; attempt < 2 && (!questions || questions.length < count); attempt += 1) {
+            const missing = count - (questions?.length ?? 0);
+            const more = parseQuestions(
+              await aiJson(
+                `${prompt}
+
+مهم: إنت رجّعت ${questions?.length ?? 0} سؤال بس. اعمل ${missing} سؤال إضافي جديد (مش مكرر) بنفس القواعد، ورجّع JSON بمصفوفة الأسئلة الإضافية بس.`,
+                0.6,
+              ),
+            );
+            if (more?.length) questions = [...(questions ?? []), ...more];
+          }
           if (!questions) return json({ error: "الأسئلة مش مفهومة" }, 502);
+          if (questions.length > count) questions = questions.slice(0, count);
 
           const { data: saved, error: saveError } = await supabase
             .from("study_quizzes")

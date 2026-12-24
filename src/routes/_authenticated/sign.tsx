@@ -70,104 +70,71 @@ function codeOf(lm: Pt[]): string {
   return `${ext(8, 6) ? 1 : 0}${ext(12, 10) ? 1 : 0}${ext(16, 14) ? 1 : 0}${ext(20, 18) ? 1 : 0}`;
 }
 
-// رسمة إيد بخطوط رفيعة (زي جداول الإشارة): صوابع منفصلة، كف متعرّف، وإبهام على الجنب
+// رسمة إيد: خطوط رفيعة، الصوابع المفرودة كبسولات والمقفولة نقط المفاصل،
+// وشريط نقط تحت الرسمة بيوضح نمط الصوابع بالظبط عشان مفيش شكلين يتلخبطوا.
 function HandGlyph({ code, size = 96 }: { code: string; size?: number }) {
-  const [i, m, r, p] = code.split("").map((c) => c === "1");
-  const F = [
-    { x: 50, len: 54, up: i, w: 7 },
-    { x: 67, len: 60, up: m, w: 7.5 },
-    { x: 84, len: 55, up: r, w: 7 },
-    { x: 99, len: 42, up: p, w: 6 },
-  ];
-  const base = 108;
-  const palmBottom = base + 42;
+  const X = [52, 70, 88, 104];
+  const LEN = [46, 54, 48, 36];
+  const up = code.split("").map((c) => c === "1");
+  const baseY = 112;
+  const palmBottom = baseY + 40;
   const st = {
     fill: "none",
     stroke: "currentColor",
-    strokeWidth: 3,
+    strokeWidth: 2.8,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
   };
-  const tint = { fill: "currentColor", fillOpacity: 0.12 };
-
-  // حرف الكف العلوي بيتعرّج بين الصوابع
-  let d = `M36 ${base + 4} C36 ${base - 2} 40 ${base - 4} 46 ${base - 4} `;
-  d += `L${F[0].x + F[0].w - 1} ${base - 4} L${F[0].x + F[0].w - 1} ${base + 2} `;
-  d += `L${F[1].x - F[1].w + 1} ${base + 2} L${F[1].x - F[1].w + 1} ${base - 4} `;
-  d += `L${F[1].x + F[1].w - 1} ${base - 4} L${F[1].x + F[1].w - 1} ${base + 2} `;
-  d += `L${F[2].x - F[2].w + 1} ${base + 2} L${F[2].x - F[2].w + 1} ${base - 4} `;
-  d += `L${F[2].x + F[2].w - 1} ${base - 4} L${F[2].x + F[2].w - 1} ${base + 2} `;
-  d += `L${F[3].x - F[3].w + 1} ${base + 2} L${F[3].x - F[3].w + 1} ${base - 4} `;
-  d += `L${F[3].x + F[3].w - 1} ${base - 4} `;
-  d += `C${F[3].x + F[3].w + 8} ${base - 4} 110 ${base - 2} 110 ${base + 6} `;
-  d += `L110 ${palmBottom - 14} C110 ${palmBottom} 100 ${palmBottom + 6} 86 ${palmBottom + 6} `;
-  d += `L60 ${palmBottom + 6} C46 ${palmBottom + 6} 36 ${palmBottom} 36 ${palmBottom - 14} Z`;
-
   return (
-    <svg viewBox="0 0 146 200" width={size} height={Math.round(size * 1.37)} className="shrink-0 text-primary">
-      <path d={d} {...st} {...tint} />
-      {F.map((f, k) =>
-        f.up ? (
+    <svg viewBox="0 0 150 190" width={size} height={Math.round(size * 1.27)} className="shrink-0 text-primary">
+      {/* الإبهام */}
+      <rect x="14" y="114" width="34" height="18" rx="9" transform="rotate(-24 46 123)" {...st} />
+      {/* الكف */}
+      <path
+        d={`M42 ${baseY - 6} L108 ${baseY - 6} C114 ${baseY - 6} 116 ${baseY - 2} 116 ${baseY + 4} L116 ${palmBottom - 16} C116 ${palmBottom - 2} 106 ${palmBottom + 6} 92 ${palmBottom + 6} L64 ${palmBottom + 6} C50 ${palmBottom + 6} 40 ${palmBottom - 2} 40 ${palmBottom - 16} L40 ${baseY + 4} C40 ${baseY - 2} 42 ${baseY - 6} 42 ${baseY - 6} Z`}
+        {...st}
+      />
+      {/* الصوابع */}
+      {X.map((x, k) =>
+        up[k] ? (
           <g key={k}>
             <path
-              d={`M${f.x - f.w} ${base + 2} L${f.x - f.w} ${base - 4 - f.len + f.w} A${f.w} ${f.w} 0 0 1 ${f.x + f.w} ${base - 4 - f.len + f.w} L${f.x + f.w} ${base + 2}`}
+              d={`M${x - 7} ${baseY - 2} L${x - 7} ${baseY - 8 - LEN[k] + 7} A7 7 0 0 1 ${x + 7} ${baseY - 8 - LEN[k] + 7} L${x + 7} ${baseY - 2}`}
               {...st}
-              {...tint}
             />
             <line
-              x1={f.x - f.w + 1.5}
-              y1={base - 4 - f.len + f.w + f.len * 0.33}
-              x2={f.x + f.w - 1.5}
-              y2={base - 4 - f.len + f.w + f.len * 0.33}
+              x1={x - 6}
+              y1={baseY - 8 - LEN[k] + 7 + LEN[k] * 0.45}
+              x2={x + 6}
+              y2={baseY - 8 - LEN[k] + 7 + LEN[k] * 0.45}
               stroke="currentColor"
               strokeOpacity="0.3"
-              strokeWidth="1.8"
+              strokeWidth="1.6"
             />
-            <line
-              x1={f.x - f.w + 1.5}
-              y1={base - 4 - f.len + f.w + f.len * 0.65}
-              x2={f.x + f.w - 1.5}
-              y2={base - 4 - f.len + f.w + f.len * 0.65}
-              stroke="currentColor"
-              strokeOpacity="0.22"
-              strokeWidth="1.8"
-            />
+            <line x1={x - 3.5} y1={baseY - 8 - LEN[k] + 9} x2={x + 3.5} y2={baseY - 8 - LEN[k] + 9} stroke="currentColor" strokeOpacity="0.55" strokeWidth="2.2" />
           </g>
         ) : (
-          <path
-            key={k}
-            d={`M${f.x - f.w} ${base + 2} L${f.x - f.w} ${base - 8} A${f.w} ${f.w} 0 0 1 ${f.x + f.w} ${base - 8} L${f.x + f.w} ${base + 2}`}
-            {...st}
-            fill="currentColor"
-            fillOpacity={0.2}
-          />
+          <circle key={k} cx={x} cy={baseY - 2} r="6.5" fill="currentColor" fillOpacity="0.45" stroke="currentColor" strokeWidth="2.4" />
         ),
       )}
-      {/* الإبهام */}
-      <g transform="rotate(-40 44 116)">
-        <path d="M36 100 L36 124 A9 9 0 0 0 54 124 L54 100" {...st} {...tint} />
-      </g>
-      {/* تجاعيد الكف */}
-      <path
-        d={`M46 ${base + 16} C58 ${base + 24} 78 ${base + 23} 100 ${base + 12}`}
-        fill="none"
-        stroke="currentColor"
-        strokeOpacity="0.25"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path
-        d={`M48 ${base + 30} C60 ${base + 36} 80 ${base + 35} 100 ${base + 27}`}
-        fill="none"
-        stroke="currentColor"
-        strokeOpacity="0.18"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
       {/* الرسغ */}
-      <path d={`M52 ${palmBottom + 6} L52 ${palmBottom + 16}`} {...st} strokeOpacity={0.85} />
-      <path d={`M94 ${palmBottom + 6} L94 ${palmBottom + 16}`} {...st} strokeOpacity={0.85} />
+      <path d={`M54 ${palmBottom + 6} L54 ${palmBottom + 18}`} {...st} />
+      <path d={`M98 ${palmBottom + 6} L98 ${palmBottom + 18}`} {...st} />
     </svg>
+  );
+}
+
+// شريط نمط الصوابع: نقطة مليانة = صباع مفرود
+function FingerStrip({ code }: { code: string }) {
+  return (
+    <div className="flex items-center justify-center gap-1">
+      {code.split("").map((c, k) => (
+        <span
+          key={k}
+          className={`block size-1.5 rounded-full ${c === "1" ? "bg-primary" : "bg-muted-foreground/30"}`}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -572,6 +539,7 @@ function SignPage() {
                   <div key={s.code} className="flex flex-col items-center gap-1 rounded-xl bg-muted/30 p-1.5 text-primary">
                     <HandGlyph code={s.code} size={62} />
                     <span className="text-sm font-extrabold">{s.letter}</span>
+                    <FingerStrip code={s.code} />
                   </div>
                 ))}
               </div>
@@ -649,6 +617,7 @@ function SignPage() {
                       <>
                         <HandGlyph code={c.shape.code} size={88} />
                         <span className="text-lg font-extrabold">{c.shape.letter}</span>
+                        <FingerStrip code={c.shape.code} />
                       </>
                     ) : (
                       <span className="py-6 text-center text-[11px] font-bold text-muted-foreground">
