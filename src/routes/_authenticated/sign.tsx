@@ -292,6 +292,8 @@ function SignPage() {
   });
   const [localWords, setLocalWords] = useState<LocalWord[]>([]);
   const [approvedWords, setApprovedWords] = useState<string[]>([]);
+  const addedClassesRef = useRef<{ word: string; sequences: number[][][] }[]>([]);
+  const [addedWords, setAddedWords] = useState<string[]>([]);
   const lightModeRef = useRef(false);
   const detectMsRef = useRef(0);
   const drawMsRef = useRef(0);
@@ -1363,16 +1365,39 @@ function SignPage() {
   async function refreshWords() {
     const local = await loadLocalWords();
     setLocalWords(local);
+
+    // بنجمع: كلماتي المحلية + الكلمات المعتمدة من المنصة، وكلها بتدخل نفس المصنّف
+    const byWord = new Map<string, number[][][]>();
+    for (const w of local) {
+      const list = byWord.get(w.word) ?? [];
+      list.push(w.sequence);
+      byWord.set(w.word, list);
+    }
+    let approved: string[] = [];
     try {
       const { data, error } = await supabase
         .from("sign_prototypes")
-        .select("word")
+        .select("word, sequence")
         .eq("status", "approved")
-        .limit(2000);
-      if (!error && data) setApprovedWords([...new Set((data as { word: string }[]).map((r) => r.word))]);
+        .limit(1000);
+      if (!error && data) {
+        const rows = data as { word: string; sequence: number[][] }[];
+        approved = [...new Set(rows.map((r) => r.word))];
+        for (const r of rows) {
+          const list = byWord.get(r.word) ?? [];
+          list.push(r.sequence);
+          byWord.set(r.word, list);
+        }
+      }
     } catch {
-      /* الجدول لسه مش موجود — بنكمل بالمحلي */
+      /* الجدول مش موجود — بنكمل بالمحلي */
     }
+    setApprovedWords(approved);
+
+    const entries = [...byWord.entries()].map(([word, sequences]) => ({ word, sequences }));
+    addedClassesRef.current = entries;
+    wordTrackerRef.current?.addClasses(entries);
+    setAddedWords(entries.map((e) => e.word));
   }
 
   async function uploadWord(word: string, sequence: number[][]) {
@@ -1575,6 +1600,7 @@ function SignPage() {
         if (!alive) return;
         const tracker = new WordTracker();
         tracker.setClassifier(clf);
+        tracker.addClasses(addedClassesRef.current);
         wordTrackerRef.current = tracker;
         (window as any).__signWordsReady = Boolean(clf);
       });
@@ -1970,7 +1996,7 @@ function SignPage() {
             <div className="mb-2 rounded-2xl bg-card p-3 shadow-card">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-muted-foreground">
-                  الكلمات المتاحة ({15 + approvedWords.length + new Set(localWords.map((w) => w.word)).size})
+                  الكلمات المتاحة ({15 + addedWords.length})
                 </p>
                 <button
                   type="button"
@@ -1981,8 +2007,8 @@ function SignPage() {
                 </button>
               </div>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                ١٥ كلمة من الداتاسيت + {new Set(localWords.map((w) => w.word)).size} منك
-                {approvedWords.length ? ` + ${approvedWords.length} معتمدة من المنصة` : ""}
+                ١٥ كلمة من الداتاسيت + {addedWords.length} مضافة
+                {approvedWords.length ? ` (${approvedWords.length} معتمدة من المنصة)` : ""}
               </p>
 
               {addOpen && (
@@ -2138,6 +2164,16 @@ function SignPage() {
                     {w.word}
                   </span>
                 ))}
+                {addedWords
+                  .filter((w) => !(wordSigns?.words ?? []).some((x) => x.word === w))
+                  .map((w) => (
+                    <span
+                      key={`added-${w}`}
+                      className="rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary"
+                    >
+                      ＋ {w}
+                    </span>
+                  ))}
               </div>
               <p className="mt-2 font-bold text-muted-foreground">حركات الإيد:</p>
               <ul className="mt-1 space-y-0.5">

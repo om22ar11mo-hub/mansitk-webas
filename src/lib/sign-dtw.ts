@@ -66,6 +66,26 @@ export function loadWordClassifier(): Promise<AnyClf | null> {
 export const WORD_FRAMES = 24;
 const MOTION_MIN = 0.35;
 
+// إضافة أصناف جديدة للمصنّف (كلمات المستخدمين) — نفس المسار بالظبط
+export function addWordClasses(clf: AnyClf | null, entries: { word: string; sequences: number[][][] }[]): number {
+  if (!clf) return 0;
+  const anyClf = clf as unknown as {
+    classes: string[];
+    prototypes: Record<string, number[][][]>;
+    _flat: { cls: string; seq: number[][] }[];
+  };
+  let added = 0;
+  for (const e of entries) {
+    if (!e.word || !e.sequences.length) continue;
+    if (anyClf.prototypes[e.word]) continue; // موجود بالفعل
+    anyClf.prototypes[e.word] = e.sequences;
+    anyClf.classes.push(e.word);
+    for (const seq of e.sequences) anyClf._flat.push({ cls: e.word, seq });
+    added += 1;
+  }
+  return added;
+}
+
 export class WordTracker {
   private clf: AnyClf | null = null;
   private palms: { x: number; y: number; s: number }[] = [];
@@ -74,6 +94,10 @@ export class WordTracker {
   setClassifier(clf: AnyClf | null) {
     this.clf = clf;
     this.reset();
+  }
+
+  addClasses(entries: { word: string; sequences: number[][][] }[]): number {
+    return addWordClasses(this.clf, entries);
   }
 
   get ready() {
