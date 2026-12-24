@@ -26,35 +26,24 @@ export const Route = createFileRoute("/_authenticated/sign")({
 
 type Pt = { x: number; y: number; z: number };
 
-// أبجدية المنصة: كل شكل صوابع = حرف. الترتيب: إبهام، سبابة، وسطى، بنصر، خنصر.
+// أبجدية المنصة (١٥ شكل). الفروق كلها في الصوابع الأربعة بس،
+// لأن قراءة الإبهام أقل ثباتًا. أي شكل مش في الجدول = «مش متأكد».
 const SHAPES: { code: string; letter: string; name: string }[] = [
-  { code: "00000", letter: "أ", name: "قبضة مقفولة" },
-  { code: "01111", letter: "ب", name: "كف مفتوح" },
-  { code: "01000", letter: "ت", name: "سبابة مرفوعة" },
-  { code: "01100", letter: "ث", name: "سبابة ووسطى" },
-  { code: "01110", letter: "ج", name: "تلات صوابع" },
-  { code: "01101", letter: "ح", name: "سبابة ووسطى وخنصر" },
-  { code: "00100", letter: "د", name: "وسطى مرفوعة" },
-  { code: "00110", letter: "ذ", name: "وسطى وبنصر" },
-  { code: "01001", letter: "ر", name: "سبابة وخنصر" },
-  { code: "01011", letter: "ز", name: "سبابة وبنصر وخنصر" },
-  { code: "01010", letter: "س", name: "سبابة وبنصر" },
-  { code: "10000", letter: "ش", name: "إبهام مرفوع" },
-  { code: "10111", letter: "ص", name: "إبهام وكف مفتوح" },
-  { code: "10100", letter: "ض", name: "إبهام وسبابة" },
-  { code: "10110", letter: "ط", name: "إبهام وسبابة ووسطى" },
-  { code: "11100", letter: "ظ", name: "إبهام وتلات صوابع" },
-  { code: "11000", letter: "ع", name: "إبهام وسبابة ووسطى مقفولة" },
-  { code: "11010", letter: "غ", name: "إبهام وسبابة وبنصر" },
-  { code: "11111", letter: "ف", name: "الإيد كلها مفتوحة بالإبهام" },
-  { code: "10010", letter: "ق", name: "إبهام ووسطى" },
-  { code: "10001", letter: "ك", name: "إبهام وخنصر" },
-  { code: "10101", letter: "ل", name: "إبهام وسبابة وخنصر" },
-  { code: "11011", letter: "م", name: "إبهام وسبابة وبنصر وخنصر" },
-  { code: "11101", letter: "ن", name: "إبهام وسبابة ووسطى وخنصر" },
-  { code: "11110", letter: "ه", name: "إبهام وتلات صوابع متجاورة" },
-  { code: "11001", letter: "و", name: "إبهام وسبابة وخنصر مقفول" },
-  { code: "00111", letter: "ي", name: "تلات صوابع مقفولة" },
+  { code: "0000", letter: "أ", name: "قبضة مقفولة" },
+  { code: "1111", letter: "ب", name: "كف مفتوح" },
+  { code: "1000", letter: "ت", name: "سبابة" },
+  { code: "1100", letter: "ث", name: "سبابة ووسطى" },
+  { code: "1110", letter: "ج", name: "تلات صوابع" },
+  { code: "0100", letter: "د", name: "وسطى" },
+  { code: "0110", letter: "ذ", name: "وسطى وبنصر" },
+  { code: "0011", letter: "ر", name: "بنصر وخنصر" },
+  { code: "1001", letter: "ز", name: "سبابة وخنصر" },
+  { code: "1011", letter: "س", name: "سبابة وبنصر وخنصر" },
+  { code: "0001", letter: "ص", name: "خنصر" },
+  { code: "0111", letter: "ق", name: "وسطى وبنصر وخنصر" },
+  { code: "1101", letter: "ش", name: "سبابة ووسطى وخنصر" },
+  { code: "1010", letter: "ن", name: "سبابة وبنصر" },
+  { code: "0101", letter: "ه", name: "وسطى وخنصر" },
 ];
 
 const BY_CODE = new Map(SHAPES.map((s) => [s.code, s]));
@@ -73,49 +62,64 @@ const AWAY_MS = 1100; // غياب الإيد اللي بيقفل الكلمة
 const MOTION_WINDOW = 500; // نافذة قياس الحركة
 const MOTION_MIN = 0.11; // أقل مسافة حركة (نسبة من عرض الكادر)
 
+// الصوابع الأربعة بس (الإبهام مش بيدخل) — الفرق بين الحروف هنا
 function codeOf(lm: Pt[]): string {
   const wrist = lm[0];
   const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
   const ext = (tip: number, pip: number) => d(lm[tip], wrist) > d(lm[pip], wrist) * 1.08;
-  const thumb = d(lm[4], wrist) > d(lm[2], wrist) * 1.15;
-  return `${thumb ? 1 : 0}${ext(8, 6) ? 1 : 0}${ext(12, 10) ? 1 : 0}${ext(16, 14) ? 1 : 0}${ext(20, 18) ? 1 : 0}`;
+  return `${ext(8, 6) ? 1 : 0}${ext(12, 10) ? 1 : 0}${ext(16, 14) ? 1 : 0}${ext(20, 18) ? 1 : 0}`;
 }
 
-// رسم توضيحي بسيط لشكل الإيد من الكود (مش صورة حقيقية)
+// رسمة إيد نظيفة (SVG) — الكف والصوابع بمقاسات حقيقية، والإبهام جانبي
 function HandGlyph({ code, size = 96 }: { code: string; size?: number }) {
-  const [thumb, i, m, r, p] = code.split("").map((c) => c === "1");
+  const [i, m, r, p] = code.split("").map((c) => c === "1");
+  const knuckle = 80;
   const fingers = [
-    { up: i, x: 34 },
-    { up: m, x: 48 },
-    { up: r, x: 62 },
-    { up: p, x: 76 },
+    { x: 40, len: 44, up: i },
+    { x: 57, len: 50, up: m },
+    { x: 73, len: 45, up: r },
+    { x: 88, len: 35, up: p },
   ];
+  const gid = `hg-${code}`;
   return (
-    <svg viewBox="0 0 110 120" width={size} height={size} className="shrink-0">
-      <rect x="30" y="52" width="52" height="46" rx="16" fill="currentColor" opacity="0.18" />
-      {fingers.map((f, k) => (
-        <rect
-          key={k}
-          x={f.x - 6}
-          y={f.up ? 16 : 44}
-          width="12"
-          height={f.up ? 44 : 16}
-          rx="6"
-          fill="currentColor"
-          opacity={f.up ? 0.85 : 0.4}
-        />
-      ))}
-      <rect
-        x={thumb ? 10 : 26}
-        y={thumb ? 46 : 60}
-        width="22"
-        height="12"
-        rx="6"
-        transform={thumb ? "rotate(-35 21 52)" : "rotate(25 37 66)"}
-        fill="currentColor"
-        opacity={thumb ? 0.85 : 0.4}
+    <svg viewBox="0 0 128 158" width={size} height={Math.round(size * 1.23)} className="shrink-0 text-primary">
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="0.2" y2="1">
+          <stop offset="0%" stopColor="currentColor" stopOpacity="0.95" />
+          <stop offset="100%" stopColor="currentColor" stopOpacity="0.7" />
+        </linearGradient>
+      </defs>
+      <rect x="2" y="2" width="124" height="154" rx="26" fill="currentColor" opacity="0.07" />
+
+      {/* الصوابع */}
+      {fingers.map((f, k) =>
+        f.up ? (
+          <g key={k}>
+            <rect x={f.x} y={knuckle - f.len} width="15" height={f.len + 14} rx="7.5" fill={`url(#${gid})`} />
+            <line x1={f.x + 2} y1={knuckle - f.len + 6} x2={f.x + 13} y2={knuckle - f.len + 6} stroke="white" strokeOpacity="0.35" strokeWidth="1.4" />
+          </g>
+        ) : (
+          <g key={k}>
+            <rect x={f.x} y={knuckle - 14} width="15" height="22" rx="7.5" fill="currentColor" opacity="0.42" />
+          </g>
+        ),
+      )}
+
+      {/* الكف */}
+      <path
+        d={`M32 ${knuckle - 6} q0 -10 11 -10 h44 q11 0 11 10 v36 q0 18 -18 18 h-30 q-18 0 -18 -18 z`}
+        fill={`url(#${gid})`}
       />
-      <rect x="34" y="92" width="44" height="14" rx="7" fill="currentColor" opacity="0.25" />
+
+      {/* الإبهام */}
+      <rect x="8" y={knuckle + 8} width="30" height="16" rx="8" transform={`rotate(-26 23 ${knuckle + 16})`} fill={`url(#${gid})`} />
+
+      {/* خطوط الكف */}
+      <path d={`M40 ${knuckle + 16} q12 6 22 2`} stroke="white" strokeOpacity="0.3" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+      <path d={`M42 ${knuckle + 30} q14 5 26 0`} stroke="white" strokeOpacity="0.22" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+
+      {/* الرسغ */}
+      <rect x="50" y={knuckle + 44} width="28" height="18" rx="9" fill="currentColor" opacity="0.5" />
     </svg>
   );
 }
@@ -127,6 +131,10 @@ function SignPage() {
   const landmarkerRef = useRef<any>(null);
   const rafRef = useRef<number>(0);
   const lastVideoTimeRef = useRef(-1);
+  const lastDetectRef = useRef(0);
+  const lastLiveRef = useRef("");
+  const lastProgressRef = useRef(-1);
+  const lastSeenRef = useRef<boolean | null>(null);
   const holdRef = useRef<{ code: string; since: number; fired: boolean }>({ code: "", since: 0, fired: false });
   const awayRef = useRef(0);
   const trailRef = useRef<{ t: number; x: number; y: number }[]>([]);
@@ -179,7 +187,10 @@ function SignPage() {
       rafRef.current = requestAnimationFrame(detectLoop);
       return;
     }
-    if (v.readyState >= 2 && v.currentTime !== lastVideoTimeRef.current) {
+    const nowMs = performance.now();
+    // ~١١ تحليل في الثانية بدل ٦٠ — كفاية للحركة وأخف بكتير على الموبايل
+    if (v.readyState >= 2 && v.currentTime !== lastVideoTimeRef.current && nowMs - lastDetectRef.current >= 60) {
+      lastDetectRef.current = nowMs;
       lastVideoTimeRef.current = v.currentTime;
       try {
         const res = lm.detectForVideo(v, performance.now());
@@ -191,7 +202,10 @@ function SignPage() {
         (window as any).__sign = { frames: ((window as any).__sign?.frames || 0) + 1, hands: hands.length, t: v.currentTime, rs: v.readyState };
         if (hands.length > 0) {
           const pts: Pt[] = hands[0];
-          setHandSeen(true);
+          if (lastSeenRef.current !== true) {
+            lastSeenRef.current = true;
+            setHandSeen(true);
+          }
           awayRef.current = 0;
           if (ctx) {
             // شبكة الإيد: خطوط بين النقط
@@ -219,7 +233,11 @@ function SignPage() {
           }
           const code = codeOf(pts);
           const shape = BY_CODE.get(code);
-          setLive(shape ? { letter: shape.letter, name: shape.name } : null);
+          const liveKey = shape ? shape.letter : "?";
+          if (lastLiveRef.current !== liveKey) {
+            lastLiveRef.current = liveKey;
+            setLive(shape ? { letter: shape.letter, name: shape.name } : null);
+          }
 
           // حركة الإيد: نسجّل مسار المعصم ونشوف الاتجاه
           const now = performance.now();
@@ -253,7 +271,11 @@ function SignPage() {
               setProgress(0);
             } else if (!h.fired) {
               const held = now - h.since;
-              setProgress(Math.min(1, held / HOLD_MS));
+              const p5 = Math.round(Math.min(1, held / HOLD_MS) * 20) / 20;
+              if (p5 !== lastProgressRef.current) {
+                lastProgressRef.current = p5;
+                setProgress(p5);
+              }
               if (held >= HOLD_MS) {
                 holdRef.current = { code, since: now, fired: true };
                 wordRef.current += shape.letter;
@@ -265,8 +287,11 @@ function SignPage() {
             setProgress(0);
           }
         } else {
-          setHandSeen(false);
-          setLive(null);
+          if (lastSeenRef.current !== false) {
+            lastSeenRef.current = false;
+            setHandSeen(false);
+            setLive(null);
+          }
           setProgress(0);
           holdRef.current = { code: "", since: 0, fired: false };
           trailRef.current = [];
@@ -438,7 +463,7 @@ function SignPage() {
                 </div>
               )}
               <div className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
-                {handSeen ? (live ? `إيد ظاهرة · ${live.letter}` : "إيد ظاهرة — شكل مش معروف") : "مفيش إيد في الكادر"}
+                {handSeen ? (live ? `إيد ظاهرة · ${live.letter}` : "إيد ظاهرة — مش متأكد") : "مفيش إيد في الكادر"}
               </div>
             </div>
 
@@ -449,7 +474,9 @@ function SignPage() {
             <div className="mb-2 rounded-2xl bg-card p-3 shadow-card">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-muted-foreground">الكلمة اللي بتتكوّن</p>
-                <p className="text-xs text-muted-foreground">{live ? live.name : "ثبّت شكل إيدك ثانية"}</p>
+                <p className="text-xs text-muted-foreground">
+                  {live ? live.name : handSeen ? "الشكل ده مش في المجموعة — مش متأكد" : "ثبّت شكل إيدك ثانية"}
+                </p>
               </div>
               <p dir="rtl" className="min-h-10 break-words text-2xl font-extrabold tracking-widest">
                 {word || <span className="text-sm font-normal text-muted-foreground">—</span>}
@@ -557,6 +584,10 @@ function SignPage() {
               </div>
             </div>
 
+            <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">
+              المنصة بتدعم {SHAPES.length} حرف دلوقتي ({SHAPES.map((x) => x.letter).join(" ")}). أي حرف تاني بيظهر رمادي —
+              مش بنخمّن.
+            </p>
             <div className="grid grid-cols-2 gap-2 min-[390px]:grid-cols-3">
               {signCards.map((c, i) =>
                 c.gap ? (
@@ -573,7 +604,9 @@ function SignPage() {
                         <span className="text-lg font-extrabold">{c.shape.letter}</span>
                       </>
                     ) : (
-                      <span className="py-6 text-sm font-bold text-destructive">مش في الأبجدية</span>
+                      <span className="py-6 text-center text-[11px] font-bold text-muted-foreground">
+                        {c.ch} — مش في المجموعة
+                      </span>
                     )}
                   </div>
                 ),
