@@ -809,6 +809,9 @@ function SignPage() {
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             التحليل بيحصل <b>على جهازك</b> — الكاميرا بتتقري هنا ومفيش أي صورة بتطلع من الموبايل.
           </p>
+          <a href="/learn-sign" className="mt-2 inline-block text-xs font-bold text-primary underline">
+            عايز تتعلّم الإشارات؟ ادخل قسم التعلّم ←
+          </a>
         </div>
 
         <div className="mb-3 flex gap-2">
