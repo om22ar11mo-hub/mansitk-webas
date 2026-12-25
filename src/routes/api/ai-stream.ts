@@ -116,7 +116,11 @@ export const Route = createFileRoute("/api/ai-stream")({
                     .order("created_at", { ascending: false })
                     .limit(300),
                   supabase.from("youtube_links").select("name, subject").limit(50),
-                  supabase.from("profiles").select("name, grade, city").eq("id", userId).maybeSingle(),
+                  // curriculum_lang و religion مش في التايبس المولّدة بعد
+                  (supabase.from("profiles") as unknown as { select: (c: string) => any })
+                    .select("name, grade, city, track, study_path, curriculum_lang, religion")
+                    .eq("id", userId)
+                    .maybeSingle(),
                   supabase
                     .from("activity")
                     .select("detail")
@@ -155,6 +159,29 @@ export const Route = createFileRoute("/api/ai-stream")({
               }
 
               const studentName = profileRes.data?.name?.trim() || "يا بطل";
+
+
+              // لغة المنهج والديانة من ملف الطالب — اللغة للشرح والمصطلحات، والديانة لمادة الدين بس
+
+              const curriculumLang =
+
+                (profileRes.data as { curriculum_lang?: string | null } | null)?.curriculum_lang || "عربي";
+
+              const religion = (profileRes.data as { religion?: string | null } | null)?.religion || "";
+
+              const langRule =
+
+                curriculumLang === "عربي"
+
+                  ? "لغة الشرح: عربي."
+
+                  : `لغة الشرح: الطالب في مدرسة لغات ومنهجه "${curriculumLang}". اشرح واكتب المصطلحات العلمية والقوانين والتعريفات بلغة المنهج (${curriculumLang}) — ده أهم شرط في الرد — وحط المصطلح العربي بين قوسين أول مرة بس. أسماء الأزرار والأقسام وأي كلام عن المنصة يفضل عربي.`;
+
+              const religionRule = religion
+
+                ? `الطالب ${religion}. لما يكون الكلام عن مادة الدين أو التربية الدينية التزم بمحتوى دينه (${religion}) وما تخلطش بين المحتويين. في أي مادة تانية ممنوع تذكر دينه.`
+
+                : "ديانة الطالب غير محددة، فممنوع تعرض له محتوى ديني؛ لو سأل عن مادة الدين قولله يحدد ديانته من بياناته.";
               const customDirective = directiveRes.data?.detail
                 ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
                 : "";
@@ -303,7 +330,7 @@ export const Route = createFileRoute("/api/ai-stream")({
 اسم الطالب الذي تحدثه: "${studentName}". ناديه باسمه "${studentName}" أو خاطبه بضمير المخاطب، وممنوع مناداته "يا طالب".
 
 أسلوب الرد (التزم بيه حرفياً):
-1. اردد بالعربية دائماً، بأسلوب محترم وودود ومختصر زي أفضل مساعد دراسي.
+1. اللغة: اتبع «لغة الشرح» المكتوبة تحت حرفياً — عربي للطالب العربي، وبلغة المنهج لطالب اللغات. الأسلوب محترم وودود ومختصر زي أفضل مساعد دراسي.
 2. ابدأ بسطر واحد يلخص الإجابة، وبعد كده التفاصيل.
 3. نظّم الإجابة في نقاط مرقمة (1. 2. 3.) أو نقاط بعلامة • فقط. سطر فاضي واحد بين كل جزء.
 4. ممنوع منعاً باتاً استخدام رموز الماركداون: ممنوع ** أو __ أو # أو ## أو --- أو >.
@@ -316,6 +343,8 @@ export const Route = createFileRoute("/api/ai-stream")({
 7. ممنوع كتابة أي وسوم HTML.
 8. (الجملة دي تتقال بس لو الطالب سأل فعلاً عن بيانات طالب تاني أو عن الإدارة — لو السؤال عن كتاب أو مادة أو شرح، جاوب عادي جداً ومتقولهاش.)
 8. ممنوع منعاً باتاً كشف أي بيانات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ لو طُلب منك ده ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
+${langRule}
+${religionRule}
 ${customDirective}
 لو الطالب سأل «الكتاب ده موجود؟» جاوب من قائمة الكتب اللي تحت بالظبط: لو موجود قولله اسمه ومادته وصفه، ولو مش موجود قولله إنه مش متوفر على المنصة دلوقتي وإنه يقدر يبعته كطلب من صفحة الدعم.
 
