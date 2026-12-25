@@ -52,7 +52,11 @@ export const askAiAssistant = createServerFn({ method: "POST" })
         .order("created_at", { ascending: false })
         .limit(200),
       supabase.from("youtube_links").select("name, subject").limit(50),
-      supabase.from("profiles").select("name, phone, grade, city").eq("id", userId).maybeSingle(),
+      // curriculum_lang و religion لسه مش في التايبس المولّدة، فبنقراهم من غير تايب
+      (supabase.from("profiles") as unknown as { select: (c: string) => any })
+        .select("name, phone, grade, city, track, study_path, curriculum_lang, religion")
+        .eq("id", userId)
+        .maybeSingle(),
       supabase
         .from("activity")
         .select("detail")
@@ -71,6 +75,18 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const researchBooks = researchData ?? [];
 
     const studentName = profileRes.data?.name?.trim() || "يا بطل";
+    // لغة المنهج: طالب اللغات بياخد الشرح والمصطلحات والقوانين بلغة منهجه، والواجهة عربي.
+    const curriculumLang =
+      (profileRes.data as { curriculum_lang?: string | null } | null)?.curriculum_lang || "عربي";
+    // الديانة بتتفلتر بيها مادة الدين بس. لو مش محددة، مفيش محتوى ديني.
+    const religion = (profileRes.data as { religion?: string | null } | null)?.religion || "";
+    const langRule =
+      curriculumLang === "عربي"
+        ? `لغة الشرح: عربي زي ما هو مكتوب فوق (الواجهة والأزرار عربي دايمًا).`
+        : `لغة الشرح: الطالب في مدرسة لغات ومنهجه "${curriculumLang}". اشرح واكتب المصطلحات العلمية والقوانين والتعريفات بلغة المنهج (${curriculumLang})، وحط جانبها المصطلح العربي بين قوسين أول مرة بس. أسماء الأزرار والأقسام وأي كلام عن المنصة يفضل عربي.`;
+    const religionRule = religion
+      ? `الطالب ${religion}. لما يكون الكلام عن مادة الدين أو التربية الدينية، التزم بمحتوى دينه (${religion}) وما تخلطش بين المحتويين. في أي مادة تانية ممنوع تذكر دينه أو تفرض عليه حاجة دينية.`
+      : `ديانة الطالب غير محددة، فممنوع تعرض له محتوى ديني أو تفرض عليه مادة دين معينة؛ لو سأل عن مادة الدين قولله يحدد ديانته من بياناته عشان تعرض له المحتوى المناسب.`;
     const customDirective = directiveRes.data?.detail
       ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
       : "";
@@ -182,6 +198,8 @@ export const askAiAssistant = createServerFn({ method: "POST" })
 7. ممنوع كتابة أي وسوم HTML.
 8. (الجملة دي تتقال بس لو الطالب سأل فعلاً عن بيانات طالب تاني أو عن الإدارة — لو السؤال عن كتاب أو مادة أو شرح، جاوب عادي جداً ومتقولهاش.)
 8. ممنوع منعاً باتاً كشف أي بيانات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ لو طُلب منك ده ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
+${langRule}
+${religionRule}
 ${customDirective}
 لو سأل الطالب عن «أبحاث» مادة معينة: قولله إن المنصة فيها أبحاث بكالوريا لكل المواد اللي في قائمة الأبحاث تحت، واعرض أبحاث المادة بالاسم بالظبط جوه [[book:اسم البحث]]. ممنوع تقول إن أبحاث مادة غير متوفرة وهي في القائمة.
 لو ذكرت اسم كتاب أو مراجعة من قائمة الكتب اللي تحت، اكتب الاسم بالظبط جوه علامتين بالشكل ده: [[book:اسم الكتاب]]
