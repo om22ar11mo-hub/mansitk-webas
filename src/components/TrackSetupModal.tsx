@@ -28,7 +28,13 @@ export function TrackSetupModal() {
   const [elective, setElective] = useState("");
   const [governorate, setGovernorate] = useState("");
   const [city, setCity] = useState("");
+  const [curriculumLang, setCurriculumLang] = useState("");
+  const [religion, setReligion] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // الأزهر عربي دايمًا، فمش بنسأل عن اللغة فيه. البكالوريا والثانوية العامة فيهم مدارس لغات.
+  const trackName = profile?.track ?? "";
+  const needsLangAnswer = trackName !== "الأزهر";
 
   const needs =
     !loading &&
@@ -38,12 +44,18 @@ export function TrackSetupModal() {
       !profile.study_path ||
       !profile.elective ||
       !profile.governorate ||
-      !profile.city);
+      !profile.city ||
+      (needsLangAnswer && !(profile as { curriculum_lang?: string | null }).curriculum_lang));
   if (!needs) return null;
 
   const needsGrade = !profile?.grade;
   const needsStudy = !profile?.track || !profile?.study_path || !profile?.elective;
   const needsPlace = !profile?.governorate || !profile?.city;
+  // لغة المنهج والديانة: بيتسألوا مرة واحدة زي باقي البيانات
+  const needsLang =
+    needsLangAnswer && !(profile as { curriculum_lang?: string | null } | null)?.curriculum_lang;
+  // الديانة اختيارية: بنسألها مرة واحدة، ولو سابها فاضية بنحفظ عادي ومش بنسأله تاني
+  const needsReligion = !(profile as { religion?: string | null } | null)?.religion;
 
   async function save() {
     if (needsStudy && (!track || !studyPath || !elective)) {
@@ -58,6 +70,11 @@ export function TrackSetupModal() {
       toast.error("اختر السنة الدراسية");
       return;
     }
+    if (needsLang && !curriculumLang) {
+      toast.error("اختر لغة الدراسة");
+      return;
+    }
+
     setBusy(true);
     const { error } = await supabase
       .from("profiles")
@@ -65,7 +82,10 @@ export function TrackSetupModal() {
         ...(needsStudy ? { track, study_path: studyPath, elective } : {}),
         ...(needsPlace ? { governorate, city } : {}),
         ...(needsGrade ? { grade } : {}),
-      })
+        ...(needsLang && curriculumLang ? { curriculum_lang: curriculumLang } : {}),
+        ...(needsLangAnswer ? {} : { curriculum_lang: "عربي" }),
+        ...(religion ? { religion } : {}),
+      } as never)
       .eq("id", user!.id);
     setBusy(false);
     if (error) {
@@ -88,7 +108,7 @@ export function TrackSetupModal() {
       <div className="max-h-[92vh] w-full max-w-sm space-y-3 overflow-y-auto rounded-3xl bg-card p-5 shadow-card">
         <h2 className="text-lg font-extrabold">📝 أكمل بياناتك</h2>
         <p className="text-sm text-muted-foreground">
-          محتاجين نعرف محافظتك ومدينتك ونظامك الدراسي عشان نظبط لك المحتوى. البيانات دي إجبارية.
+          محتاجين نعرف محافظتك ومدينتك ونظامك الدراسي ولغة دراستك عشان نظبط لك المحتوى. البيانات دي إجبارية.
         </p>
 
         {needsGrade && (
@@ -201,6 +221,41 @@ export function TrackSetupModal() {
                 </SelectContent>
               </Select>
             )}
+          </>
+        )}
+
+        {needsLang && (
+          <Select value={curriculumLang} onValueChange={setCurriculumLang}>
+            <SelectTrigger>
+              <SelectValue placeholder="لغة الدراسة (عربي / إنجليزي / فرنسي)" />
+            </SelectTrigger>
+            <SelectContent className="z-[80]">
+              {["عربي", "إنجليزي", "فرنسي"].map((l) => (
+                <SelectItem key={l} value={l}>
+                  {l}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+
+        {needsReligion && (
+          <>
+            <Select value={religion} onValueChange={setReligion}>
+              <SelectTrigger>
+                <SelectValue placeholder="الديانة" />
+              </SelectTrigger>
+              <SelectContent className="z-[80]">
+                {["مسلم", "مسيحي"].map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {r}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              الديانة بتتستخدم لمحتوى مادة الدين بس (إسلامية / مسيحية)، ومش بتظهر لأي حد تاني.
+            </p>
           </>
         )}
 
