@@ -175,10 +175,24 @@ export const Route = createFileRoute("/api/exam-correct")({
             max_score: result.max || null,
             pct,
             questions: result.questions,
+            weak_points: result.weakPoints,
             summary: result.summary || null,
           })
           .select("id")
           .maybeSingle();
+
+        // مربوط بدرجاته: نتيجة الامتحان بتتسجل في study_grades عشان خطة الدراسة تشوفها
+        if (result.max > 0 && result.subject) {
+          const score = Math.max(0, Math.min(result.total, result.max));
+          await supabase.from("study_grades").insert({
+            user_id: userId,
+            subject: result.subject,
+            score,
+            max: result.max,
+            pct: Math.round((score / result.max) * 100),
+            source: "exam",
+          });
+        }
 
         return Response.json({ ...result, pct, id: saved?.id ?? null });
       },
