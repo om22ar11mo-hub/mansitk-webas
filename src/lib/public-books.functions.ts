@@ -24,6 +24,12 @@ export type PublicBook = {
 const BOOK_FIELDS =
   "slug, title, subject, grade, section, term, material_type, note, pages, view_count, download_count, created_at, id";
 
+/** قسم «الأبحاث» متوقف مؤقتًا لحين مراجعة الأسئلة الرسمية — بنقفل ملفاته ومنعاينتها. */
+const BLOCKED_MATERIAL_TYPES = new Set(["أبحاث"]);
+export function isBlockedMaterial(materialType?: string | null): boolean {
+  return BLOCKED_MATERIAL_TYPES.has(String(materialType ?? ""));
+}
+
 function toPublic(row: any): PublicBook {
   return {
     id: row.id,
@@ -105,6 +111,15 @@ export const getBookFileTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ slug: z.string().trim().min(1).max(64) }).parse(d))
   .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
+      .from("books")
+      .select("material_type")
+      .eq("slug", data.slug)
+      .maybeSingle();
+    if (isBlockedMaterial((row as { material_type?: string } | null)?.material_type)) {
+      throw new Error("الملف متاحش مؤقتًا");
+    }
     const { createFileTicket } = await import("@/lib/file-ticket.server");
     const { t, exp } = createFileTicket(data.slug);
     return { url: `/api/book-file/${data.slug}?t=${t}&exp=${exp}` };
@@ -118,9 +133,12 @@ export const getPreviewUrl = createServerFn({ method: "GET" })
     const { presignR2Url } = await import("@/lib/r2.server");
     const { data: row } = await supabaseAdmin
       .from("books")
-      .select("preview_url")
+      .select("preview_url, material_type")
       .eq("slug", data.slug)
       .maybeSingle();
+    if (isBlockedMaterial((row as { material_type?: string } | null)?.material_type)) {
+      return { url: null as string | null };
+    }
     const key = (row as { preview_url?: string | null } | null)?.preview_url;
     if (!key) return { url: null as string | null };
     const url = await presignR2Url(key, { method: "GET", expiresInSeconds: 120 });
