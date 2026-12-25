@@ -12,6 +12,8 @@ type Question = {
   why: string;
   model?: string;
   keyPoints?: string[];
+  /** مصدر السؤال من كتب المكتبة: اسم الكتاب ورقم الصفحة */
+  source?: { book: string; page: number | null } | null;
 };
 type Body = {
   action?: "start" | "grade";
@@ -87,6 +89,16 @@ export function suggestQuiz(pct: number | null) {
   if (pct < 50) return { count: 20, minutes: 30, note: `درجتك ${pct}% — ٢٠ سؤال بوقت مريح` };
   if (pct < 75) return { count: 24, minutes: 36, note: `درجتك ${pct}% — ٢٤ سؤال` };
   return { count: 30, minutes: 45, note: `درجتك ${pct}% — ٣٠ سؤال بوقت مضغوط` };
+}
+
+/** نص عربي سليم: بنرفض اللي فيه حروف تالفة طلعت من استخراج PDF. */
+function cleanText(t: string) {
+  const str = String(t || "");
+  if (!str.trim()) return "";
+  const allowed = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF a-zA-Z0-9\s.,:;!?()\[\]{}\-–—+*/=%°#&'"«»؟،؛…٠-٩]/g;
+  const kept = (str.match(allowed) || []).length;
+  if (kept / str.length < 0.985) return "";
+  return str.trim();
 }
 
 function parseQuestions(text: string): Question[] | null {
@@ -301,21 +313,84 @@ export const Route = createFileRoute("/api/study-quiz")({
           .limit(8);
         const bookTitles = (bookRows ?? []).map((b) => b.title).slice(0, 8);
 
+        // ١) الأسئلة من بنك كتب المكتبة الأول (أسئلة موجودة فعلًا في الكتاب ومربوطة بصفحتها)
+        const { data: mySubject } = await supabase
+          .from("study_subjects")
+          .select("scope, unit")
+          .eq("subject", subject)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const wantedUnit = mySubject?.scope === "unit" ? (mySubject.unit as string | null) : null;
+
+        let bankQuestions: Question[] = [];
+        {
+          let q = supabase
+            .from("book_questions")
+            .select("book_title, page, question, choices, answer, why, unit")
+            .ilike("subject", `%${subject}%`)
+            .limit(200);
+          if (wantedUnit) q = q.eq("unit", wantedUnit);
+          const { data: bankRows } = await q;
+          const rows = (bankRows ?? []) as {
+            book_title: string;
+            page: number | null;
+            question: string;
+            choices: string[];
+            answer: number;
+            why: string | null;
+          }[];
+          // ترتيب عشوائي عشان كل امتحان يختلف
+          const shuffled = rows
+            .map((r) => ({ r, k: Math.random() }))
+            .sort((a, b) => a.k - b.k)
+            .map((x) => x.r);
+          const seen = new Set<string>();
+          for (const r of shuffled) {
+            const qText = cleanText(String(r.question || ""));
+            if (!qText) continue;
+            const norm = qText.replace(/[\s\u0640]+/g, "").slice(0, 80);
+            if (seen.has(norm)) continue;
+            seen.add(norm);
+            const choices = (Array.isArray(r.choices) ? r.choices : [])
+              .map((c) => cleanText(String(c || "")))
+              .filter(Boolean);
+            if (choices.length < 3) continue;
+            const answer = Number(r.answer);
+            if (!Number.isInteger(answer) || answer < 0 || answer >= choices.length) continue;
+            bankQuestions.push({
+              type: "mcq",
+              q: qText,
+              choices,
+              answer,
+              why: String(r.why || "").slice(0, 300),
+              source: { book: r.book_title, page: r.page ?? null },
+            });
+            if (bankQuestions.length >= count) break;
+          }
+        }
+
+        // ٢) اللي ناقص يتكمّل توليد من المنهج (وبنعلّمه إنه مش من كتاب)
+        const needFromAi = Math.max(0, count - bankQuestions.length);
+
         const prompt = `إنت واضع امتحانات في منصة تعليم مصرية. المادة: ${subject}. الصف: ${profile?.grade || "الثاني الثانوي"}.
 آخر درجة الطالب في المادة: ${lastPct === null ? "مفيش" : `${lastPct}%`}.
 ${bookTitles.length ? `من كتب المنصة في المادة: ${bookTitles.join(" | ")}` : ""}
-اعمل ${count} سؤال على منهج المادة، بنفس توزيع ورقة امتحان البكالوريا: حوالي ٧٥٪ اختيار من متعدد و٢٥٪ أسئلة مقالية (${Math.max(4, Math.round(count * 0.25))} مقالي).
+اعمل ${needFromAi} سؤال على منهج المادة، بنفس توزيع ورقة امتحان البكالوريا: حوالي ٧٥٪ اختيار من متعدد و٢٥٪ أسئلة مقالية (${Math.max(2, Math.round(needFromAi * 0.25))} مقالي).
 مستوى الصعوبة مناسب لدرجته (${lastPct === null ? "مفيش درجة سابقة" : `${lastPct}%`}) — كل ما درجته أعلى، أسئلة أعمق وأكتر تحليل.
 رجّع JSON فقط بالشكل:
 [{"type":"mcq","q":"السؤال","choices":["أ","ب","ج","د"],"answer":0,"why":"شرح قصير"},
  {"type":"essay","q":"السؤال المقالي","model":"الإجابة النموذجية المختصرة","keyPoints":["نقطة أساسية","نقطة أساسية"],"why":"إيه اللي المفروض يتركز عليه"}]
 قواعد: answer رقم الاختيار الصح (0-3)، الأسئلة بالعربي ومحددة وعلى المنهج، ممنوع أسئلة عامة عن المذاكرة.`;
 
+        let questions: Question[] | null = bankQuestions.length ? [...bankQuestions] : null;
         try {
+          if (needFromAi > 0) {
           // الموديل بيرجّع عدد أقل من المطلوب ساعات — بنعيد المحاولة لحد ٣ مرات
-          let questions = parseQuestions(await aiJson(prompt, 0.5));
-          for (let attempt = 0; attempt < 2 && (!questions || questions.length < count); attempt += 1) {
-            const missing = count - (questions?.length ?? 0);
+          const aiQuestions = parseQuestions(await aiJson(prompt, 0.5));
+          const generated: Question[] = aiQuestions ? [...aiQuestions] : [];
+          for (let attempt = 0; attempt < 2 && generated.length < needFromAi; attempt += 1) {
+            const missing = needFromAi - generated.length;
             const more = parseQuestions(
               await aiJson(
                 `${prompt}
@@ -324,9 +399,11 @@ ${bookTitles.length ? `من كتب المنصة في المادة: ${bookTitles.
                 0.6,
               ),
             );
-            if (more?.length) questions = [...(questions ?? []), ...more];
+            if (more?.length) generated.push(...more);
           }
-          if (!questions) return json({ error: "الأسئلة مش مفهومة" }, 502);
+          questions = [...(questions ?? []), ...generated];
+          }
+          if (!questions || questions.length === 0) return json({ error: "الأسئلة مش مفهومة" }, 502);
           if (questions.length > count) questions = questions.slice(0, count);
 
           const { data: saved, error: saveError } = await supabase
@@ -347,7 +424,7 @@ ${bookTitles.length ? `من كتب المنصة في المادة: ${bookTitles.
             subject,
             minutes,
             suggested,
-            questions: questions.map((q) => ({ type: q.type, q: q.q, choices: q.choices })),
+            questions: questions.map((q) => ({ type: q.type, q: q.q, choices: q.choices, source: q.source ?? null })),
           });
         } catch {
           return json({ error: "تعذّر توليد الأسئلة" }, 502);

@@ -86,7 +86,13 @@ export const Route = createFileRoute("/api/book-ingest")({
           });
           const uniq = kept.filter((c, i) => kept.findIndex((x) => x.text === c.text) === i);
           const answer = uniq.findIndex((c) => c.wasAnswer);
+          // نرفض أي نص فيه حروف تالفة من استخراج PDF (رموز غريبة بدل العربي)
+          const broken = (t: string) => {
+            const bad = (t.match(/[·¦®¬§©«»\u202a-\u202e\u00c0-\u00ff]/g) || []).length;
+            return bad > Math.max(1, t.length * 0.01);
+          };
           if (!q || uniq.length < 3 || answer < 0) continue;
+          if (broken(q) || uniq.some((c) => broken(c.text))) continue;
           rows.push({
             book_id: body.bookId || null,
             book_title: (body.bookTitle || "كتاب").slice(0, 200),

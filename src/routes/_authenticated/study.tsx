@@ -110,7 +110,12 @@ function StudyPage() {
     subject: string;
     minutes: number;
     suggested: { count: number; minutes: number; note: string };
-    questions: { type?: string; q: string; choices: string[] }[];
+    questions: {
+      type?: string;
+      q: string;
+      choices: string[];
+      source?: { book: string; page: number | null } | null;
+    }[];
   } | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number | string>>({});
   const [quizBusy, setQuizBusy] = useState(false);
@@ -819,6 +824,12 @@ function StudyPage() {
                 <p className="text-xs font-bold">
                   {i + 1}. {q.q}
                 </p>
+                {q.source && (
+                  <p className="mt-1 text-[10px] text-muted-foreground">
+                    📖 {q.source.book}
+                    {q.source.page ? ` — صفحة ${q.source.page}` : ""}
+                  </p>
+                )}
                 {q.type === "essay" ? (
                   <textarea
                     value={String(quizAnswers[i] ?? "")}
