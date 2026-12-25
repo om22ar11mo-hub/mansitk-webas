@@ -238,6 +238,17 @@ function SignPage() {
     })(),
   );
   const drawWinRef = useRef({ t: 0, frames: 0 });
+
+  // الـWeb Worker: كشف الإيد برّه الـmain thread (OffscreenCanvas) مع رجوع تلقائي للمسار القديم
+  const workerRef = useRef<Worker | null>(null);
+  const workerModeRef = useRef(false);
+  const workerErrRef = useRef(0);
+  const workerSeqRef = useRef(0);
+  const workerPendingRef = useRef<{
+    id: number;
+    done: (m: { landmarks: any[] }) => void;
+    fail: (e: Error) => void;
+  } | null>(null);
   const schedRef = useRef<() => void>(() => {});
   const frameNoRef = useRef(0);
   const cloudRef = useRef<{
@@ -823,7 +834,105 @@ function SignPage() {
     return tsRef.current;
   };
 
-  const detectLoop = useCallback(() => {
+  // الـWorker بيتبني مرة واحدة لما الكاميرا تشتغل. لو المتصفح مش بيدعم OffscreenCanvas
+  // (Safari أقل من ١٦٫٤) أو الـWorker فشل، بترجع للمسار القديم على الـmain thread
+  // من غير ما المستخدم يحس بحاجة.
+  const startWorker = useCallback(() => {
+    if (workerRef.current || workerModeRef.current) return;
+    const capable =
+      typeof Worker !== "undefined" &&
+      typeof OffscreenCanvas !== "undefined" &&
+      typeof createImageBitmap === "function";
+    if (!capable) {
+      (window as any).__signWorker = { mode: "main", reason: "unsupported" };
+      return;
+    }
+    try {
+      const w = new Worker(new URL("/src/workers/handLandmarker.worker.ts", import.meta.url), { type: "module" });
+      w.onmessage = (ev: MessageEvent) => {
+        const m = ev.data ?? {};
+        if (m.type === "ready") {
+          workerModeRef.current = true;
+          (window as any).__signWorker = { mode: "worker", reason: "", errors: workerErrRef.current };
+          return;
+        }
+        if (m.type === "boot-error") {
+          workerModeRef.current = false;
+          (window as any).__signWorker = { mode: "main", reason: "boot", err: m.message };
+          return;
+        }
+        const p = workerPendingRef.current;
+        if (!p || p.id !== m.id) return;
+        workerPendingRef.current = null;
+        if (m.type === "result") p.done({ landmarks: m.landmarks ?? [] });
+        else p.fail(new Error(String(m.message || "worker-error")));
+      };
+      w.onerror = () => {
+        workerErrRef.current += 3;
+        workerModeRef.current = false;
+        workerPendingRef.current = null;
+        (window as any).__signWorker = { mode: "main", reason: "onerror" };
+      };
+      workerRef.current = w;
+      // بنبعت نفس الـdelegate اللي البنشمارك اختاره هنا — الـWorker مش بيعمل بنشمارك تاني
+      try {
+        w.postMessage({ type: "init", delegate: delegateRef.current === "GPU" ? "GPU" : "CPU" });
+      } catch {
+        /* لو فشل، الـworker هيرجع boot-error والواجهة تكمل على الـmain thread */
+      }
+      (window as any).__signWorker = { mode: "probing", reason: "" };
+    } catch (e) {
+      (window as any).__signWorker = { mode: "main", reason: "spawn", err: String(e).slice(0, 120) };
+    }
+  }, []);
+
+  // قراءة واحدة: الـWorker لو شغّال، وإلا الموديل على الـmain thread
+  const detectOnce = useCallback(async (src: HTMLCanvasElement | HTMLVideoElement, lm: any) => {
+    const w = workerRef.current;
+    if (workerModeRef.current && w) {
+      try {
+        const bmp = await createImageBitmap(src as HTMLVideoElement);
+        const ts = nextTs();
+        return await new Promise<{ landmarks: any[] }>((resolve, reject) => {
+          const id = workerSeqRef.current + 1;
+          workerSeqRef.current = id;
+          const timer = window.setTimeout(() => {
+            if (workerPendingRef.current?.id === id) workerPendingRef.current = null;
+            reject(new Error("worker-timeout"));
+          }, 4000);
+          workerPendingRef.current = {
+            id,
+            done: (m) => {
+              window.clearTimeout(timer);
+              resolve(m);
+            },
+            fail: (e) => {
+              window.clearTimeout(timer);
+              reject(e);
+            },
+          };
+          w.postMessage({ type: "detect", id, bitmap: bmp, ts }, [bmp]);
+        });
+      } catch (e) {
+        workerErrRef.current += 1;
+        (window as any).__signWorkerErr = String(e).slice(0, 140);
+        if (workerErrRef.current >= 3) {
+          workerModeRef.current = false;
+          try {
+            w.terminate();
+          } catch {
+            /* قفل خلاص */
+          }
+          workerRef.current = null;
+          workerPendingRef.current = null;
+          (window as any).__signWorker = { mode: "main", reason: "failed", errors: workerErrRef.current };
+        }
+      }
+    }
+    return lm.detectForVideo(src, nextTs());
+  }, []);
+
+  const detectLoop = useCallback(async () => {
     const v = videoRef.current;
     const lm = landmarkerRef.current;
     if (!v || !lm) {
@@ -849,7 +958,8 @@ function SignPage() {
         // على الجهاز ده (٤ قراءات لكل واحد) ونحفظ الأسرع، زي اختيار الـdelegate.
         const mode = inputModeRef.current;
         const ipr = inputProbeRef.current;
-        const useCanvas = mode ? mode === "canvas" : ipr.c.length < ipr.v.length;
+        // في وضع الـWorker التصغير بيحصل جوه الـWorker، فمش محتاجين كانفس هنا
+        const useCanvas = !workerModeRef.current && (mode ? mode === "canvas" : ipr.c.length < ipr.v.length);
         let src: HTMLCanvasElement | HTMLVideoElement = v;
         if (useCanvas) {
           const small = srcCanvasRef.current ?? (srcCanvasRef.current = document.createElement("canvas"));
@@ -864,7 +974,7 @@ function SignPage() {
           }
         }
         usedCanvasRef.current = useCanvas && src !== v;
-        const res = lm.detectForVideo(src, nextTs());
+        const res = await detectOnce(src, lm);
         // أي قراءة ناجحة بتصفّر عدّاد الأخطاء — البانر بيظهر بس لو الموديل واقف فعلًا
         errCountRef.current = 0;
         if (engineIssueRef.current) {
@@ -1133,11 +1243,11 @@ function SignPage() {
             }
           }
         }
-        if (!inputModeRef.current) {
+        if (!inputModeRef.current && !workerModeRef.current) {
           // أول ٦ قراءات تسخين — مش بنقيس عليها عشان القرار يطلع صح
           probeSkipRef.current += 1;
         }
-        if (!inputModeRef.current && probeSkipRef.current > 6) {
+        if (!inputModeRef.current && !workerModeRef.current && probeSkipRef.current > 6) {
           const pr = inputProbeRef.current;
           (usedCanvasRef.current ? pr.c : pr.v).push(cost);
           if (pr.v.length >= 4 && pr.c.length >= 4) {
@@ -1190,6 +1300,7 @@ function SignPage() {
           profile: Boolean(handProfileRef.current),
           cloud: cloudRef.current?.n ?? 0,
           mask: maskOkRef.current,
+          worker: (window as any).__signWorker?.mode ?? "main",
         };
       }
     }
@@ -1697,6 +1808,7 @@ function SignPage() {
 
   async function startCam(nextFacing: "user" | "environment" = facing) {
     if (!(await ensureModel())) return;
+    startWorker();
     stopCam(false);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
