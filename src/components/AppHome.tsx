@@ -24,6 +24,7 @@ const TILES = [
   { to: "/study", label: "مساعد الدراسة 🎯", icon: "🎯", cls: "bg-success/20 text-success ring-2 ring-success/30" },
   { to: "/sign", label: "مترجم لغة الإشارة 🤟", icon: "🤟", cls: "bg-chart-1/20 text-chart-1 ring-2 ring-chart-1/30" },
   { to: "/plant", label: "مساعد النبات 🌱", icon: "🌱", cls: "bg-success/20 text-success ring-2 ring-success/30" },
+  { to: "/exam", label: "صحّح امتحانك 🎯", icon: "🎯", cls: "bg-warning/20 text-warning ring-2 ring-warning/30" },
   { to: "/library", label: "مكتبة الملفات", icon: "📚", cls: "bg-accent/20 text-accent" },
   { to: "/teachers", label: "المدرسون المميزون", icon: "👨‍🏫", cls: "bg-chart-1/20 text-chart-1" },
   { to: "/quran", label: "آيات قرآنية", icon: "🕌", cls: "bg-success/20 text-success" },
