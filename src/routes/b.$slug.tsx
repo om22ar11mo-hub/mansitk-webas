@@ -4,7 +4,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PdfViewer } from "@/components/PdfViewer";
 import { toast } from "sonner";
-import { getBookFileTicket, getPreviewUrl, getPublicBook, isBlockedMaterial } from "@/lib/public-books.functions";
+import { getBookFileTicket, getPreviewUrl, getPublicBook } from "@/lib/public-books.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,15 +16,14 @@ export const Route = createFileRoute("/b/$slug")({
   loader: async ({ params }) => {
     try {
       const book = await getPublicBook({ data: { slug: params.slug } });
-      return { book, blocked: isBlockedMaterial((book as any)?.material_type) };
+      return { book };
     } catch (e) {
       console.error("public book loader failed", e);
-      return { book: null, blocked: false };
+      return { book: null };
     }
   },
   head: ({ loaderData, params }) => {
     const b = (loaderData as { book: any } | undefined)?.book;
-    const blocked = !!(loaderData as { blocked?: boolean } | undefined)?.blocked;
     const gradeShort = (() => {
       const g = String(b?.grade ?? "");
       if (g.includes("الثاني")) return "تانية بكالوريا";
@@ -40,15 +39,6 @@ export const Route = createFileRoute("/b/$slug")({
       ? `«${b.title}» ${kind} ${b.subject ?? ""} لـ${b.grade ?? ""} على منصتك: تفاصيل الملف، قراءة أونلاين، وتحميل PDF بعد حساب مجاني.`
       : "الملف ده مش موجود على منصتك.";
     const ogTitle = b ? `${kind} ${b.subject ?? ""} ${gradeShort} — ${b.title}` : "منصتك";
-    if (blocked) {
-      return {
-        meta: [
-          { title: "الملف متاحش مؤقتًا | منصتك" },
-          { name: "description", content: "الملف ده متاحش مؤقتًا على منصتك." },
-          { name: "robots", content: "noindex, nofollow" },
-        ],
-      };
-    }
     return {
       meta: [
         { title },
@@ -68,47 +58,8 @@ export const Route = createFileRoute("/b/$slug")({
       links: [{ rel: "canonical", href: `${SITE}/b/${params.slug}` }],
     };
   },
-  component: PublicBookRoute,
+  component: PublicBookPage,
 });
-
-function PublicBookRoute() {
-  const data = Route.useLoaderData() as { book: any; blocked?: boolean };
-  if (data.blocked) return <BlockedBookPage />;
-  return <PublicBookPage />;
-}
-
-function BlockedBookPage() {
-  return (
-    <div dir="rtl" className="mtk-public min-h-screen bg-background px-4 pb-10 pt-6">
-      <div className="mx-auto max-w-2xl">
-        <nav className="mb-4 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
-          <Link to="/" className="hover:text-primary">
-            منصتك
-          </Link>
-          <span>/</span>
-          <Link to="/library" className="hover:text-primary">
-            المكتبة
-          </Link>
-        </nav>
-        <section className="rounded-2xl bg-card p-6 text-center shadow-card">
-          <h1 className="text-xl font-extrabold">الملف متاحش مؤقتًا</h1>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">
-            الملف ده متاحش دلوقتي. بنراجع ملفات الأبحاث للتأكد إنها مطابقة لأسئلة الوزارة
-            الرسمية، وهيرجع يفتح تاني بعد ما المراجعة تخلص.
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Link
-              to="/library"
-              className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground"
-            >
-              روح لمكتبة الملفات
-            </Link>
-          </div>
-        </section>
-      </div>
-    </div>
-  );
-}
 
 function Row({ label, value }: { label: string; value?: string | null }) {
   if (!value) return null;
