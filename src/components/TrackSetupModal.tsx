@@ -45,7 +45,8 @@ export function TrackSetupModal() {
       !profile.elective ||
       !profile.governorate ||
       !profile.city ||
-      (needsLangAnswer && !(profile as { curriculum_lang?: string | null }).curriculum_lang));
+      (needsLangAnswer && !(profile as { curriculum_lang?: string | null }).curriculum_lang) ||
+      !(profile as { religion?: string | null }).religion);
   if (!needs) return null;
 
   const needsGrade = !profile?.grade;
@@ -74,6 +75,10 @@ export function TrackSetupModal() {
       toast.error("اختر لغة الدراسة");
       return;
     }
+    if (needsReligion && !religion) {
+      toast.error("اختر الديانة عشان نكمل");
+      return;
+    }
 
     setBusy(true);
     const { error } = await supabase
@@ -84,7 +89,7 @@ export function TrackSetupModal() {
         ...(needsGrade ? { grade } : {}),
         ...(needsLang && curriculumLang ? { curriculum_lang: curriculumLang } : {}),
         ...(needsLangAnswer ? {} : { curriculum_lang: "عربي" }),
-        ...(religion ? { religion } : {}),
+        ...(needsReligion && religion ? { religion } : {}),
       } as never)
       .eq("id", user!.id);
     setBusy(false);
@@ -108,7 +113,7 @@ export function TrackSetupModal() {
       <div className="max-h-[92vh] w-full max-w-sm space-y-3 overflow-y-auto rounded-3xl bg-card p-5 shadow-card">
         <h2 className="text-lg font-extrabold">📝 أكمل بياناتك</h2>
         <p className="text-sm text-muted-foreground">
-          محتاجين نعرف محافظتك ومدينتك ونظامك الدراسي ولغة دراستك عشان نظبط لك المحتوى. البيانات دي إجبارية.
+          محتاجين نعرف محافظتك ومدينتك ونظامك الدراسي ولغة دراستك وديانتك عشان نظبط لك المحتوى. البيانات دي إجبارية.
         </p>
 
         {needsGrade && (
@@ -254,7 +259,7 @@ export function TrackSetupModal() {
               </SelectContent>
             </Select>
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              الديانة بتتستخدم لمحتوى مادة الدين بس (إسلامية / مسيحية)، ومش بتظهر لأي حد تاني.
+              اختيارك للديانة بيحدد محتوى مادة الدين اللي يظهر لك، ومش بيظهر لأي حد تاني.
             </p>
           </>
         )}

@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { signKey } from "@/lib/ai-keys";
 
-type Body = { image?: string };
+type Body = { image?: string; note?: string };
 
 const MODELS = ["gemini-3-flash-preview", "gemini-flash-lite-latest"];
 
@@ -44,9 +44,11 @@ export const Route = createFileRoute("/api/plant-analyze")({
         } catch {
           return Response.json({ error: "طلب غير صالح" }, { status: 400 });
         }
+        const note = (body.note || "").trim().slice(0, 800);
         const match = (body.image || "").match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-        if (!match) return Response.json({ error: "محتاج صورة" }, { status: 400 });
-        const [, mime, b64] = match;
+        if (!match && !note) return Response.json({ error: "محتاج صورة أو وصف للنبتة" }, { status: 400 });
+        const mime = match ? match[1] : "";
+        const b64 = match ? match[2] : "";
         if (b64.length > 8_000_000) return Response.json({ error: "الصورة كبيرة أوي" }, { status: 413 });
 
         const key = signKey();
@@ -65,7 +67,14 @@ export const Route = createFileRoute("/api/plant-analyze")({
                   contents: [
                     {
                       role: "user",
-                      parts: [{ text: "حلّل الصورة دي ورجّع JSON بس." }, { inline_data: { mime_type: mime, data: b64 } }],
+                      parts: [
+                        {
+                          text: note
+                            ? `وصف الطالب للنبتة: ${note}\n${b64 ? "وفيه صورة مرفقة كمان — استخدم الاتنين." : "مفيش صورة، اعتمد على الوصف."}\nحلّل ورجّع JSON بس.`
+                            : "حلّل الصورة دي ورجّع JSON بس.",
+                        },
+                        ...(b64 ? [{ inline_data: { mime_type: mime, data: b64 } }] : []),
+                      ],
                     },
                   ],
                   generationConfig: { temperature: 0.2, responseMimeType: "application/json" },

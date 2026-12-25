@@ -35,23 +35,28 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAiRouteImport } from './routes/_authenticated/ai'
 import { Route as AuthenticatedAnnouncementsRouteImport } from './routes/_authenticated/announcements'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
+import { Route as AuthenticatedExamRouteImport } from './routes/_authenticated/exam'
 import { Route as AuthenticatedHadithRouteImport } from './routes/_authenticated/hadith'
 import { Route as AuthenticatedLearnSignRouteImport } from './routes/_authenticated/learn-sign'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
 import { Route as AuthenticatedOfflineRouteImport } from './routes/_authenticated/offline'
+import { Route as AuthenticatedPlantRouteImport } from './routes/_authenticated/plant'
 import { Route as AuthenticatedQuranRouteImport } from './routes/_authenticated/quran'
 import { Route as AuthenticatedReviewsRouteImport } from './routes/_authenticated/reviews'
 import { Route as AuthenticatedSearchRouteImport } from './routes/_authenticated/search'
 import { Route as AuthenticatedSignRouteImport } from './routes/_authenticated/sign'
 import { Route as AuthenticatedStudyRouteImport } from './routes/_authenticated/study'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
+import { Route as AuthenticatedWeaknessesRouteImport } from './routes/_authenticated/weaknesses'
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
 import { Route as ApiAiUploadRouteImport } from './routes/api/ai-upload'
 import { Route as ApiBooksListRouteImport } from './routes/api/books-list'
+import { Route as ApiExamCorrectRouteImport } from './routes/api/exam-correct'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiHealthCronRouteImport } from './routes/api/health-cron'
 import { Route as ApiModerateRouteImport } from './routes/api/moderate'
+import { Route as ApiPlantAnalyzeRouteImport } from './routes/api/plant-analyze'
 import { Route as ApiResetCronRouteImport } from './routes/api/reset-cron'
 import { Route as ApiResetOutboxRouteImport } from './routes/api/reset-outbox'
 import { Route as ApiStudyPlanRouteImport } from './routes/api/study-plan'
@@ -199,6 +204,11 @@ const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedExamRoute = AuthenticatedExamRouteImport.update({
+  id: '/exam',
+  path: '/exam',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHadithRoute = AuthenticatedHadithRouteImport.update({
   id: '/hadith',
   path: '/hadith',
@@ -222,6 +232,11 @@ const AuthenticatedNotesRoute = AuthenticatedNotesRouteImport.update({
 const AuthenticatedOfflineRoute = AuthenticatedOfflineRouteImport.update({
   id: '/offline',
   path: '/offline',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPlantRoute = AuthenticatedPlantRouteImport.update({
+  id: '/plant',
+  path: '/plant',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedQuranRoute = AuthenticatedQuranRouteImport.update({
@@ -254,6 +269,11 @@ const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
   path: '/support',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedWeaknessesRoute = AuthenticatedWeaknessesRouteImport.update({
+  id: '/weaknesses',
+  path: '/weaknesses',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiAiStreamRoute = ApiAiStreamRouteImport.update({
   id: '/api/ai-stream',
   path: '/api/ai-stream',
@@ -269,6 +289,11 @@ const ApiBooksListRoute = ApiBooksListRouteImport.update({
   path: '/api/books-list',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiExamCorrectRoute = ApiExamCorrectRouteImport.update({
+  id: '/api/exam-correct',
+  path: '/api/exam-correct',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
@@ -282,6 +307,11 @@ const ApiHealthCronRoute = ApiHealthCronRouteImport.update({
 const ApiModerateRoute = ApiModerateRouteImport.update({
   id: '/api/moderate',
   path: '/api/moderate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPlantAnalyzeRoute = ApiPlantAnalyzeRouteImport.update({
+  id: '/api/plant-analyze',
+  path: '/api/plant-analyze',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiResetCronRoute = ApiResetCronRouteImport.update({
@@ -385,23 +415,28 @@ export interface FileRoutesByFullPath {
   '/ai': typeof AuthenticatedAiRoute
   '/announcements': typeof AuthenticatedAnnouncementsRoute
   '/chat': typeof AuthenticatedChatRoute
+  '/exam': typeof AuthenticatedExamRoute
   '/hadith': typeof AuthenticatedHadithRoute
   '/learn-sign': typeof AuthenticatedLearnSignRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/offline': typeof AuthenticatedOfflineRoute
+  '/plant': typeof AuthenticatedPlantRoute
   '/quran': typeof AuthenticatedQuranRoute
   '/reviews': typeof AuthenticatedReviewsRoute
   '/search': typeof AuthenticatedSearchRoute
   '/sign': typeof AuthenticatedSignRoute
   '/study': typeof AuthenticatedStudyRoute
   '/support': typeof AuthenticatedSupportRoute
+  '/weaknesses': typeof AuthenticatedWeaknessesRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/exam-correct': typeof ApiExamCorrectRoute
   '/api/health': typeof ApiHealthRoute
   '/api/health-cron': typeof ApiHealthCronRoute
   '/api/moderate': typeof ApiModerateRoute
+  '/api/plant-analyze': typeof ApiPlantAnalyzeRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
@@ -443,23 +478,28 @@ export interface FileRoutesByTo {
   '/ai': typeof AuthenticatedAiRoute
   '/announcements': typeof AuthenticatedAnnouncementsRoute
   '/chat': typeof AuthenticatedChatRoute
+  '/exam': typeof AuthenticatedExamRoute
   '/hadith': typeof AuthenticatedHadithRoute
   '/learn-sign': typeof AuthenticatedLearnSignRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/offline': typeof AuthenticatedOfflineRoute
+  '/plant': typeof AuthenticatedPlantRoute
   '/quran': typeof AuthenticatedQuranRoute
   '/reviews': typeof AuthenticatedReviewsRoute
   '/search': typeof AuthenticatedSearchRoute
   '/sign': typeof AuthenticatedSignRoute
   '/study': typeof AuthenticatedStudyRoute
   '/support': typeof AuthenticatedSupportRoute
+  '/weaknesses': typeof AuthenticatedWeaknessesRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/exam-correct': typeof ApiExamCorrectRoute
   '/api/health': typeof ApiHealthRoute
   '/api/health-cron': typeof ApiHealthCronRoute
   '/api/moderate': typeof ApiModerateRoute
+  '/api/plant-analyze': typeof ApiPlantAnalyzeRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
@@ -503,23 +543,28 @@ export interface FileRoutesById {
   '/_authenticated/ai': typeof AuthenticatedAiRoute
   '/_authenticated/announcements': typeof AuthenticatedAnnouncementsRoute
   '/_authenticated/chat': typeof AuthenticatedChatRoute
+  '/_authenticated/exam': typeof AuthenticatedExamRoute
   '/_authenticated/hadith': typeof AuthenticatedHadithRoute
   '/_authenticated/learn-sign': typeof AuthenticatedLearnSignRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
   '/_authenticated/offline': typeof AuthenticatedOfflineRoute
+  '/_authenticated/plant': typeof AuthenticatedPlantRoute
   '/_authenticated/quran': typeof AuthenticatedQuranRoute
   '/_authenticated/reviews': typeof AuthenticatedReviewsRoute
   '/_authenticated/search': typeof AuthenticatedSearchRoute
   '/_authenticated/sign': typeof AuthenticatedSignRoute
   '/_authenticated/study': typeof AuthenticatedStudyRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
+  '/_authenticated/weaknesses': typeof AuthenticatedWeaknessesRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/exam-correct': typeof ApiExamCorrectRoute
   '/api/health': typeof ApiHealthRoute
   '/api/health-cron': typeof ApiHealthCronRoute
   '/api/moderate': typeof ApiModerateRoute
+  '/api/plant-analyze': typeof ApiPlantAnalyzeRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
@@ -563,23 +608,28 @@ export interface FileRouteTypes {
     | '/ai'
     | '/announcements'
     | '/chat'
+    | '/exam'
     | '/hadith'
     | '/learn-sign'
     | '/messages'
     | '/notes'
     | '/offline'
+    | '/plant'
     | '/quran'
     | '/reviews'
     | '/search'
     | '/sign'
     | '/study'
     | '/support'
+    | '/weaknesses'
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/exam-correct'
     | '/api/health'
     | '/api/health-cron'
     | '/api/moderate'
+    | '/api/plant-analyze'
     | '/api/reset-cron'
     | '/api/reset-outbox'
     | '/api/study-plan'
@@ -621,23 +671,28 @@ export interface FileRouteTypes {
     | '/ai'
     | '/announcements'
     | '/chat'
+    | '/exam'
     | '/hadith'
     | '/learn-sign'
     | '/messages'
     | '/notes'
     | '/offline'
+    | '/plant'
     | '/quran'
     | '/reviews'
     | '/search'
     | '/sign'
     | '/study'
     | '/support'
+    | '/weaknesses'
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/exam-correct'
     | '/api/health'
     | '/api/health-cron'
     | '/api/moderate'
+    | '/api/plant-analyze'
     | '/api/reset-cron'
     | '/api/reset-outbox'
     | '/api/study-plan'
@@ -680,23 +735,28 @@ export interface FileRouteTypes {
     | '/_authenticated/ai'
     | '/_authenticated/announcements'
     | '/_authenticated/chat'
+    | '/_authenticated/exam'
     | '/_authenticated/hadith'
     | '/_authenticated/learn-sign'
     | '/_authenticated/messages'
     | '/_authenticated/notes'
     | '/_authenticated/offline'
+    | '/_authenticated/plant'
     | '/_authenticated/quran'
     | '/_authenticated/reviews'
     | '/_authenticated/search'
     | '/_authenticated/sign'
     | '/_authenticated/study'
     | '/_authenticated/support'
+    | '/_authenticated/weaknesses'
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/exam-correct'
     | '/api/health'
     | '/api/health-cron'
     | '/api/moderate'
+    | '/api/plant-analyze'
     | '/api/reset-cron'
     | '/api/reset-outbox'
     | '/api/study-plan'
@@ -738,9 +798,11 @@ export interface RootRouteChildren {
   ApiAiStreamRoute: typeof ApiAiStreamRoute
   ApiAiUploadRoute: typeof ApiAiUploadRoute
   ApiBooksListRoute: typeof ApiBooksListRoute
+  ApiExamCorrectRoute: typeof ApiExamCorrectRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiHealthCronRoute: typeof ApiHealthCronRoute
   ApiModerateRoute: typeof ApiModerateRoute
+  ApiPlantAnalyzeRoute: typeof ApiPlantAnalyzeRoute
   ApiResetCronRoute: typeof ApiResetCronRoute
   ApiResetOutboxRoute: typeof ApiResetOutboxRoute
   ApiStudyPlanRoute: typeof ApiStudyPlanRoute
@@ -937,6 +999,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedChatRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/exam': {
+      id: '/_authenticated/exam'
+      path: '/exam'
+      fullPath: '/exam'
+      preLoaderRoute: typeof AuthenticatedExamRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/hadith': {
       id: '/_authenticated/hadith'
       path: '/hadith'
@@ -970,6 +1039,13 @@ declare module '@tanstack/react-router' {
       path: '/offline'
       fullPath: '/offline'
       preLoaderRoute: typeof AuthenticatedOfflineRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/plant': {
+      id: '/_authenticated/plant'
+      path: '/plant'
+      fullPath: '/plant'
+      preLoaderRoute: typeof AuthenticatedPlantRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/quran': {
@@ -1014,6 +1090,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSupportRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/weaknesses': {
+      id: '/_authenticated/weaknesses'
+      path: '/weaknesses'
+      fullPath: '/weaknesses'
+      preLoaderRoute: typeof AuthenticatedWeaknessesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/ai-stream': {
       id: '/api/ai-stream'
       path: '/api/ai-stream'
@@ -1035,6 +1118,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBooksListRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/exam-correct': {
+      id: '/api/exam-correct'
+      path: '/api/exam-correct'
+      fullPath: '/api/exam-correct'
+      preLoaderRoute: typeof ApiExamCorrectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/health': {
       id: '/api/health'
       path: '/api/health'
@@ -1054,6 +1144,13 @@ declare module '@tanstack/react-router' {
       path: '/api/moderate'
       fullPath: '/api/moderate'
       preLoaderRoute: typeof ApiModerateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/plant-analyze': {
+      id: '/api/plant-analyze'
+      path: '/api/plant-analyze'
+      fullPath: '/api/plant-analyze'
+      preLoaderRoute: typeof ApiPlantAnalyzeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/reset-cron': {
@@ -1163,17 +1260,20 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAiRoute: typeof AuthenticatedAiRoute
   AuthenticatedAnnouncementsRoute: typeof AuthenticatedAnnouncementsRoute
   AuthenticatedChatRoute: typeof AuthenticatedChatRoute
+  AuthenticatedExamRoute: typeof AuthenticatedExamRoute
   AuthenticatedHadithRoute: typeof AuthenticatedHadithRoute
   AuthenticatedLearnSignRoute: typeof AuthenticatedLearnSignRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedNotesRoute: typeof AuthenticatedNotesRoute
   AuthenticatedOfflineRoute: typeof AuthenticatedOfflineRoute
+  AuthenticatedPlantRoute: typeof AuthenticatedPlantRoute
   AuthenticatedQuranRoute: typeof AuthenticatedQuranRoute
   AuthenticatedReviewsRoute: typeof AuthenticatedReviewsRoute
   AuthenticatedSearchRoute: typeof AuthenticatedSearchRoute
   AuthenticatedSignRoute: typeof AuthenticatedSignRoute
   AuthenticatedStudyRoute: typeof AuthenticatedStudyRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
+  AuthenticatedWeaknessesRoute: typeof AuthenticatedWeaknessesRoute
   AuthenticatedCoursesCourseIdRoute: typeof AuthenticatedCoursesCourseIdRoute
   AuthenticatedReadBookIdRoute: typeof AuthenticatedReadBookIdRoute
   AuthenticatedTeachersTeacherIdRoute: typeof AuthenticatedTeachersTeacherIdRoute
@@ -1186,17 +1286,20 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAiRoute: AuthenticatedAiRoute,
   AuthenticatedAnnouncementsRoute: AuthenticatedAnnouncementsRoute,
   AuthenticatedChatRoute: AuthenticatedChatRoute,
+  AuthenticatedExamRoute: AuthenticatedExamRoute,
   AuthenticatedHadithRoute: AuthenticatedHadithRoute,
   AuthenticatedLearnSignRoute: AuthenticatedLearnSignRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedNotesRoute: AuthenticatedNotesRoute,
   AuthenticatedOfflineRoute: AuthenticatedOfflineRoute,
+  AuthenticatedPlantRoute: AuthenticatedPlantRoute,
   AuthenticatedQuranRoute: AuthenticatedQuranRoute,
   AuthenticatedReviewsRoute: AuthenticatedReviewsRoute,
   AuthenticatedSearchRoute: AuthenticatedSearchRoute,
   AuthenticatedSignRoute: AuthenticatedSignRoute,
   AuthenticatedStudyRoute: AuthenticatedStudyRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
+  AuthenticatedWeaknessesRoute: AuthenticatedWeaknessesRoute,
   AuthenticatedCoursesCourseIdRoute: AuthenticatedCoursesCourseIdRoute,
   AuthenticatedReadBookIdRoute: AuthenticatedReadBookIdRoute,
   AuthenticatedTeachersTeacherIdRoute: AuthenticatedTeachersTeacherIdRoute,
@@ -1232,9 +1335,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiStreamRoute: ApiAiStreamRoute,
   ApiAiUploadRoute: ApiAiUploadRoute,
   ApiBooksListRoute: ApiBooksListRoute,
+  ApiExamCorrectRoute: ApiExamCorrectRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiHealthCronRoute: ApiHealthCronRoute,
   ApiModerateRoute: ApiModerateRoute,
+  ApiPlantAnalyzeRoute: ApiPlantAnalyzeRoute,
   ApiResetCronRoute: ApiResetCronRoute,
   ApiResetOutboxRoute: ApiResetOutboxRoute,
   ApiStudyPlanRoute: ApiStudyPlanRoute,

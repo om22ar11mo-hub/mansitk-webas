@@ -20,8 +20,10 @@ import {
   Square,
   ExternalLink,
   Camera,
+  FileDown,
 } from "lucide-react";
 import { toast } from "sonner";
+import { exportDocToPdf } from "@/lib/export-pdf";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -1158,9 +1160,21 @@ function AiChatPage() {
                     <FormattedMessageContent text={m.text} />
                   </div>
 
-                  <span className="text-[10px] text-muted-foreground block px-1">
-                    {m.time}
-                  </span>
+                  <div className="flex items-center gap-2 px-1">
+                    <span className="text-[10px] text-muted-foreground">{m.time}</span>
+                    {m.sender !== "user" && m.text.trim().length > 350 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          exportDocToPdf("شرح من أبو العريف", [{ lines: m.text.split("\n").filter(Boolean) }])
+                        }
+                        className="flex items-center gap-1 text-[10px] font-bold text-primary"
+                        title="حفظ الرد PDF"
+                      >
+                        <FileDown className="size-3" /> PDF
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
