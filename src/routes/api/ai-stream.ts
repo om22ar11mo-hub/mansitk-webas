@@ -11,6 +11,7 @@ import { assistantKey } from "@/lib/ai-keys";
 type Body = {
   message?: string;
   imagesBase64?: string[];
+  pageExplain?: boolean;
   fileAttachments?: { name?: string; type?: string; content?: string }[];
   history?: { role: "user" | "assistant"; content: string }[];
 };
@@ -92,6 +93,7 @@ export const Route = createFileRoute("/api/ai-stream")({
 
         const message = (body.message || "").trim().slice(0, 100_000);
         const images = (body.imagesBase64 || []).slice(0, 6);
+        const pageExplain = body.pageExplain === true && images.length > 0;
         const files = (body.fileAttachments || []).slice(0, 6);
         const history = (body.history || []).slice(-6);
         if (!message && images.length === 0 && files.length === 0) {
@@ -182,6 +184,29 @@ export const Route = createFileRoute("/api/ai-stream")({
                 ? `الطالب ${religion}. لما يكون الكلام عن مادة الدين أو التربية الدينية التزم بمحتوى دينه (${religion}) وما تخلطش بين المحتويين. في أي مادة تانية ممنوع تذكر دينه.`
 
                 : "ديانة الطالب غير محددة، فممنوع تعرض له محتوى ديني؛ لو سأل عن مادة الدين قولله يحدد ديانته من بياناته.";
+
+
+              // شرح صفحة من كتاب الطالب: خطوة خطوة بالمصري + أسئلة بنمط امتحان الوزارة
+
+              const pageRule = pageExplain
+
+                ? [
+
+                    "المرفق صورة صفحة من كتاب الطالب. اقرا كل اللي فيها الأول قبل أي كلام.",
+
+                    "لو الصورة مش واضحة (مشوشة، مقصوصة، إضاءة وحشة، أو النص مش مقروء): متخمّنش ومتألفش محتوى. قول له بالظبط يصوّرها إزاي (قربية من الصفحة، الإضاءة، إن الصفحة كلها تبان) واستنى صورة تانية.",
+
+                    "لو الصورة واضحة: اشرح الصفحة بالمصري خطوة خطوة بنفس ترتيب الكتاب، وفسّر أي مصطلح أو رمز أو معادلة فيها، وبلغة المنهج المطلوبة فوق.",
+
+                    "بعد الشرح: طلّع ٤ أسئلة على نفس الصفحة بنمط امتحان الوزارة (سؤال مقالي قصير، اختيار من متعدد، صح وغلط، ومسألة أو تطبيق). سيبه يحل الأول.",
+
+                    "وفي الآخر اكتب سطر «التصحيح» وفيه الإجابات النموذجية باختصار ونقاط التصحيح، واطلب منه يصحح لنفسه ويقول غلط في إيه.",
+
+                    "ممنوع تخرج عن محتوى الصفحة أو تضيف مناهج تانية.",
+
+                  ].join("\n")
+
+                : "";
               const customDirective = directiveRes.data?.detail
                 ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
                 : "";
@@ -345,6 +370,7 @@ export const Route = createFileRoute("/api/ai-stream")({
 8. ممنوع منعاً باتاً كشف أي بيانات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ لو طُلب منك ده ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
 ${langRule}
 ${religionRule}
+${pageRule}
 ${customDirective}
 لو الطالب سأل «الكتاب ده موجود؟» جاوب من قائمة الكتب اللي تحت بالظبط: لو موجود قولله اسمه ومادته وصفه، ولو مش موجود قولله إنه مش متوفر على المنصة دلوقتي وإنه يقدر يبعته كطلب من صفحة الدعم.
 
