@@ -17,6 +17,7 @@ import { Route as GateRouteImport } from './routes/gate'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as ResearchRouteImport } from './routes/research'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapBooks1DotxmlRouteImport } from './routes/sitemap-books-1[.]xml'
@@ -96,6 +97,11 @@ const LibraryRoute = LibraryRouteImport.update({
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResearchRoute = ResearchRouteImport.update({
+  id: '/research',
+  path: '/research',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -319,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
   '/mcp': typeof McpRoute
+  '/research': typeof ResearchRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap-books-1.xml': typeof SitemapBooks1DotxmlRoute
@@ -369,6 +376,7 @@ export interface FileRoutesByTo {
   '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
   '/mcp': typeof McpRoute
+  '/research': typeof ResearchRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap-books-1.xml': typeof SitemapBooks1DotxmlRoute
@@ -421,6 +429,7 @@ export interface FileRoutesById {
   '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
   '/mcp': typeof McpRoute
+  '/research': typeof ResearchRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap-books-1.xml': typeof SitemapBooks1DotxmlRoute
@@ -473,6 +482,7 @@ export interface FileRouteTypes {
     | '/healthz'
     | '/library'
     | '/mcp'
+    | '/research'
     | '/reset-password'
     | '/robots.txt'
     | '/sitemap-books-1.xml'
@@ -523,6 +533,7 @@ export interface FileRouteTypes {
     | '/healthz'
     | '/library'
     | '/mcp'
+    | '/research'
     | '/reset-password'
     | '/robots.txt'
     | '/sitemap-books-1.xml'
@@ -574,6 +585,7 @@ export interface FileRouteTypes {
     | '/healthz'
     | '/library'
     | '/mcp'
+    | '/research'
     | '/reset-password'
     | '/robots.txt'
     | '/sitemap-books-1.xml'
@@ -626,6 +638,7 @@ export interface RootRouteChildren {
   HealthzRoute: typeof HealthzRoute
   LibraryRoute: typeof LibraryRoute
   McpRoute: typeof McpRoute
+  ResearchRoute: typeof ResearchRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapBooks1DotxmlRoute: typeof SitemapBooks1DotxmlRoute
@@ -708,6 +721,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/research': {
+      id: '/research'
+      path: '/research'
+      fullPath: '/research'
+      preLoaderRoute: typeof ResearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -1052,6 +1072,7 @@ const rootRouteChildren: RootRouteChildren = {
   HealthzRoute: HealthzRoute,
   LibraryRoute: LibraryRoute,
   McpRoute: McpRoute,
+  ResearchRoute: ResearchRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapBooks1DotxmlRoute: SitemapBooks1DotxmlRoute,
