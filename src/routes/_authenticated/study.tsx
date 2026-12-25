@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { AppShell, SectionTitle } from "@/components/AppShell";
 import { Link } from "@tanstack/react-router";
 import { StudyTimer } from "@/components/StudyTimer";
+import { StudyToolsStrip } from "@/components/StudyToolsStrip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -124,6 +125,51 @@ function StudyPage() {
     review: { q: string; picked: number; correct: number; ok: boolean; why: string }[];
   } | null>(null);
   const [quizLeft, setQuizLeft] = useState(0);
+  // مسار متدرج: ابدأ مذاكرة → اختار المواد → المادة والوقت
+  const [step, setStep] = useState<"start" | "subjects" | "study">("start");
+  const [picked, setPicked] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("mansitk-study-step-v1");
+      if (raw === "subjects" || raw === "study") setStep(raw);
+      const p = localStorage.getItem("mansitk-study-picked-v1");
+      if (p) setPicked(JSON.parse(p) as string[]);
+    } catch {
+      /* التخزين مش متاح */
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("mansitk-study-step-v1", step);
+      localStorage.setItem("mansitk-study-picked-v1", JSON.stringify(picked));
+    } catch {
+      /* التخزين مش متاح */
+    }
+  }, [step, picked]);
+
+  const mySubjects = useQuery({
+    queryKey: ["study-subjects", user?.id],
+    enabled: Boolean(user),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("study_subjects" as never)
+        .select("id, subject, scope, unit, system, grade")
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as unknown as {
+        id: string;
+        subject: string;
+        scope: string;
+        unit: string | null;
+        system: string | null;
+        grade: string | null;
+      }[];
+    },
+  });
+  const subjectNames = [...new Set((mySubjects.data ?? []).map((r) => r.subject))];
+
 
   const subjects = useQuery({
     queryKey: ["subjects-list"],
@@ -411,39 +457,67 @@ function StudyPage() {
   return (
     <AppShell>
       <SectionTitle icon="🎯" title="مساعد الدراسة" />
-      <StudyTimer />
+      <StudyToolsStrip />
 
-      {/* كروت الأدوات — كل كارت بيفتح صفحته لوحده */}
-      <div className="mb-3 mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Link
-          to="/exam"
-          className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center shadow-card"
-        >
-          <span className="text-2xl">🎯</span>
-          <span className="text-xs font-bold leading-tight">صحّح امتحانك</span>
-        </Link>
-        <Link
-          to="/weaknesses"
-          className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center shadow-card"
-        >
-          <span className="text-2xl">📉</span>
-          <span className="text-xs font-bold leading-tight">نقاط ضعفي</span>
-        </Link>
-        <Link
-          to="/plant"
-          className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center shadow-card"
-        >
-          <span className="text-2xl">🌱</span>
-          <span className="text-xs font-bold leading-tight">مساعد النبات</span>
-        </Link>
-        <Link
-          to="/ai"
-          className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center shadow-card"
-        >
-          <span className="text-2xl">📷</span>
-          <span className="text-xs font-bold leading-tight">شرح بالكاميرا</span>
-        </Link>
-      </div>
+      {step === "start" && (
+        <div className="mt-3 rounded-2xl bg-card p-5 text-center shadow-card">
+          <p className="text-lg font-extrabold">عايز تذاكر؟</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            اختار موادك والوقت، والباقي هيظهر لوحده — مش لازم كل حاجة مرة واحدة.
+          </p>
+          <Button className="mt-3 min-h-11 w-full" onClick={() => setStep("subjects")}>
+            ابدأ مذاكرة
+          </Button>
+        </div>
+      )}
+
+      {step === "subjects" && (
+        <div className="mt-3 space-y-3 rounded-2xl bg-card p-4 shadow-card">
+          <p className="text-sm font-extrabold">اختار المواد اللي عايز تذاكرها</p>
+          {subjectNames.length === 0 ? (
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">لسه مفيش مواد على حسابك — ضيف مادتك الأول.</p>
+              <Link to="/study/subject">
+                <Button className="min-h-11 w-full">ضيف مادتك</Button>
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-2">
+                {subjectNames.map((name) => {
+                  const on = picked.includes(name);
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() =>
+                        setPicked((prev) => (on ? prev.filter((x) => x !== name) : [...prev, name]))
+                      }
+                      className={`min-h-9 rounded-xl px-3 text-xs font-bold ${
+                        on ? "bg-primary text-primary-foreground" : "bg-surface text-foreground"
+                      }`}
+                    >
+                      {on ? "✓ " : ""}
+                      {name}
+                    </button>
+                  );
+                })}
+              </div>
+              <Button
+                className="min-h-11 w-full"
+                disabled={picked.length === 0}
+                onClick={() => setStep("study")}
+              >
+                يلا نذاكر ({picked.length})
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+
+      {step === "study" && <StudyTimer only={picked} />}
+
+      {step === "study" && (
       <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
 
       {/* ملخص سريع */}
@@ -696,12 +770,23 @@ function StudyPage() {
               className="h-10 w-full rounded-xl border border-input bg-background px-2 text-sm"
             >
               <option value="">اختار المادة</option>
-              {stats.map((x) => (
-                <option key={x.subject} value={x.subject}>
-                  {x.subject} — {x.curr.pct}%
-                </option>
-              ))}
+              {(subjectNames.length ? subjectNames : stats.map((x) => x.subject)).map((name) => {
+                const st = stats.find((x) => x.subject === name);
+                return (
+                  <option key={name} value={name}>
+                    {name}
+                    {st ? ` — ${st.curr.pct}%` : ""}
+                  </option>
+                );
+              })}
             </select>
+            {subjectNames.length === 0 && (
+              <Link to="/study/subject">
+                <Button variant="secondary" className="min-h-10 w-full">
+                  مفيش مواد لسه — ضيف مادتك
+                </Button>
+              </Link>
+            )}
 
             <div className="flex items-center justify-between rounded-xl bg-surface p-3">
               <span className="text-xs font-bold">عدد الأسئلة</span>
@@ -980,6 +1065,25 @@ function StudyPage() {
         </div>
       )}
       </div>
+      )}
+
+      {step === "study" && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">موادك:</span>
+          {picked.map((p) => (
+            <span key={p} className="rounded-xl bg-surface px-2 py-1 text-xs font-bold">
+              {p}
+            </span>
+          ))}
+          <button
+            type="button"
+            className="text-xs font-bold text-primary underline"
+            onClick={() => setStep("subjects")}
+          >
+            غيّر المواد
+          </button>
+        </div>
+      )}
     </AppShell>
   );
 }

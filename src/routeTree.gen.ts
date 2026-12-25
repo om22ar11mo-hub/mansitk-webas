@@ -68,6 +68,7 @@ import { Route as TeacherSlugRouteImport } from './routes/teacher.$slug'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_authenticated/courses.$courseId'
 import { Route as AuthenticatedReadBookIdRouteImport } from './routes/_authenticated/read.$bookId'
+import { Route as AuthenticatedStudySubjectRouteImport } from './routes/_authenticated/study_.subject'
 import { Route as AuthenticatedTeachersTeacherIdRouteImport } from './routes/_authenticated/teachers.$teacherId'
 import { Route as AuthenticatedVideosVideoIdRouteImport } from './routes/_authenticated/videos.$videoId'
 import { Route as ApiBookFileSlugRouteImport } from './routes/api/book-file.$slug'
@@ -372,6 +373,12 @@ const AuthenticatedReadBookIdRoute = AuthenticatedReadBookIdRouteImport.update({
   path: '/read/$bookId',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedStudySubjectRoute =
+  AuthenticatedStudySubjectRouteImport.update({
+    id: '/study_/subject',
+    path: '/study/subject',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTeachersTeacherIdRoute =
   AuthenticatedTeachersTeacherIdRouteImport.update({
     id: '/teachers/$teacherId',
@@ -454,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
+  '/study/subject': typeof AuthenticatedStudySubjectRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
@@ -518,6 +526,7 @@ export interface FileRoutesByTo {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
+  '/study/subject': typeof AuthenticatedStudySubjectRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
@@ -584,6 +593,7 @@ export interface FileRoutesById {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/_authenticated/read/$bookId': typeof AuthenticatedReadBookIdRoute
+  '/_authenticated/study_/subject': typeof AuthenticatedStudySubjectRoute
   '/_authenticated/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/_authenticated/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
@@ -650,6 +660,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
+    | '/study/subject'
     | '/teachers/$teacherId'
     | '/videos/$videoId'
     | '/api/book-file/$slug'
@@ -714,6 +725,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
+    | '/study/subject'
     | '/teachers/$teacherId'
     | '/videos/$videoId'
     | '/api/book-file/$slug'
@@ -779,6 +791,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/courses/$courseId'
     | '/_authenticated/read/$bookId'
+    | '/_authenticated/study_/subject'
     | '/_authenticated/teachers/$teacherId'
     | '/_authenticated/videos/$videoId'
     | '/api/book-file/$slug'
@@ -1243,6 +1256,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReadBookIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/study_/subject': {
+      id: '/_authenticated/study_/subject'
+      path: '/study/subject'
+      fullPath: '/study/subject'
+      preLoaderRoute: typeof AuthenticatedStudySubjectRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/teachers/$teacherId': {
       id: '/_authenticated/teachers/$teacherId'
       path: '/teachers/$teacherId'
@@ -1296,6 +1316,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWeaknessesRoute: typeof AuthenticatedWeaknessesRoute
   AuthenticatedCoursesCourseIdRoute: typeof AuthenticatedCoursesCourseIdRoute
   AuthenticatedReadBookIdRoute: typeof AuthenticatedReadBookIdRoute
+  AuthenticatedStudySubjectRoute: typeof AuthenticatedStudySubjectRoute
   AuthenticatedTeachersTeacherIdRoute: typeof AuthenticatedTeachersTeacherIdRoute
   AuthenticatedVideosVideoIdRoute: typeof AuthenticatedVideosVideoIdRoute
 }
@@ -1322,6 +1343,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedWeaknessesRoute: AuthenticatedWeaknessesRoute,
   AuthenticatedCoursesCourseIdRoute: AuthenticatedCoursesCourseIdRoute,
   AuthenticatedReadBookIdRoute: AuthenticatedReadBookIdRoute,
+  AuthenticatedStudySubjectRoute: AuthenticatedStudySubjectRoute,
   AuthenticatedTeachersTeacherIdRoute: AuthenticatedTeachersTeacherIdRoute,
   AuthenticatedVideosVideoIdRoute: AuthenticatedVideosVideoIdRoute,
 }

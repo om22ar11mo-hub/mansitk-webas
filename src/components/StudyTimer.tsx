@@ -76,7 +76,7 @@ function beep(times = 2) {
   }
 }
 
-export function StudyTimer() {
+export function StudyTimer({ only }: { only?: string[] } = {}) {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [log, setLog] = useState<Log>({});
   const [editing, setEditing] = useState(false);
@@ -264,7 +264,7 @@ export function StudyTimer() {
         <div className="space-y-2">
           <p className="text-xs font-bold text-muted-foreground">اختار المواد والدقايق اللي عايز تخلصها النهاردة:</p>
           <div className="space-y-1.5">
-            {SUBJECTS.map((s) => {
+            {(only && only.length ? SUBJECTS.filter((s) => only.includes(s)) : SUBJECTS).map((s) => {
               const row = draft.find((g) => g.subject === s);
               return (
                 <div key={s} className="flex items-center gap-2 rounded-xl bg-muted/30 px-2 py-1.5">
