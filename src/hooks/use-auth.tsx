@@ -87,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         supabase
           .from("profiles")
           .select(
-            "id, name, phone, grade, avatar_url, track, study_path, elective, governorate, city, banned",
+            "id, name, phone, grade, avatar_url, track, study_path, elective, governorate, city, banned, curriculum_lang, religion",
           )
           .eq("id", userId)
           .maybeSingle(),

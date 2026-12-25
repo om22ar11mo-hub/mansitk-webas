@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -15,6 +15,7 @@ import { NotificationsSetup } from "@/components/NotificationsSetup";
 import { SavedDownloads } from "@/components/SavedDownloads";
 import { Lock } from "lucide-react";
 import { trackLabel } from "@/lib/tracks";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 
 export const Route = createFileRoute("/_authenticated/account")({
@@ -34,6 +35,15 @@ function Account() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  // لغة الدراسة والديانة — الطالب يقدر يغيّرهم من هنا في أي وقت
+  const prof = profile as { curriculum_lang?: string | null; religion?: string | null } | null;
+  const [lang, setLang] = useState<string>(prof?.curriculum_lang ?? "");
+  const [religion, setReligion] = useState<string>(prof?.religion ?? "");
+  // البروفايل بيوصل بعد أول رندر — بنعبّي الاختيارات لما يوصل
+  useEffect(() => {
+    setLang(prof?.curriculum_lang ?? "");
+    setReligion(prof?.religion ?? "");
+  }, [prof?.curriculum_lang, prof?.religion]);
 
   // moderators login (hidden until requested)
   const [showAdmin, setShowAdmin] = useState(false);
@@ -50,6 +60,20 @@ function Account() {
     setName("");
     await refreshProfile();
     toast.success("تم تغيير الاسم ✅");
+  }
+
+  async function saveStudyPrefs() {
+    if (!user) return;
+    setBusy(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ curriculum_lang: lang || null, religion: religion || null } as never)
+      .eq("id", user.id);
+    setBusy(false);
+    if (error) return toast.error("تعذّر حفظ البيانات");
+    await logActivity(user.id, "حدّث لغة الدراسة والديانة", `${lang || "—"} • ${religion || "—"}`);
+    await refreshProfile();
+    toast.success("تم الحفظ ✅");
   }
 
   async function saveAvatarUrl(url: string) {
@@ -114,10 +138,51 @@ function Account() {
         <p className="text-xs text-muted-foreground">
           📘 {trackLabel(profile?.track, profile?.study_path, profile?.elective)}
         </p>
+        {(prof?.curriculum_lang || prof?.religion) && (
+          <p className="text-xs text-muted-foreground">
+            🌐 لغة الدراسة: {prof?.curriculum_lang ?? "—"}
+            {prof?.religion ? ` · الديانة: ${prof.religion}` : ""}
+          </p>
+        )}
 
         <p className="mt-1 text-[11px] text-muted-foreground" dir="ltr">
           ID: {user?.id?.slice(0, 8)}
         </p>
+      </div>
+
+      <div className="mt-4 space-y-3 rounded-2xl bg-card p-4 shadow-card">
+        <p className="text-sm font-bold">🌐 لغة الدراسة والديانة</p>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
+          لغة الدراسة بتحدد لغة الشرح والمصطلحات في المساعد والمحتوى (الأزرار بتفضل عربي). الديانة بتتستخدم لمحتوى
+          مادة الدين بس ومش بتظهر لأي حد تاني.
+        </p>
+        <Select value={lang} onValueChange={setLang}>
+          <SelectTrigger>
+            <SelectValue placeholder="لغة الدراسة" />
+          </SelectTrigger>
+          <SelectContent className="z-[80]">
+            {["عربي", "إنجليزي", "فرنسي"].map((l) => (
+              <SelectItem key={l} value={l}>
+                {l}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={religion} onValueChange={setReligion}>
+          <SelectTrigger>
+            <SelectValue placeholder="الديانة (اختياري)" />
+          </SelectTrigger>
+          <SelectContent className="z-[80]">
+            {["مسلم", "مسيحي"].map((r) => (
+              <SelectItem key={r} value={r}>
+                {r}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button className="w-full" disabled={busy} onClick={() => void saveStudyPrefs()}>
+          حفظ لغة الدراسة والديانة
+        </Button>
       </div>
 
       <SavedDownloads />
