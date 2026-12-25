@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SignPrototypesAdmin } from "@/components/SignPrototypesAdmin";
 import {
   Select,
   SelectContent,
@@ -948,6 +949,7 @@ function Admin() {
 </TabsTrigger>
 
             <TabsTrigger value="mods" className="shrink-0 px-3">المشرفون</TabsTrigger>
+            <TabsTrigger value="sign_protos" className="shrink-0 px-3">إشارات الكلمات ✋</TabsTrigger>
           <TabsTrigger value="ai_assistant" className="shrink-0 px-3 bg-purple-600/10 text-purple-700 dark:text-purple-300">مساعد الإدارة الذكي 🧠</TabsTrigger>
 
   <TabsTrigger value="ai_usage" className="shrink-0 px-3">استخدام الـ AI 🤖</TabsTrigger>
@@ -1193,6 +1195,10 @@ function Admin() {
         {/* STUDENTS */}
         <TabsContent value="reviews" className="space-y-4">
           <AdminReviews />
+        </TabsContent>
+
+        <TabsContent value="sign_protos" className="space-y-4">
+          <SignPrototypesAdmin />
         </TabsContent>
 
         <TabsContent value="students" className="space-y-2">
