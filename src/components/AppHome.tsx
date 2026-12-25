@@ -41,12 +41,11 @@ export default function Home() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("books")
-        .select("id, title, subject, material_type, file_url, created_at")
+        .select("id, title, subject, file_url, created_at")
         .order("created_at", { ascending: false })
         .limit(6);
       if (error) throw error;
-      // قسم الأبحاث متوقف مؤقتًا لحين المراجعة
-      return (data ?? []).filter((b: any) => (b.material_type ?? "كتاب") !== "أبحاث");
+      return data;
     },
   });
 
