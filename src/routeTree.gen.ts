@@ -52,6 +52,7 @@ import { Route as AuthenticatedWeaknessesRouteImport } from './routes/_authentic
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
 import { Route as ApiAiUploadRouteImport } from './routes/api/ai-upload'
 import { Route as ApiBooksListRouteImport } from './routes/api/books-list'
+import { Route as ApiCheckPhoneRouteImport } from './routes/api/check-phone'
 import { Route as ApiExamCorrectRouteImport } from './routes/api/exam-correct'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiHealthCronRouteImport } from './routes/api/health-cron'
@@ -289,6 +290,11 @@ const ApiBooksListRoute = ApiBooksListRouteImport.update({
   path: '/api/books-list',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCheckPhoneRoute = ApiCheckPhoneRouteImport.update({
+  id: '/api/check-phone',
+  path: '/api/check-phone',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiExamCorrectRoute = ApiExamCorrectRouteImport.update({
   id: '/api/exam-correct',
   path: '/api/exam-correct',
@@ -432,6 +438,7 @@ export interface FileRoutesByFullPath {
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/check-phone': typeof ApiCheckPhoneRoute
   '/api/exam-correct': typeof ApiExamCorrectRoute
   '/api/health': typeof ApiHealthRoute
   '/api/health-cron': typeof ApiHealthCronRoute
@@ -495,6 +502,7 @@ export interface FileRoutesByTo {
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/check-phone': typeof ApiCheckPhoneRoute
   '/api/exam-correct': typeof ApiExamCorrectRoute
   '/api/health': typeof ApiHealthRoute
   '/api/health-cron': typeof ApiHealthCronRoute
@@ -560,6 +568,7 @@ export interface FileRoutesById {
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/check-phone': typeof ApiCheckPhoneRoute
   '/api/exam-correct': typeof ApiExamCorrectRoute
   '/api/health': typeof ApiHealthRoute
   '/api/health-cron': typeof ApiHealthCronRoute
@@ -625,6 +634,7 @@ export interface FileRouteTypes {
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/check-phone'
     | '/api/exam-correct'
     | '/api/health'
     | '/api/health-cron'
@@ -688,6 +698,7 @@ export interface FileRouteTypes {
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/check-phone'
     | '/api/exam-correct'
     | '/api/health'
     | '/api/health-cron'
@@ -752,6 +763,7 @@ export interface FileRouteTypes {
     | '/api/ai-stream'
     | '/api/ai-upload'
     | '/api/books-list'
+    | '/api/check-phone'
     | '/api/exam-correct'
     | '/api/health'
     | '/api/health-cron'
@@ -798,6 +810,7 @@ export interface RootRouteChildren {
   ApiAiStreamRoute: typeof ApiAiStreamRoute
   ApiAiUploadRoute: typeof ApiAiUploadRoute
   ApiBooksListRoute: typeof ApiBooksListRoute
+  ApiCheckPhoneRoute: typeof ApiCheckPhoneRoute
   ApiExamCorrectRoute: typeof ApiExamCorrectRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiHealthCronRoute: typeof ApiHealthCronRoute
@@ -1118,6 +1131,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBooksListRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/check-phone': {
+      id: '/api/check-phone'
+      path: '/api/check-phone'
+      fullPath: '/api/check-phone'
+      preLoaderRoute: typeof ApiCheckPhoneRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/exam-correct': {
       id: '/api/exam-correct'
       path: '/api/exam-correct'
@@ -1335,6 +1355,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiStreamRoute: ApiAiStreamRoute,
   ApiAiUploadRoute: ApiAiUploadRoute,
   ApiBooksListRoute: ApiBooksListRoute,
+  ApiCheckPhoneRoute: ApiCheckPhoneRoute,
   ApiExamCorrectRoute: ApiExamCorrectRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiHealthCronRoute: ApiHealthCronRoute,

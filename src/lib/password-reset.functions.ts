@@ -60,6 +60,68 @@ export const createResetRequest = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+const requestByEmailSchema = z.object({
+  phone: z.string().trim().min(8).max(20),
+  email: z.string().trim().email().max(120),
+});
+
+/** نورمّل الرقم لنفس صيغة التخزين: 11 رقم محلي. */
+function normalizePhone(raw: string) {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("20") && d.length >= 12) d = d.slice(2);
+  if (d.length === 10 && d.startsWith("1")) d = "0" + d;
+  return d;
+}
+
+/**
+ * الخطوة التانية في «نسيت كلمة السر»: بعد ما نتأكد إن الرقم مسجل، بناخد الإيميل
+ * اللي المستخدم كتبه ونحفظه مع الطلب. اللينك بيتولّد على السيرفر (cron) وبيتبعت
+ * على الإيميل ده — مش بيظهر في المتصفح.
+ */
+export const requestResetByEmail = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => requestByEmailSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const phone = normalizePhone(data.phone);
+    const email = data.email.trim().toLowerCase();
+    const { data: profile, error: pErr } = await supabaseAdmin
+      .from("profiles")
+      .select("id, name")
+      .eq("phone", phone)
+      .limit(1)
+      .maybeSingle();
+    if (pErr) return { ok: false as const, error: "LOOKUP_FAILED" };
+    if (!profile?.id) return { ok: false as const, error: "PHONE_NOT_REGISTERED" };
+
+    await expireOldResetRequests();
+    const { data: active } = await supabaseAdmin
+      .from("password_reset_requests")
+      .select("id")
+      .eq("phone", phone)
+      .in("status", ACTIVE_STATUSES as unknown as string[])
+      .limit(1)
+      .maybeSingle();
+    if (active?.id) {
+      const { error } = await supabaseAdmin
+        .from("password_reset_requests")
+        .update({ notify_email: email })
+        .eq("id", active.id);
+      if (error) return { ok: false as const, error: error.message };
+      return { ok: true as const, reused: true };
+    }
+
+    const { error } = await supabaseAdmin.from("password_reset_requests").insert({
+      name: (profile.name as string | null) || "طالب",
+      phone,
+      email: phoneToEmail(phone),
+      notify_email: email,
+      status: "pending",
+    });
+    if (error) return { ok: false as const, error: error.message };
+    return { ok: true as const, reused: false };
+  });
+
 /** الـcron بينادي الدالة دي: بيولّد اللينكات للطلبات المعلّقة. */
 export async function processPendingResetRequests() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

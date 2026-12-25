@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { PasswordInput } from "@/components/PasswordInput";
 import { InstallButton } from "@/components/InstallPwa";
 import { passwordError } from "@/lib/password";
-import { createResetRequest } from "@/lib/password-reset.functions";
+import { createResetRequest, requestResetByEmail } from "@/lib/password-reset.functions";
 
 import {
   Select,
@@ -101,6 +101,68 @@ function AuthPage() {
   const [fNote, setFNote] = useState("");
   const [fEmail, setFEmail] = useState("");
   const [resetMode, setResetMode] = useState<"choose" | "email" | "admin">("choose");
+  // الفلو الجديد: خطوة رقم → خطوة إيميل
+  const [resetStep, setResetStep] = useState<"phone" | "email">("phone");
+  const [checkingPhone, setCheckingPhone] = useState(false);
+  const [phoneMsg, setPhoneMsg] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+  const [emailMsg, setEmailMsg] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+  const requestResetByEmailFn = useServerFn(requestResetByEmail);
+
+  // الخطوة 1: نتأكد إن الرقم مسجل قبل أي إرسال
+  async function checkPhone() {
+    const phone = fPhone.trim();
+    if (!phone) return;
+    setCheckingPhone(true);
+    setPhoneMsg(null);
+    try {
+      const res = await fetch("/api/check-phone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { registered?: boolean };
+      if (!res.ok) throw new Error("failed");
+      if (!data.registered) {
+        setPhoneMsg({ kind: "error", text: "الرقم ده مش مسجل عندنا — اتأكد من الرقم أو اعمل حساب جديد." });
+        return;
+      }
+      setResetStep("email");
+      setEmailMsg(null);
+    } catch {
+      setPhoneMsg({ kind: "error", text: "تعذّر التحقق من الرقم — جرّب تاني" });
+    } finally {
+      setCheckingPhone(false);
+    }
+  }
+
+  // الخطوة 2: نبعت الإيميل اللي المستخدم كتبه مع الطلب
+  async function submitResetEmail() {
+    const email = fEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      setEmailMsg({ kind: "error", text: "اكتب إيميل صح" });
+      return;
+    }
+    setBusy(true);
+    setEmailMsg(null);
+    try {
+      const r = await requestResetByEmailFn({ data: { phone: fPhone.trim(), email } });
+      if (!r.ok) {
+        setEmailMsg({
+          kind: "error",
+          text:
+            r.error === "PHONE_NOT_REGISTERED"
+              ? "الرقم ده مش مسجل عندنا — ارجع للخطوة الأولى"
+              : "تعذّر تسجيل الطلب — جرّب تاني",
+        });
+        return;
+      }
+      setEmailMsg({ kind: "ok", text: `استلمنا طلبك — لينك تغيير الباسورد هيتبعتلك على ${email} في أقرب وقت. بص في الـSpam كمان.` });
+    } catch {
+      setEmailMsg({ kind: "error", text: "تعذّر تسجيل الطلب — جرّب تاني" });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   // استرجاع بالإيميل: سوبابيز بيبعت لينك، وبيرجع على /reset-password وفيه جلسة استرجاع
   async function sendEmailReset() {
@@ -438,7 +500,10 @@ function AuthPage() {
               </Button>
               <button
                 type="button"
-                onClick={() => setShowForgot((v) => !v)}
+                onClick={() => {
+                  setShowForgot((v) => !v);
+                  if (!fPhone.trim() && loginPhone.trim()) setFPhone(loginPhone.trim());
+                }}
                 className="w-full text-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
               >
                 نسيت كلمة السر؟
@@ -448,69 +513,96 @@ function AuthPage() {
             {showForgot && (
               <div className="mt-3 space-y-3 rounded-2xl bg-card p-4 shadow-card">
                 <p className="text-sm font-bold">🔓 استعادة كلمة المرور</p>
-                <p className="text-xs text-muted-foreground">اختار الطريقة اللي تناسبك:</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant={resetMode === "email" ? "default" : "secondary"}
-                    onClick={() => setResetMode("email")}
-                  >
-                    لينك على البريد
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={resetMode === "admin" ? "default" : "secondary"}
-                    onClick={() => setResetMode("admin")}
-                  >
-                    إرسال للإدارة
-                  </Button>
-                </div>
 
-                {resetMode === "email" && (
-                  <div className="space-y-2 rounded-xl bg-surface p-3">
-                    <p className="text-[11px] text-muted-foreground">
-                      اكتب إيميلك الصحيح — لازم يكون إيميل شغال بتفتحه، اللينك هيوصله في دقايق (بص في الـSpam كمان).
-                    </p>
-                    <div className="flex gap-2">
-                      <Input
-                        placeholder="الإيميل"
-                        inputMode="email"
-                        value={fEmail}
-                        onChange={(e) => setFEmail(e.target.value)}
-                        className="min-w-0 flex-1"
-                      />
-                      <Button type="button" disabled={busy} onClick={() => void sendEmailReset()}>
-                        ابعت اللينك
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {resetMode === "admin" && (
-                  <p className="text-[11px] text-muted-foreground">
-                    لو حسابك برقم تليفون من غير إيميل، ابعت طلبك للإدارة وهيترد عليك.
-                  </p>
-                )}
-
-                {resetMode === "admin" && (
+                {resetStep === "phone" && (
                   <>
-                <Button
-                  type="button"
-                  disabled={busy}
-                  className="w-full"
-                  onClick={() => void sendResetRequest(false)}
-                >
-                  إرسال الطلب للإدارة داخل المنصة
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={busy}
-                  className="w-full"
-                  onClick={() => void sendResetRequest(true)}
-                >
-                  إرسال للإدارة + واتساب
-                </Button>
+                    <p className="text-xs text-muted-foreground">
+                      اكتب رقم الموبايل اللي مسجل بيه في المنصة.
+                    </p>
+                    <Input
+                      placeholder="رقم الموبايل"
+                      inputMode="tel"
+                      value={fPhone}
+                      onChange={(e) => {
+                        setFPhone(e.target.value);
+                        setPhoneMsg(null);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      className="w-full"
+                      disabled={checkingPhone || !fPhone.trim()}
+                      onClick={() => void checkPhone()}
+                    >
+                      {checkingPhone ? "بنتأكد من الرقم…" : "تحقق من الرقم"}
+                    </Button>
+                    {phoneMsg?.kind === "error" && (
+                      <div className="space-y-2 rounded-xl bg-destructive/10 p-3">
+                        <p className="text-sm font-bold text-destructive">❌ {phoneMsg.text}</p>
+                        <a
+                          className="block text-center text-xs font-bold text-primary underline"
+                          href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(
+                            `السلام عليكم أ/ عمر 👋\nمحتاج مساعدة في استعادة كلمة السر.\nرقم الموبايل: ${fPhone.trim()}`,
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          كلّم الدعم على واتساب
+                        </a>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {resetStep === "email" && (
+                  <>
+                    <div className="flex items-center justify-between rounded-xl bg-surface px-3 py-2">
+                      <p className="text-xs">
+                        الرقم: <span className="font-bold" dir="ltr">{fPhone.trim()}</span>
+                      </p>
+                      <button
+                        type="button"
+                        className="text-xs font-bold text-primary underline"
+                        onClick={() => {
+                          setResetStep("phone");
+                          setEmailMsg(null);
+                        }}
+                      >
+                        غيّر الرقم
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      الرقم مسجل عندنا ✅ — اكتب الإيميل اللي عايز لينك تغيير الباسورد يوصله.
+                    </p>
+                    <Input
+                      placeholder="الإيميل"
+                      inputMode="email"
+                      value={fEmail}
+                      onChange={(e) => {
+                        setFEmail(e.target.value);
+                        setEmailMsg(null);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      className="w-full"
+                      disabled={busy || !fEmail.trim()}
+                      onClick={() => void submitResetEmail()}
+                    >
+                      {busy ? "بنبعت…" : "ابعت لينك الاستعادة"}
+                    </Button>
+                    {emailMsg && (
+                      <p
+                        className={`rounded-xl p-3 text-sm font-bold ${
+                          emailMsg.kind === "error"
+                            ? "bg-destructive/10 text-destructive"
+                            : "bg-success/10 text-success"
+                        }`}
+                      >
+                        {emailMsg.kind === "error" ? "❌ " : "✅ "}
+                        {emailMsg.text}
+                      </p>
+                    )}
                   </>
                 )}
               </div>
