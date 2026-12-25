@@ -112,7 +112,8 @@ export const Route = createFileRoute("/api/ai-stream")({
                   supabase
                     .from("books")
                     .select("title, subject, grade, book_type, section, term, subjects(name)")
-                    .limit(300),
+                    .order("created_at", { ascending: false })
+                    .limit(1000),
                   supabase.from("youtube_links").select("name, subject").limit(50),
                   supabase.from("profiles").select("name, grade, city").eq("id", userId).maybeSingle(),
                   supabase
