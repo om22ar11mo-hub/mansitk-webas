@@ -16,6 +16,22 @@ const COVER = "https://www.mansitk.workers.dev/og-image.png";
 
 
 
+const TILES = [
+  // الأهم الأول: رسايل الإدارة والمساعد ومساعد الدراسة
+  { to: "/messages", label: "رسايل الإدارة", icon: "💬", cls: "bg-accent/20 text-accent" },
+  { to: "/announcements", label: "الإعلانات", icon: "📢", cls: "bg-warning/20 text-warning" },
+  { to: "/ai", label: "أبو العريف ✨", icon: "👾", cls: "bg-primary/25 text-primary ring-2 ring-primary/40 animate-pulse" },
+  { to: "/study", label: "مساعد الدراسة 🎯", icon: "🎯", cls: "bg-success/20 text-success ring-2 ring-success/30" },
+  { to: "/sign", label: "مترجم لغة الإشارة 🤟", icon: "🤟", cls: "bg-chart-1/20 text-chart-1 ring-2 ring-chart-1/30" },
+  { to: "/plant", label: "مساعد النبات 🌱", icon: "🌱", cls: "bg-success/20 text-success ring-2 ring-success/30" },
+  { to: "/exam", label: "صحّح امتحانك 🎯", icon: "🎯", cls: "bg-warning/20 text-warning ring-2 ring-warning/30" },
+  { to: "/weaknesses", label: "نقاط ضعفي 🎯", icon: "🎯", cls: "bg-destructive/20 text-destructive" },
+  { to: "/library", label: "مكتبة الملفات", icon: "📚", cls: "bg-accent/20 text-accent" },
+  { to: "/teachers", label: "المدرسون المميزون", icon: "👨‍🏫", cls: "bg-chart-1/20 text-chart-1" },
+  { to: "/quran", label: "آيات قرآنية", icon: "🕌", cls: "bg-success/20 text-success" },
+  { to: "/hadith", label: "أحاديث شريفة", icon: "📖", cls: "bg-primary/25 text-primary" },
+  { to: "/support", label: "الدعم الفني", icon: "🎧", cls: "bg-destructive/20 text-destructive" },
+] as const;
 
 
 export default function Home() {
@@ -87,93 +103,28 @@ export default function Home() {
         </Link>
       )}
 
-      {/* المساعد أول حاجة وبعدين الأدوات وبعدين المكتبة */}
-      <Link
-        to="/ai"
-        className="mb-3 block rounded-3xl bg-welcome-gradient p-5 shadow-card transition-transform active:scale-[0.99]"
-      >
+      <div className="mb-5 rounded-2xl bg-welcome-gradient p-4 shadow-card">
         <p className="text-lg font-extrabold text-primary-foreground">
           يا هلا بيك يا {profile?.name ?? "بطل"}! 👋
         </p>
-        <p className="mt-1 text-sm text-primary-foreground/85">
-          اسأل «أبو العريف» في أي مادة، أو صوّر صفحة من كتابك وأنا أشرحهالك.
-        </p>
-        <span className="mt-3 inline-flex items-center gap-1 rounded-xl bg-secondary px-3 py-2 text-sm font-bold text-secondary-foreground">
-          افتح المساعد ←
-        </span>
-      </Link>
-
-      <div className="mb-4 flex gap-2">
-        <Link
-          to="/messages"
-          className="relative flex flex-1 items-center justify-center gap-2 rounded-2xl bg-card px-3 py-2.5 text-sm font-bold shadow-card"
-        >
-          💬 رسايل الإدارة
-          {dmCount > 0 && (
-            <span className="flex size-5 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
-              {dmCount > 9 ? "9+" : dmCount}
-            </span>
-          )}
-        </Link>
-        <Link
-          to="/announcements"
-          className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-card px-3 py-2.5 text-sm font-bold shadow-card"
-        >
-          📢 الإعلانات
-        </Link>
+        <p className="mt-1 text-sm text-primary-foreground/85">ركز بقى وفكك من السرحان، المذاكرة مستنياك 🫵🏻</p>
+        <Button asChild variant="secondary" size="sm" className="mt-3">
+          <Link to="/library">ابدأ الآن</Link>
+        </Button>
       </div>
 
-      <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Link
-          to="/exam"
-          className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl bg-card p-3 text-center shadow-card transition-colors hover:bg-surface-2"
-        >
-          <span className="text-2xl">🎯</span>
-          <span className="text-xs font-bold leading-tight">صحّح امتحانك</span>
-        </Link>
-        <Link
-          to="/plant"
-          className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl bg-card p-3 text-center shadow-card transition-colors hover:bg-surface-2"
-        >
-          <span className="text-2xl">🌱</span>
-          <span className="text-xs font-bold leading-tight">مساعد النبات</span>
-        </Link>
-        <Link
-          to="/sign"
-          className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl bg-card p-3 text-center shadow-card transition-colors hover:bg-surface-2"
-        >
-          <span className="text-2xl">🤟</span>
-          <span className="text-xs font-bold leading-tight">مترجم الإشارة</span>
-        </Link>
-        <Link
-          to="/study"
-          className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl bg-card p-3 text-center shadow-card transition-colors hover:bg-surface-2"
-        >
-          <span className="text-2xl">📈</span>
-          <span className="text-xs font-bold leading-tight">مساعد الدراسة</span>
-        </Link>
-      </div>
-
-      <div className="mb-2 flex items-center justify-between">
-        <p className="text-base font-extrabold">📚 المكتبة</p>
-        <Link to="/library" className="text-xs font-bold text-primary">
-          كل الأنواع ←
-        </Link>
-      </div>
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-        {[
-          { to: "/library", label: "كتب" },
-          { to: "/reviews", label: "مراجعات" },
-          { to: "/library", label: "أبحاث" },
-          { to: "/library", label: "ملخصات" },
-          { to: "/reviews", label: "فيديوهات" },
-        ].map((c) => (
+      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
+        {TILES.map((t) => (
           <Link
-            key={c.label}
-            to={c.to}
-            className="shrink-0 rounded-full bg-card px-3.5 py-1.5 text-xs font-bold shadow-card"
+            key={t.to}
+            to={t.to}
+            className="relative flex min-h-28 min-w-0 flex-col items-center justify-center gap-2 rounded-lg bg-card p-3 text-center shadow-card transition-colors hover:bg-surface-2"
           >
-            {c.label}
+            <span className={`flex size-12 items-center justify-center rounded-xl text-2xl ${t.cls}`}>
+              {t.icon}
+            </span>
+            <span className="text-xs font-semibold leading-tight">{t.label}</span>
+            {t.to === "/messages" && dmCount > 0 && <span className="absolute left-2 top-2 flex size-5 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">{dmCount > 9 ? "9+" : dmCount}</span>}
           </Link>
         ))}
       </div>
@@ -184,16 +135,42 @@ export default function Home() {
       ) : (
         <div className="mb-6 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((b) => (
-            <Link key={b.id} to="/library" className="flex items-center gap-3 rounded-xl bg-card p-3 shadow-card">
-              <FileText className="size-5 shrink-0 text-primary" />
-              <div className="min-w-0">
-                <p className="truncate font-bold">{b.title}</p>
-                <p className="truncate text-xs text-muted-foreground">{b.subject}</p>
+            <Link
+              key={b.id}
+              to="/library"
+              className="flex items-center gap-3 rounded-xl bg-card p-3 shadow-card"
+            >
+              <FileText className="size-5 text-primary" />
+              <div>
+                <p className="font-bold">{b.title}</p>
+                <p className="text-xs text-muted-foreground">{b.subject}</p>
               </div>
             </Link>
           ))}
         </div>
       )}
+
+      <Link
+        to="/reviews"
+        className="mb-4 flex items-center justify-between rounded-2xl bg-card p-4 shadow-card"
+      >
+        <div>
+          <p className="font-extrabold">🎬 المراجعات</p>
+          <p className="text-xs text-muted-foreground">فيديوهات ومراجعات المدرسين مع ملفاتها</p>
+        </div>
+        <span className="text-sm font-bold text-primary">افتح</span>
+      </Link>
+
+      <Link
+        to="/sign"
+        className="mb-4 flex items-center justify-between rounded-2xl bg-card p-4 shadow-card"
+      >
+        <div>
+          <p className="font-extrabold">🤟 مترجم لغة الإشارة</p>
+          <p className="text-xs text-muted-foreground">ورّي إيدك للكاميرا وطلّع الكلام نص مسموع</p>
+        </div>
+        <span className="text-sm font-bold text-primary">افتح</span>
+      </Link>
 
       <SectionTitle icon="🎬" title="قنوات المدرسين" />
       {(teachers ?? []).length === 0 ? (

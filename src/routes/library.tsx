@@ -12,6 +12,9 @@ const AppLibrary = lazy(() => import("@/components/AppLibrary"));
 const SITE = "https://www.mansitk.workers.dev";
 
 export const Route = createFileRoute("/library")({
+  validateSearch: (search: Record<string, unknown>): { type?: string } => ({
+    type: typeof search.type === "string" ? search.type : undefined,
+  }),
   loader: async () => {
     try {
       const books = await listPublicBooks();
@@ -42,11 +45,12 @@ export const Route = createFileRoute("/library")({
 function LibraryRoute() {
   const { books } = Route.useLoaderData();
   const { user } = useAuth();
+  const { type } = Route.useSearch();
   if (isOffline() && hasCachedSession() && !user) return <OfflineHome />;
   if (user) {
     return (
       <Suspense fallback={null}>
-        <AppLibrary />
+        <AppLibrary initialType={type} />
       </Suspense>
     );
   }

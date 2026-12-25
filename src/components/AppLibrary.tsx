@@ -44,7 +44,7 @@ const MATERIAL_TYPES = [
 ] as const;
 
 
-export default function Library() {
+export default function Library({ initialType }: { initialType?: string }) {
   const { user, loading: authLoading } = useAuth();
   if (!authLoading && !user) return <PublicLibrary />;
   const { profile } = useAuth();
@@ -54,7 +54,7 @@ export default function Library() {
   const [section, setSection] = useState("all");
   const [subjectId, setSubjectId] = useState("all");
   const [term, setTerm] = useState("all");
-  const [materialType, setMaterialType] = useState("all");
+  const [materialType, setMaterialType] = useState(initialType || "all");
   const PAGE_SIZE = 30;
   const [shown, setShown] = useState(PAGE_SIZE);
 
