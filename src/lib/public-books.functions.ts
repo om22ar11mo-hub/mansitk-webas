@@ -89,7 +89,9 @@ export const listPublicBooks = createServerFn({ method: "GET" }).handler(async (
     rows.push(...batch);
     if (batch.length < pageSize) break;
   }
-  const mapped = rows.map(toPublic);
+  // قسم «الأبحاث» متوقف مؤقتًا لحين مراجعة الأسئلة الرسمية: بيتم استبعاده من كل
+  // القوايم العامة والسايت ماب. الملفات نفسها لسه في الداتابيز وبتتفتح بلينك مباشر.
+  const mapped = rows.map(toPublic).filter((b) => b.material_type !== "أبحاث");
   booksCache = { at: Date.now(), rows: mapped };
   return mapped;
 });

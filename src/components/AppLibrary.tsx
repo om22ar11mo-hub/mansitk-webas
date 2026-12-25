@@ -65,7 +65,9 @@ export default function Library() {
       const raw = window.localStorage.getItem("mansitk_library_cache_v1");
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed?.rows) ? parsed.rows : null;
+      if (!Array.isArray(parsed?.rows)) return null;
+      // كاش قديم ممكن يكون فيه أبحاث من قبل ما القسم يتوقف — بنفلتره وقت القراءة كمان
+      return parsed.rows.filter((r: any) => (r.material_type ?? "كتاب") !== "أبحاث");
     } catch {
       return null;
     }
@@ -86,15 +88,17 @@ export default function Library() {
           .order("download_count", { ascending: false })
           .order("created_at", { ascending: false }),
       );
+      // قسم الأبحاث متوقف مؤقتًا لحين مراجعة الأسئلة الرسمية — مش بيظهر للطلبة
+      const visible = rows.filter((r: any) => (r.material_type ?? "كتاب") !== "أبحاث");
       try {
         window.localStorage.setItem(
           "mansitk_library_cache_v1",
-          JSON.stringify({ at: Date.now(), rows }),
+          JSON.stringify({ at: Date.now(), rows: visible }),
         );
       } catch {
         // المساحة اتملّت أو التخزين مقفول — مش مشكلة، الكتب هتتحمّل من النت
       }
-      return rows;
+      return visible;
     },
   });
 
@@ -231,18 +235,11 @@ export default function Library() {
     <AppShell>
       <div className="mb-1 flex items-center justify-between gap-2">
         <SectionTitle icon="📚" title="مكتبة الملفات" />
-        <div className="flex items-center gap-2">
-          <Button asChild variant="secondary" size="sm">
-            <Link to="/research">
-              <FileText className="size-4" /> الأبحاث
-            </Link>
-          </Button>
-          <Button asChild variant="secondary" size="sm">
-            <Link to="/offline">
-              <HardDrive className="size-4" /> اللي حمّلته
-            </Link>
-          </Button>
-        </div>
+        <Button asChild variant="secondary" size="sm">
+          <Link to="/offline">
+            <HardDrive className="size-4" /> اللي حمّلته
+          </Link>
+        </Button>
       </div>
       <Input
         value={q}
