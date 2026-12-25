@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, RotateCcw, Target } from "lucide-react";
+import { FileDown, Loader2, RotateCcw, Target } from "lucide-react";
+import { exportDocToPdf } from "@/lib/export-pdf";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -168,6 +169,22 @@ export function WeaknessesTool() {
   const open = skills.filter((s) => !s.closed);
   const closed = skills.filter((s) => s.closed);
 
+  function exportPdf() {
+    const line = (s: Skill) =>
+      `• ${s.skill}${s.subject ? ` (${s.subject})` : ""} — ${s.errorType}، ظهرت في ${s.times} امتحان${s.streak > 0 ? `، ${s.streak}/3 صح` : ""}`;
+    const sections = [
+      {
+        heading: "لسه محتاجة شغل",
+        lines: open.length ? open.flatMap((s) => [line(s), s.why ? `  السبب: ${s.why}` : ""]) : ["مفيش — كل حاجة اتقفلت."],
+      },
+      {
+        heading: "اتقفلت",
+        lines: closed.length ? closed.map(line) : ["لسه مفيش نقطة اتقفلت."],
+      },
+    ];
+    exportDocToPdf("نقاط ضعفي", sections, "منصتك — نقاط الضعف من الامتحانات");
+  }
+
   return (
     <>
       <div className="space-y-4">
@@ -178,6 +195,11 @@ export function WeaknessesTool() {
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             كل نقطة ضعف طلعت من امتحاناتك، ونوع الغلط فيها، وحالتها. اللي تتقفل لازم تجيب ٣ صح على التوالي في التدريب.
           </p>
+          {skills.length > 0 && (
+            <Button variant="outline" className="mt-3 min-h-10 w-full" onClick={exportPdf}>
+              <FileDown className="size-4" /> نزّل نقاط ضعفي PDF
+            </Button>
+          )}
           {skills.length === 0 && !loading && (
             <p className="mt-3 text-sm text-muted-foreground">
               لسه مفيش امتحانات مصححة.{" "}

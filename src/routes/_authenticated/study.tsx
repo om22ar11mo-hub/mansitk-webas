@@ -6,9 +6,6 @@ import { Plus, Trash2, Sparkles, CalendarDays, TrendingUp, TrendingDown, Minus, 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell, SectionTitle } from "@/components/AppShell";
-import { PlantTool } from "@/components/tools/PlantTool";
-import { ExamTool } from "@/components/tools/ExamTool";
-import { WeaknessesTool } from "@/components/tools/WeaknessesTool";
 import { Link } from "@tanstack/react-router";
 import { StudyTimer } from "@/components/StudyTimer";
 import { Button } from "@/components/ui/button";
@@ -87,8 +84,6 @@ function barColor(pct: number) {
 function StudyPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
-  // الأداة المفتوحة جوه مساعد الدراسة (كل الأدوات في صفحة واحدة)
-  const [openTool, setOpenTool] = useState<"none" | "exam" | "weak" | "plant">("none");
   const [rows, setRows] = useState<Row[]>(EMPTY);
   const [hours, setHours] = useState("2");
   const [days, setDays] = useState("6");
@@ -418,32 +413,29 @@ function StudyPage() {
       <SectionTitle icon="🎯" title="مساعد الدراسة" />
       <StudyTimer />
 
-      {/* كل أدوات مساعد الدراسة في مكان واحد */}
+      {/* كروت الأدوات — كل كارت بيفتح صفحته لوحده */}
       <div className="mb-3 mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <button
-          type="button"
-          onClick={() => setOpenTool(openTool === "exam" ? "none" : "exam")}
-          className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center shadow-card ${openTool === "exam" ? "ring-2 ring-primary/50" : ""}`}
+        <Link
+          to="/exam"
+          className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center shadow-card"
         >
           <span className="text-2xl">🎯</span>
           <span className="text-xs font-bold leading-tight">صحّح امتحانك</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setOpenTool(openTool === "weak" ? "none" : "weak")}
-          className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center shadow-card ${openTool === "weak" ? "ring-2 ring-primary/50" : ""}`}
+        </Link>
+        <Link
+          to="/weaknesses"
+          className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center shadow-card"
         >
           <span className="text-2xl">📉</span>
           <span className="text-xs font-bold leading-tight">نقاط ضعفي</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setOpenTool(openTool === "plant" ? "none" : "plant")}
-          className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center shadow-card ${openTool === "plant" ? "ring-2 ring-primary/50" : ""}`}
+        </Link>
+        <Link
+          to="/plant"
+          className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center shadow-card"
         >
           <span className="text-2xl">🌱</span>
           <span className="text-xs font-bold leading-tight">مساعد النبات</span>
-        </button>
+        </Link>
         <Link
           to="/ai"
           className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center shadow-card"
@@ -452,21 +444,6 @@ function StudyPage() {
           <span className="text-xs font-bold leading-tight">شرح بالكاميرا</span>
         </Link>
       </div>
-
-      {openTool !== "none" && (
-        <div className="mb-4 rounded-2xl bg-card p-3 shadow-card">
-          <button
-            type="button"
-            onClick={() => setOpenTool("none")}
-            className="mb-2 text-xs font-bold text-primary"
-          >
-            ← رجوع لمساعد الدراسة
-          </button>
-          {openTool === "exam" && <ExamTool />}
-          {openTool === "weak" && <WeaknessesTool />}
-          {openTool === "plant" && <PlantTool />}
-        </div>
-      )}
       <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
 
       {/* ملخص سريع */}

@@ -2,6 +2,13 @@
 // (المستخدم بيختار «حفظ كـ PDF»). كده الحروف العربية بتطلع صح متصلة وباتجاه صحيح.
 export type PdfSection = { heading?: string; lines: string[] };
 
+function stamp() {
+  const d = new Date();
+  const date = d.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
+  const time = d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+  return `${date} — ${time}`;
+}
+
 export function exportDocToPdf(title: string, sections: PdfSection[], footer?: string) {
   const esc = (t: string) =>
     t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -30,7 +37,7 @@ export function exportDocToPdf(title: string, sections: PdfSection[], footer?: s
 </style></head><body>
 <p class="brand">منصتك</p>
 <h1>${esc(title)}</h1>
-<p class="muted">${esc(new Date().toLocaleString("ar-EG"))}</p>
+<p class="muted" dir="rtl">${esc(stamp())}</p>
 ${body}
 ${footer ? `<p class="muted" style="margin-top:18px">${esc(footer)}</p>` : ""}
 <script>window.onload = function () { setTimeout(function () { window.print(); }, 350); };</script>

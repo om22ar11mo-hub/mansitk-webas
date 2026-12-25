@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Camera, ImagePlus, Leaf, Loader2, Trash2 } from "lucide-react";
+import { Camera, FileDown, ImagePlus, Leaf, Loader2, Trash2 } from "lucide-react";
+import { exportDocToPdf } from "@/lib/export-pdf";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -16,6 +17,10 @@ type Analysis = {
   issues: Issue[];
   care: { water: string; fertilizer: string; light: string; air: string };
   summary: string;
+  needInfo?: string[];
+  likelyCause?: string;
+  action?: string;
+  followUp?: string;
 };
 
 type SavedRow = {
@@ -38,6 +43,8 @@ export function PlantTool() {
   const [result, setResult] = useState<Analysis | null>(null);
   const [history, setHistory] = useState<SavedRow[]>([]);
   const [openRow, setOpenRow] = useState<SavedRow | null>(null);
+  // إجابات الطالب على الأسئلة اللي التحليل طلبها
+  const [answers, setAnswers] = useState("");
 
   const loadHistory = useCallback(async () => {
     const { data } = await supabase
@@ -92,8 +99,9 @@ export function PlantTool() {
     }
   }
 
-  async function analyze() {
-    if ((!preview && !note.trim()) || busy) return;
+  async function analyze(extra?: string) {
+    const fullNote = [note.trim(), (extra || "").trim()].filter(Boolean).join(". ");
+    if ((!preview && !fullNote) || busy) return;
     setBusy(true);
     setResult(null);
     try {
@@ -106,7 +114,7 @@ export function PlantTool() {
       const res = await fetch("/api/plant-analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ image: preview ?? "", note: note.trim() }),
+        body: JSON.stringify({ image: preview ?? "", note: fullNote }),
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
@@ -115,6 +123,8 @@ export function PlantTool() {
       }
       const data = (await res.json()) as Analysis;
       setResult(data);
+      if (extra) setNote(fullNote);
+      setAnswers("");
       if (data.id) void loadHistory();
     } catch {
       toast.error("النت فاصل أو التحليل وقع — جرّب تاني");
@@ -132,6 +142,18 @@ export function PlantTool() {
     setOpenRow(null);
     void loadHistory();
     toast.success("اتمسح من ملفاتك");
+  }
+
+  function exportPdf(a: Analysis) {
+    const sections = [
+      { heading: "النبتة", lines: [`النوع: ${a.species || "غير محدد"}${a.speciesEn ? ` (${a.speciesEn})` : ""}`, `الحالة: ${a.healthy ? "سليمة" : "محتاجة متابعة"}`] },
+      { heading: "التشخيص", lines: [a.likelyCause || a.summary || "—"] },
+      ...(a.issues?.length ? [{ heading: "الأعراض والأسباب", lines: a.issues.flatMap((it) => [`• ${it.name}${it.sign ? ` — اللي باين: ${it.sign}` : ""}`, it.fix ? `  العلاج: ${it.fix}` : ""]) }] : []),
+      { heading: "خطوات العلاج", lines: [a.action || "—"] },
+      { heading: "المتابعة", lines: [a.followUp || "—"] },
+      { heading: "العناية", lines: [`الري: ${a.care?.water || "—"}`, `السماد: ${a.care?.fertilizer || "—"}`, `الضوء: ${a.care?.light || "—"}`, `التهوية: ${a.care?.air || "—"}`] },
+    ];
+    exportDocToPdf(`تحليل نبتة${a.species ? ` — ${a.species}` : ""}`, sections, "منصتك — تحليل نبتة");
   }
 
   const shown = openRow?.payload ?? result;
@@ -257,7 +279,50 @@ export function PlantTool() {
                   </ul>
                 </div>
 
+                {(shown.likelyCause || shown.action || shown.followUp) && (
+                  <div className="space-y-2 rounded-2xl bg-muted/40 p-3 text-sm">
+                    {shown.likelyCause && (
+                      <p><span className="font-bold">السبب الأرجح: </span>{shown.likelyCause}</p>
+                    )}
+                    {shown.action && (
+                      <p><span className="font-bold">اعمل إيه النهارده: </span>{shown.action}</p>
+                    )}
+                    {shown.followUp && (
+                      <p><span className="font-bold">المتابعة: </span>{shown.followUp}</p>
+                    )}
+                  </div>
+                )}
+
                 {shown.summary && <p className="text-sm leading-relaxed">{shown.summary}</p>}
+
+                {(shown.needInfo?.length ?? 0) > 0 && (
+                  <div className="rounded-2xl border border-border bg-background p-3">
+                    <p className="text-sm font-bold">محتاج أعرف حاجة صغيرة عشان أظبط العلاج:</p>
+                    <ul className="mt-1 space-y-1 text-sm">
+                      {shown.needInfo!.map((q, i) => (
+                        <li key={i}>• {q}</li>
+                      ))}
+                    </ul>
+                    <textarea
+                      className="mt-2 min-h-16 w-full rounded-2xl border border-border bg-background p-3 text-sm"
+                      placeholder="اكتب إجابتك هنا"
+                      value={answers}
+                      onChange={(e) => setAnswers(e.target.value)}
+                    />
+                    <Button
+                      className="mt-2 w-full min-h-10"
+                      disabled={busy || !answers.trim()}
+                      onClick={() => void analyze(answers)}
+                    >
+                      {busy ? <><Loader2 className="size-4 animate-spin" /> بظبّط التحليل…</> : "كمّل التحليل"}
+                    </Button>
+                  </div>
+                )}
+
+                <Button variant="outline" className="min-h-10 w-full" onClick={() => exportPdf(shown)}>
+                  <FileDown className="size-4" /> نزّل التحليل PDF
+                </Button>
+
                 {openRow && (
                   <Button variant="outline" size="sm" className="min-h-9" onClick={() => void removeRow(openRow.id)}>
                     <Trash2 className="size-3.5" /> امسح من ملفاتي

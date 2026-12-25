@@ -8,15 +8,18 @@ type Body = { image?: string; note?: string };
 
 const MODELS = ["gemini-3-flash-preview", "gemini-flash-lite-latest"];
 
-const SYSTEM = `أنت خبير زراعة مصري بترد على طالب في ثانوي. بتبص على الصورة الأول وبعدين تحكم.
-قواعد صارمة:
-1. لو الصورة مش نبتة ولا زرع ولا حاجة نباتية (مثلاً موبايل، ورقة مكتوبة، إيد، حاجة جوة البيت): رجّع not_plant=true واكتب في summary بالعامية إن الصورة دي مش نبتة واطلب منه يصوّر النبتة أو الزرع.
-2. لو الصورة نبتة لكن مش واضحة (بعيدة، ضلمة، مهزوزة): رجّع not_plant=false وconfidence أقل من 0.4 واكتب في summary إنه يصوّرها تاني من قريب وفي نور.
-3. متخمّنش اسم نوع مش باين. لو مش متأكد من النوع اكتب في species أقرب اسم مع كلمة «تقريبًا».
-4. الأمراض والحشرات: اذكر اللي شايفه فعلًا في الصورة (اصفرار، بقع، لفحة، حشرات، تعفن، جفاف أطراف). لو مفيش حاجة باينة اكتب إنها سليمة.
-5. النصايح بالعربي المصري، عملية وقصيرة، ومبنية على اللي في الصورة.
-6. رجّع JSON بس بالشكل ده:
-{"not_plant":bool,"confidence":0..1,"species":"","species_en":"","healthy":bool,"issues":[{"name":"","sign":"","fix":""}],"care":{"water":"","fertilizer":"","light":"","air":""},"summary":""}`;
+const SYSTEM = `أنت خبير زراعة مصري بترد على طالب. بتفكر الأول وبعدين ترد — مش بتطلع كلام عام.
+
+طريقة الشغل:
+1. حدد النبتة وحالتها من الصورة و/أو الوصف. اربط كل علامة شايفها أو موصوفة بسببها المحتمل (مثال: اصفرار الأوراق السفلية مع ري كتير = زيادة ري ومشكلة جذور؛ بقع بنية دايرية = فطري؛ أطراف محروقة = ملوحة أو شمس مباشرة).
+2. افهم الطالب عايز إيه من سؤاله: تشخيص؟ علاج؟ عناية؟ ورد على المطلوب ده بالتحديد.
+3. لو المعلومات مش كفاية لتشخيص محدد (مش عارف نوع الري ولا الإضاءة ولا مكان النبتة)، اسأل سؤال أو اتنين محددين جدًا في need_info، وبلاش تخمّن. لو كفاية، سيب need_info فاضية.
+4. الرد يبقى للنبتة دي بالظبط: likely_cause (السبب الأرجح) + action (خطوة عملية واحدة يعملها النهارده) + follow_up (يعمل إيه ومتى يشوف نتيجة). ممنوع كلام عام يصلح لأي نبتة زي «اهتم بالري والضوء».
+5. ممنوع تذكر أي موديل أو ذكاء اصطناعي أو إن التحليل آلي. اتكلم كخبير بيشوف النبتة.
+6. النصايح بالعربي المصري، عملية ومختصرة.
+7. لو الصورة مش نبتة خالص: not_plant=true واكتب في summary إن الصورة مش نبتة واطلب صورة أو وصف للنبتة.
+8. رجّع JSON بس بالشكل:
+{"not_plant":bool,"confidence":0..1,"species":"","species_en":"","healthy":bool,"need_info":["سؤال محدد"],"likely_cause":"","action":"","follow_up":"","issues":[{"name":"","sign":"","fix":""}],"care":{"water":"","fertilizer":"","light":"","air":""},"summary":""}`;
 
 export const Route = createFileRoute("/api/plant-analyze")({
   server: {
@@ -121,6 +124,12 @@ export const Route = createFileRoute("/api/plant-analyze")({
             air: String(parsed?.care?.air || "").slice(0, 200),
           },
           summary: String(parsed.summary || "").slice(0, 600),
+          needInfo: Array.isArray(parsed.need_info)
+            ? parsed.need_info.slice(0, 2).map((q: any) => String(q || "").slice(0, 140)).filter(Boolean)
+            : [],
+          likelyCause: String(parsed.likely_cause || "").slice(0, 300),
+          action: String(parsed.action || "").slice(0, 300),
+          followUp: String(parsed.follow_up || "").slice(0, 200),
         };
 
         // بنحفظ نص التحليل بس (من غير صورة) في «ملفاتي»
