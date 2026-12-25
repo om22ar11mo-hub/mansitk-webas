@@ -113,10 +113,27 @@ function parseQuestions(text: string): Question[] | null {
         });
         continue;
       }
-      const choices = Array.isArray(item?.choices) ? item.choices.slice(0, 4).map((c: any) => String(c)) : [];
-      const answer = Number(item?.answer);
-      if (choices.length < 2 || !Number.isInteger(answer) || answer < 0 || answer >= choices.length) continue;
-      out.push({ type: "mcq", q: q.slice(0, 500), choices, answer, why: String(item?.why || "").slice(0, 300) });
+      const rawChoices: string[] = Array.isArray(item?.choices)
+        ? item.choices.slice(0, 6).map((c: any) => String(c ?? "").trim())
+        : [];
+      const rawAnswer = Number(item?.answer);
+      // بنشيل أي اختيار فاضي (الموديل ساعات بيرجّع خيارات فاضية) وبنعيد ترتيب الإجابة
+      const kept: { text: string; wasAnswer: boolean }[] = [];
+      rawChoices.forEach((text, idx) => {
+        if (!text) return;
+        kept.push({ text: text.slice(0, 200), wasAnswer: idx === rawAnswer });
+      });
+      const uniq = kept.filter((c, i) => kept.findIndex((x) => x.text === c.text) === i);
+      const answer = uniq.findIndex((c) => c.wasAnswer);
+      // لازم ٣ اختيارات على الأقل، والإجابة الصح موجودة بينهم
+      if (uniq.length < 3 || answer < 0) continue;
+      out.push({
+        type: "mcq",
+        q: q.slice(0, 500),
+        choices: uniq.map((c) => c.text),
+        answer,
+        why: String(item?.why || "").slice(0, 300),
+      });
     }
     return out.length > 0 ? out : null;
   } catch {

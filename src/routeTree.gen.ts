@@ -51,6 +51,8 @@ import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedWeaknessesRouteImport } from './routes/_authenticated/weaknesses'
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
 import { Route as ApiAiUploadRouteImport } from './routes/api/ai-upload'
+import { Route as ApiBookDumpRouteImport } from './routes/api/book-dump'
+import { Route as ApiBookIngestRouteImport } from './routes/api/book-ingest'
 import { Route as ApiBooksListRouteImport } from './routes/api/books-list'
 import { Route as ApiCheckPhoneRouteImport } from './routes/api/check-phone'
 import { Route as ApiExamCorrectRouteImport } from './routes/api/exam-correct'
@@ -60,9 +62,11 @@ import { Route as ApiModerateRouteImport } from './routes/api/moderate'
 import { Route as ApiPlantAnalyzeRouteImport } from './routes/api/plant-analyze'
 import { Route as ApiResetCronRouteImport } from './routes/api/reset-cron'
 import { Route as ApiResetOutboxRouteImport } from './routes/api/reset-outbox'
+import { Route as ApiResetSendRouteImport } from './routes/api/reset-send'
 import { Route as ApiStudyPlanRouteImport } from './routes/api/study-plan'
 import { Route as ApiStudyProgressRouteImport } from './routes/api/study-progress'
 import { Route as ApiStudyQuizRouteImport } from './routes/api/study-quiz'
+import { Route as ApiVerifyEmailRouteImport } from './routes/api/verify-email'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as TeacherSlugRouteImport } from './routes/teacher.$slug'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
@@ -286,6 +290,16 @@ const ApiAiUploadRoute = ApiAiUploadRouteImport.update({
   path: '/api/ai-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBookDumpRoute = ApiBookDumpRouteImport.update({
+  id: '/api/book-dump',
+  path: '/api/book-dump',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBookIngestRoute = ApiBookIngestRouteImport.update({
+  id: '/api/book-ingest',
+  path: '/api/book-ingest',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiBooksListRoute = ApiBooksListRouteImport.update({
   id: '/api/books-list',
   path: '/api/books-list',
@@ -331,6 +345,11 @@ const ApiResetOutboxRoute = ApiResetOutboxRouteImport.update({
   path: '/api/reset-outbox',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiResetSendRoute = ApiResetSendRouteImport.update({
+  id: '/api/reset-send',
+  path: '/api/reset-send',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStudyPlanRoute = ApiStudyPlanRouteImport.update({
   id: '/api/study-plan',
   path: '/api/study-plan',
@@ -344,6 +363,11 @@ const ApiStudyProgressRoute = ApiStudyProgressRouteImport.update({
 const ApiStudyQuizRoute = ApiStudyQuizRouteImport.update({
   id: '/api/study-quiz',
   path: '/api/study-quiz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVerifyEmailRoute = ApiVerifyEmailRouteImport.update({
+  id: '/api/verify-email',
+  path: '/api/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BSlugRoute = BSlugRouteImport.update({
@@ -444,6 +468,8 @@ export interface FileRoutesByFullPath {
   '/weaknesses': typeof AuthenticatedWeaknessesRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
+  '/api/book-dump': typeof ApiBookDumpRoute
+  '/api/book-ingest': typeof ApiBookIngestRoute
   '/api/books-list': typeof ApiBooksListRoute
   '/api/check-phone': typeof ApiCheckPhoneRoute
   '/api/exam-correct': typeof ApiExamCorrectRoute
@@ -453,9 +479,11 @@ export interface FileRoutesByFullPath {
   '/api/plant-analyze': typeof ApiPlantAnalyzeRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
+  '/api/reset-send': typeof ApiResetSendRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
   '/api/study-progress': typeof ApiStudyProgressRoute
   '/api/study-quiz': typeof ApiStudyQuizRoute
+  '/api/verify-email': typeof ApiVerifyEmailRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -509,6 +537,8 @@ export interface FileRoutesByTo {
   '/weaknesses': typeof AuthenticatedWeaknessesRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
+  '/api/book-dump': typeof ApiBookDumpRoute
+  '/api/book-ingest': typeof ApiBookIngestRoute
   '/api/books-list': typeof ApiBooksListRoute
   '/api/check-phone': typeof ApiCheckPhoneRoute
   '/api/exam-correct': typeof ApiExamCorrectRoute
@@ -518,9 +548,11 @@ export interface FileRoutesByTo {
   '/api/plant-analyze': typeof ApiPlantAnalyzeRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
+  '/api/reset-send': typeof ApiResetSendRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
   '/api/study-progress': typeof ApiStudyProgressRoute
   '/api/study-quiz': typeof ApiStudyQuizRoute
+  '/api/verify-email': typeof ApiVerifyEmailRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -576,6 +608,8 @@ export interface FileRoutesById {
   '/_authenticated/weaknesses': typeof AuthenticatedWeaknessesRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
+  '/api/book-dump': typeof ApiBookDumpRoute
+  '/api/book-ingest': typeof ApiBookIngestRoute
   '/api/books-list': typeof ApiBooksListRoute
   '/api/check-phone': typeof ApiCheckPhoneRoute
   '/api/exam-correct': typeof ApiExamCorrectRoute
@@ -585,9 +619,11 @@ export interface FileRoutesById {
   '/api/plant-analyze': typeof ApiPlantAnalyzeRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
+  '/api/reset-send': typeof ApiResetSendRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
   '/api/study-progress': typeof ApiStudyProgressRoute
   '/api/study-quiz': typeof ApiStudyQuizRoute
+  '/api/verify-email': typeof ApiVerifyEmailRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -643,6 +679,8 @@ export interface FileRouteTypes {
     | '/weaknesses'
     | '/api/ai-stream'
     | '/api/ai-upload'
+    | '/api/book-dump'
+    | '/api/book-ingest'
     | '/api/books-list'
     | '/api/check-phone'
     | '/api/exam-correct'
@@ -652,9 +690,11 @@ export interface FileRouteTypes {
     | '/api/plant-analyze'
     | '/api/reset-cron'
     | '/api/reset-outbox'
+    | '/api/reset-send'
     | '/api/study-plan'
     | '/api/study-progress'
     | '/api/study-quiz'
+    | '/api/verify-email'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -708,6 +748,8 @@ export interface FileRouteTypes {
     | '/weaknesses'
     | '/api/ai-stream'
     | '/api/ai-upload'
+    | '/api/book-dump'
+    | '/api/book-ingest'
     | '/api/books-list'
     | '/api/check-phone'
     | '/api/exam-correct'
@@ -717,9 +759,11 @@ export interface FileRouteTypes {
     | '/api/plant-analyze'
     | '/api/reset-cron'
     | '/api/reset-outbox'
+    | '/api/reset-send'
     | '/api/study-plan'
     | '/api/study-progress'
     | '/api/study-quiz'
+    | '/api/verify-email'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -774,6 +818,8 @@ export interface FileRouteTypes {
     | '/_authenticated/weaknesses'
     | '/api/ai-stream'
     | '/api/ai-upload'
+    | '/api/book-dump'
+    | '/api/book-ingest'
     | '/api/books-list'
     | '/api/check-phone'
     | '/api/exam-correct'
@@ -783,9 +829,11 @@ export interface FileRouteTypes {
     | '/api/plant-analyze'
     | '/api/reset-cron'
     | '/api/reset-outbox'
+    | '/api/reset-send'
     | '/api/study-plan'
     | '/api/study-progress'
     | '/api/study-quiz'
+    | '/api/verify-email'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -822,6 +870,8 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiAiStreamRoute: typeof ApiAiStreamRoute
   ApiAiUploadRoute: typeof ApiAiUploadRoute
+  ApiBookDumpRoute: typeof ApiBookDumpRoute
+  ApiBookIngestRoute: typeof ApiBookIngestRoute
   ApiBooksListRoute: typeof ApiBooksListRoute
   ApiCheckPhoneRoute: typeof ApiCheckPhoneRoute
   ApiExamCorrectRoute: typeof ApiExamCorrectRoute
@@ -831,9 +881,11 @@ export interface RootRouteChildren {
   ApiPlantAnalyzeRoute: typeof ApiPlantAnalyzeRoute
   ApiResetCronRoute: typeof ApiResetCronRoute
   ApiResetOutboxRoute: typeof ApiResetOutboxRoute
+  ApiResetSendRoute: typeof ApiResetSendRoute
   ApiStudyPlanRoute: typeof ApiStudyPlanRoute
   ApiStudyProgressRoute: typeof ApiStudyProgressRoute
   ApiStudyQuizRoute: typeof ApiStudyQuizRoute
+  ApiVerifyEmailRoute: typeof ApiVerifyEmailRoute
   BSlugRoute: typeof BSlugRoute
   TeacherSlugRoute: typeof TeacherSlugRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -1137,6 +1189,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/book-dump': {
+      id: '/api/book-dump'
+      path: '/api/book-dump'
+      fullPath: '/api/book-dump'
+      preLoaderRoute: typeof ApiBookDumpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/book-ingest': {
+      id: '/api/book-ingest'
+      path: '/api/book-ingest'
+      fullPath: '/api/book-ingest'
+      preLoaderRoute: typeof ApiBookIngestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/books-list': {
       id: '/api/books-list'
       path: '/api/books-list'
@@ -1200,6 +1266,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiResetOutboxRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/reset-send': {
+      id: '/api/reset-send'
+      path: '/api/reset-send'
+      fullPath: '/api/reset-send'
+      preLoaderRoute: typeof ApiResetSendRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/study-plan': {
       id: '/api/study-plan'
       path: '/api/study-plan'
@@ -1219,6 +1292,13 @@ declare module '@tanstack/react-router' {
       path: '/api/study-quiz'
       fullPath: '/api/study-quiz'
       preLoaderRoute: typeof ApiStudyQuizRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/verify-email': {
+      id: '/api/verify-email'
+      path: '/api/verify-email'
+      fullPath: '/api/verify-email'
+      preLoaderRoute: typeof ApiVerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/b/$slug': {
@@ -1376,6 +1456,8 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiAiStreamRoute: ApiAiStreamRoute,
   ApiAiUploadRoute: ApiAiUploadRoute,
+  ApiBookDumpRoute: ApiBookDumpRoute,
+  ApiBookIngestRoute: ApiBookIngestRoute,
   ApiBooksListRoute: ApiBooksListRoute,
   ApiCheckPhoneRoute: ApiCheckPhoneRoute,
   ApiExamCorrectRoute: ApiExamCorrectRoute,
@@ -1385,9 +1467,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPlantAnalyzeRoute: ApiPlantAnalyzeRoute,
   ApiResetCronRoute: ApiResetCronRoute,
   ApiResetOutboxRoute: ApiResetOutboxRoute,
+  ApiResetSendRoute: ApiResetSendRoute,
   ApiStudyPlanRoute: ApiStudyPlanRoute,
   ApiStudyProgressRoute: ApiStudyProgressRoute,
   ApiStudyQuizRoute: ApiStudyQuizRoute,
+  ApiVerifyEmailRoute: ApiVerifyEmailRoute,
   BSlugRoute: BSlugRoute,
   TeacherSlugRoute: TeacherSlugRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,

@@ -36,11 +36,7 @@ type SubjectStat = {
   rank: number;
 };
 
-const EMPTY: Row[] = [
-  { subject: "", score: "", max: "50" },
-  { subject: "", score: "", max: "50" },
-  { subject: "", score: "", max: "50" },
-];
+const EMPTY: Row[] = [{ subject: "", score: "", max: "50" }];
 
 function pctColor(pct: number) {
   if (pct >= 75) return "text-success";
@@ -127,6 +123,7 @@ function StudyPage() {
   const [quizLeft, setQuizLeft] = useState(0);
   // مسار متدرج: ابدأ مذاكرة → اختار المواد → المادة والوقت
   const [step, setStep] = useState<"start" | "subjects" | "study">("start");
+  const [gradesOpen, setGradesOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
 
   useEffect(() => {
@@ -896,17 +893,31 @@ function StudyPage() {
         )}
       </div>
 
-      {/* إدخال الدرجات */}
+      {/* إدخال الدرجات — مطوي لحد ما يحتاجه */}
       <div className="mt-3 rounded-2xl bg-card p-4 shadow-card">
-        <div className="mb-1 flex items-center justify-between">
-          <p className="text-sm font-extrabold">درجاتك</p>
-          {stats.length > 0 && (
-            <button type="button" onClick={fillFromStats} className="text-[11px] font-bold text-primary">
-              املا آخر درجاتي
-            </button>
-          )}
-        </div>
-        <p className="mb-3 text-xs text-muted-foreground">اكتب درجة كل مادة من كام — كل إدخال بيتحفظ بتاريخه.</p>
+        <button
+          type="button"
+          onClick={() => setGradesOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 text-start"
+        >
+          <span className="text-sm font-extrabold">✍️ سجّل درجاتك</span>
+          <span className="text-[11px] font-bold text-primary">
+            {gradesOpen ? "إخفاء" : stats.length > 0 ? `${stats.length} مادة مسجلة` : "افتح"}
+          </span>
+        </button>
+        {!gradesOpen && (
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            اكتب درجة المادة من كام، والمنصة تحسب مستواك وتبني الخطة.
+          </p>
+        )}
+        {gradesOpen && (
+        <>
+        {stats.length > 0 && (
+          <button type="button" onClick={fillFromStats} className="mt-2 text-[11px] font-bold text-primary">
+            املا آخر درجاتي
+          </button>
+        )}
+        <p className="mb-3 mt-2 text-xs text-muted-foreground">اكتب درجة كل مادة من كام — كل إدخال بيتحفظ بتاريخه.</p>
         <div className="space-y-2">
           {rows.map((r, i) => {
             const score = Number(r.score);
@@ -985,6 +996,8 @@ function StudyPage() {
         <Button className="mt-4 w-full" onClick={() => void generate()} disabled={busy}>
           <Sparkles className="size-4" /> {busy ? "بنبني الخطة…" : "حدّث درجاتي واعمل خطة"}
         </Button>
+        </>
+        )}
       </div>
 
       {/* الخطة */}

@@ -104,6 +104,7 @@ function AuthPage() {
   // الفلو الجديد: خطوة رقم → خطوة إيميل
   const [resetStep, setResetStep] = useState<"phone" | "email">("phone");
   const [checkingPhone, setCheckingPhone] = useState(false);
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   const [phoneMsg, setPhoneMsg] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [emailMsg, setEmailMsg] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const requestResetByEmailFn = useServerFn(requestResetByEmail);
@@ -120,18 +121,48 @@ function AuthPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone }),
       });
-      const data = (await res.json().catch(() => ({}))) as { registered?: boolean };
+      const data = (await res.json().catch(() => ({}))) as {
+        registered?: boolean;
+        verifiedEmail?: string | null;
+      };
       if (!res.ok) throw new Error("failed");
       if (!data.registered) {
         setPhoneMsg({ kind: "error", text: "الرقم ده مش مسجل عندنا — اتأكد من الرقم أو اعمل حساب جديد." });
         return;
       }
+      setVerifiedEmail(data.verifiedEmail ?? null);
       setResetStep("email");
       setEmailMsg(null);
     } catch {
       setPhoneMsg({ kind: "error", text: "تعذّر التحقق من الرقم — جرّب تاني" });
     } finally {
       setCheckingPhone(false);
+    }
+  }
+
+  // الخطوة 2 (حساب إيميله موثّق): بنبعت اللينك أوتوماتيك على الإيميل الموثّق
+  async function sendToVerifiedEmail() {
+    setBusy(true);
+    setEmailMsg(null);
+    try {
+      const res = await fetch("/api/reset-send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: fPhone.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { sent?: boolean; masked?: string };
+      if (res.ok && data.sent) {
+        setEmailMsg({
+          kind: "ok",
+          text: `اتبعت على إيميلك ${data.masked || ""} — بص في الـSpam كمان. اللينك صالح ٢٤ ساعة.`,
+        });
+      } else {
+        setEmailMsg({ kind: "error", text: "تعذّر الإرسال دلوقتي — جرّب تاني أو كلّم الدعم" });
+      }
+    } catch {
+      setEmailMsg({ kind: "error", text: "تعذّر الإرسال دلوقتي — جرّب تاني" });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -565,32 +596,52 @@ function AuthPage() {
                         className="text-xs font-bold text-primary underline"
                         onClick={() => {
                           setResetStep("phone");
+                          setVerifiedEmail(null);
                           setEmailMsg(null);
                         }}
                       >
                         غيّر الرقم
                       </button>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      الرقم مسجل عندنا ✅ — اكتب الإيميل اللي عايز لينك تغيير الباسورد يوصله.
-                    </p>
-                    <Input
-                      placeholder="الإيميل"
-                      inputMode="email"
-                      value={fEmail}
-                      onChange={(e) => {
-                        setFEmail(e.target.value);
-                        setEmailMsg(null);
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      className="w-full"
-                      disabled={busy || !fEmail.trim()}
-                      onClick={() => void submitResetEmail()}
-                    >
-                      {busy ? "بنبعت…" : "ابعت لينك الاستعادة"}
-                    </Button>
+                    {verifiedEmail ? (
+                      <>
+                        <p className="text-xs text-muted-foreground">
+                          الرقم مسجل ✅ — هنبعت لينك تغيير الباسورد على إيميلك الموثّق{" "}
+                          <span className="font-bold" dir="ltr">{verifiedEmail}</span>
+                        </p>
+                        <Button
+                          type="button"
+                          className="w-full"
+                          disabled={busy}
+                          onClick={() => void sendToVerifiedEmail()}
+                        >
+                          {busy ? "بنبعت…" : "ابعت اللينك على إيميلي"}
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-xs text-muted-foreground">
+                          الرقم مسجل عندنا ✅ — اكتب الإيميل اللي عايز لينك تغيير الباسورد يوصله.
+                        </p>
+                        <Input
+                          placeholder="الإيميل"
+                          inputMode="email"
+                          value={fEmail}
+                          onChange={(e) => {
+                            setFEmail(e.target.value);
+                            setEmailMsg(null);
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          className="w-full"
+                          disabled={busy || !fEmail.trim()}
+                          onClick={() => void submitResetEmail()}
+                        >
+                          {busy ? "بنبعت…" : "ابعت لينك الاستعادة"}
+                        </Button>
+                      </>
+                    )}
                     {emailMsg && (
                       <p
                         className={`rounded-xl p-3 text-sm font-bold ${

@@ -150,6 +150,8 @@ function Account() {
         </p>
       </div>
 
+      <EmailCard />
+
       <div className="mt-4 space-y-3 rounded-2xl bg-card p-4 shadow-card">
         <p className="text-sm font-bold">🌐 لغة الدراسة والديانة</p>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
@@ -301,5 +303,94 @@ function Account() {
         تسجيل الخروج
       </Button>
     </AppShell>
+  );
+}
+
+
+/** إيميل الاستعادة: الطالب يوثّقه بكود، وبعدها لينك تغيير الباسورد يتبعت عليه أوتوماتيك. */
+function EmailCard() {
+  const { user, profile } = useAuth();
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [stage, setStage] = useState<"idle" | "code">("idle");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const saved = (profile as unknown as { notify_email?: string | null })?.notify_email;
+  const verified = Boolean((profile as unknown as { notify_email_verified_at?: string | null })?.notify_email_verified_at);
+
+  async function call(action: "start" | "confirm") {
+    if (!user) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session?.session?.access_token;
+      const res = await fetch("/api/verify-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action, email: email.trim(), code: code.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setMsg(data.error || "حصلت مشكلة — جرّب تاني");
+        return;
+      }
+      if (action === "start") {
+        setStage("code");
+        setMsg("بعتنا كود على الإيميل ده — اكتبه تحت");
+      } else {
+        setMsg("تم التوثيق ✅ لينك تغيير الباسورد هيتبعت على الإيميل ده");
+        setStage("idle");
+        setCode("");
+      }
+    } catch {
+      setMsg("حصلت مشكلة — جرّب تاني");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 space-y-2 rounded-2xl bg-card p-4 shadow-card">
+      <p className="text-sm font-bold">📧 إيميل استعادة كلمة السر</p>
+      {verified && saved ? (
+        <p className="text-xs text-muted-foreground">
+          موثّق: <span className="font-bold" dir="ltr">{saved}</span> — لينك تغيير الباسورد هيتبعت عليه أوتوماتيك.
+        </p>
+      ) : (
+        <>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            لو نسيت كلمة السر، اللينك هيتبعت على الإيميل ده. لازم توثّقه بكود عشان محدش يقدر ياخد حسابك.
+          </p>
+          <div className="flex gap-2">
+            <Input
+              placeholder="الإيميل"
+              inputMode="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="min-w-0 flex-1"
+            />
+            <Button disabled={busy || !email.trim()} onClick={() => void call("start")}>
+              ابعت كود
+            </Button>
+          </div>
+          {stage === "code" && (
+            <div className="flex gap-2">
+              <Input
+                placeholder="الكود (٦ أرقام)"
+                inputMode="numeric"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                className="min-w-0 flex-1"
+              />
+              <Button disabled={busy || code.trim().length < 6} onClick={() => void call("confirm")}>
+                أكّد
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+      {msg && <p className="text-[11px] font-bold text-primary">{msg}</p>}
+    </div>
   );
 }

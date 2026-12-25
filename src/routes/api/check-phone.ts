@@ -26,12 +26,21 @@ export const Route = createFileRoute("/api/check-phone")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data, error } = await supabaseAdmin
           .from("profiles")
-          .select("id")
+          .select("id, notify_email, notify_email_verified_at")
           .eq("phone", phone)
           .limit(1)
           .maybeSingle();
         if (error) return Response.json({ error: "LOOKUP_FAILED" }, { status: 500 });
-        return Response.json({ registered: !!data?.id, phone });
+        // لو الحساب عليه إيميل موثّق، بنقول للمستخدم هنبعت عليه هو بس (من غير ما نطلبه تاني)
+        const email = (data?.notify_email as string | null) || "";
+        const verified = Boolean(data?.notify_email_verified_at) && Boolean(email);
+        const [name, domain] = email.split("@");
+        const masked = verified && domain ? `${name.slice(0, 1)}${"*".repeat(Math.max(2, Math.min(6, name.length - 1)))}@${domain}` : null;
+        return Response.json({
+          registered: !!data?.id,
+          phone,
+          verifiedEmail: verified ? masked : null,
+        });
       },
     },
   },
