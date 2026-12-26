@@ -1,6 +1,7 @@
 // فحص رقم الموبايل في خطوة «نسيت كلمة السر»: بنقول للمستخدم هل الرقم مسجل عندنا ولا لأ
 // قبل ما نطلب الإيميل. مفيش أي بيانات بترجع غير true/false.
 import { createFileRoute } from "@tanstack/react-router";
+import { allowRequest, clientIp } from "@/lib/rate-limit.server";
 
 /** نورمّل الرقم لنفس صيغة التخزين: 11 رقم محلي (01xxxxxxxxx). */
 function normalize(raw: string) {
@@ -23,6 +24,15 @@ export const Route = createFileRoute("/api/check-phone")({
         }
         const phone = normalize(body.phone || "");
         if (phone.length < 8) return Response.json({ registered: false, reason: "INVALID_PHONE" });
+
+        // حد أقصى للفحص: ٢٠ محاولة لكل IP و٨ لكل رقم في ١٠ دقايق
+        const [ipOk, phoneOk] = await Promise.all([
+          allowRequest(`check-phone:ip:${clientIp(request)}`, 20, 600),
+          allowRequest(`check-phone:phone:${phone}`, 8, 600),
+        ]);
+        if (!ipOk || !phoneOk) {
+          return Response.json({ error: "TOO_MANY_REQUESTS" }, { status: 429 });
+        }
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data, error } = await supabaseAdmin
           .from("profiles")

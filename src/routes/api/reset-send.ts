@@ -3,6 +3,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { emailConfigured, sendEmail, emailShell } from "@/lib/brevo.server";
 import { phoneToEmail } from "@/lib/consts";
+import { allowRequest, clientIp } from "@/lib/rate-limit.server";
 
 const SITE = "https://www.mansitk.workers.dev";
 
@@ -40,6 +41,15 @@ export const Route = createFileRoute("/api/reset-send")({
         }
         const phone = normalizePhone(body.phone || "");
         if (phone.length < 8) return json({ error: "رقم غير صالح" }, 400);
+
+        // حد أقصى للإرسال: ١٠ لكل IP و٣ لكل رقم في ١٥ دقيقة
+        const [ipOk, phoneOk] = await Promise.all([
+          allowRequest(`reset-send:ip:${clientIp(request)}`, 10, 900),
+          allowRequest(`reset-send:phone:${phone}`, 3, 900),
+        ]);
+        if (!ipOk || !phoneOk) {
+          return json({ error: "TOO_MANY_REQUESTS" }, 429);
+        }
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
         const { data: profile } = await supabaseAdmin
