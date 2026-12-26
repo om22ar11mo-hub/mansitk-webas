@@ -394,7 +394,7 @@ export const adminResetWhatsAppUrl = createServerFn({ method: "POST" })
     }
     const text =
       "أهلاً 👋 ده لينك استرجاع كلمة السر بتاعك على منصة منصتك. " +
-      `اللينك صالح ٢٤ ساعة:\n${row.recovery_link}`;
+      `اللينك صالح لفترة محدودة — استخدمه على طول:\n${row.recovery_link}`;
     return {
       ok: true as const,
       url: `https://wa.me/${digits}?text=${encodeURIComponent(text)}`,

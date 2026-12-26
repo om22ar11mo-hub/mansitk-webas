@@ -177,7 +177,7 @@ function AuthPage() {
       if (res.ok && data.sent) {
         setEmailMsg({
           kind: "ok",
-          text: `اتبعت على إيميلك ${data.masked || ""} — بص في الـSpam كمان. اللينك صالح ٢٤ ساعة.`,
+          text: `اتبعت على إيميلك ${data.masked || ""} — بص في الـSpam كمان. استخدم اللينك على طول قبل ما تنتهي صلاحيته.`,
         });
       } else {
         setEmailMsg({ kind: "error", text: "تعذّر الإرسال دلوقتي — جرّب تاني أو كلّم الدعم" });
@@ -222,7 +222,7 @@ function AuthPage() {
         });
         return;
       }
-      setEmailMsg({ kind: "ok", text: `اتبعت على إيميلك ${r.masked || email} — بص في الـSpam كمان. اللينك صالح ٢٤ ساعة.` });
+      setEmailMsg({ kind: "ok", text: `اتبعت على إيميلك ${r.masked || email} — بص في الـSpam كمان. استخدم اللينك على طول قبل ما تنتهي صلاحيته.` });
     } catch {
       setEmailMsg({ kind: "error", text: "تعذّر تسجيل الطلب — جرّب تاني" });
     } finally {

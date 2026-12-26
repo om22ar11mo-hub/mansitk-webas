@@ -92,9 +92,9 @@ export const Route = createFileRoute("/api/reset-send")({
             "تغيير كلمة السر",
             `<p>وصلنا طلب إنك تغيّر كلمة السر. دوس على الزرار ده:</p>
              <p style="margin:18px 0"><a href="${link}" style="background:#1d4ed8;color:#fff;text-decoration:none;padding:12px 22px;border-radius:12px;font-weight:800;display:inline-block">غيّر كلمة السر</a></p>
-             <p style="font-size:13px;color:#9fb2d4">اللينك صالح ٢٤ ساعة. لو مش إنت اللي طلبت، اتجاهل الرسالة وكلمة السر مش هتتغير.</p>`,
+             <p style="font-size:13px;color:#9fb2d4">اللينك صالح لفترة محدودة — استخدمه على طول. لو مش إنت اللي طلبت، اتجاهل الرسالة وكلمة السر مش هتتغير.</p>`,
           ),
-          text: `لينك تغيير كلمة السر في منصتك (صالح 24 ساعة): ${link}`,
+          text: `لينك تغيير كلمة السر في منصتك (استخدمه على طول): ${link}`,
         });
         if (!sent.ok) return json({ sent: false, reason: "SEND_FAILED" }, 502);
 
