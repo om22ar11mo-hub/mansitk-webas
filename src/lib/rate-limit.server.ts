@@ -3,7 +3,11 @@
 export async function allowRequest(key: string, limit: number, windowSeconds: number): Promise<boolean> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin.rpc("rate_limit_hit", {
+    // الدالة دي بتتضاف بالـmigration، فمش موجودة في الأنواع المولّدة
+    const client = supabaseAdmin as unknown as {
+      rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+    };
+    const { data, error } = await client.rpc("rate_limit_hit", {
       _key: key,
       _limit: limit,
       _window_seconds: windowSeconds,
