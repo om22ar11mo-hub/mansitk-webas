@@ -53,27 +53,67 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
         const base = first.getViewport({ scale: 1 });
         const ratio = base.height / base.width;
 
+        // بنرندر صفحة واحدة في المرة: على الموبايل لو أطلقنا كذا صفحة مع بعض
+        // الذاكرة بتتملي والرندر بيفشل من غير ما حد يعرف، فتظهر صفحات فاضية.
+        let queue: Promise<void> = Promise.resolve();
+
         const renderPage = async (slot: HTMLDivElement, num: number) => {
-          if (cancelled || slot.dataset["done"]) return;
-          slot.dataset["done"] = "1";
-          const page = await pdf.getPage(num);
-          const v1 = page.getViewport({ scale: 1 });
-          const scale = Math.min((width / v1.width) * (window.devicePixelRatio || 1), 2.5);
-          const viewport = page.getViewport({ scale });
-          const canvas = document.createElement("canvas");
-          canvas.width = viewport.width;
-          canvas.height = viewport.height;
-          canvas.style.width = "100%";
-          canvas.style.height = "auto";
-          canvas.className = "rounded-xl bg-white";
-          const ctx = canvas.getContext("2d");
-          if (!ctx) return;
-          await page.render({ canvas, canvasContext: ctx, viewport }).promise;
-          page.cleanup();
           if (cancelled) return;
+          const tryOnce = async (dprCap: number) => {
+            const page = await pdf.getPage(num);
+            const v1 = page.getViewport({ scale: 1 });
+            const scale = Math.min((width / v1.width) * Math.min(window.devicePixelRatio || 1, dprCap), dprCap);
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(viewport.width);
+            canvas.height = Math.round(viewport.height);
+            canvas.style.width = "100%";
+            canvas.style.height = "auto";
+            canvas.className = "rounded-xl bg-white";
+            const ctx = canvas.getContext("2d");
+            if (!ctx) throw new Error("no canvas context");
+            await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+            page.cleanup();
+            return canvas;
+          };
+
+          let canvas: HTMLCanvasElement | null = null;
+          for (let attempt = 0; attempt < 2 && !canvas && !cancelled; attempt++) {
+            try {
+              // المحاولة التانية بدقة أقل، عشان الأجهزة الضعيفة تنجح
+              canvas = await tryOnce(attempt === 0 ? 2 : 1.25);
+            } catch (err) {
+              console.warn("pdf page failed", num, attempt, err);
+              if (attempt === 1) {
+                slot.innerHTML = "";
+                slot.style.aspectRatio = "";
+                slot.className =
+                  "mb-3 flex flex-col items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-6 text-xs text-muted-foreground";
+                const msg = document.createElement("span");
+                msg.textContent = `تعذّر عرض صفحة ${num} — جرّب تاني`;
+                const retry = document.createElement("button");
+                retry.type = "button";
+                retry.textContent = "إعادة المحاولة";
+                retry.className = "rounded-lg bg-primary px-3 py-1.5 text-[11px] font-bold text-primary-foreground";
+                retry.onclick = () => {
+                  slot.dataset["done"] = "";
+                  slot.className =
+                    "mb-3 flex items-center justify-center rounded-xl border border-border bg-muted/40 text-xs text-muted-foreground";
+                  slot.style.aspectRatio = `1 / ${ratio.toFixed(3)}`;
+                  slot.textContent = `صفحة ${num}`;
+                  queue = queue.then(() => renderPage(slot, num));
+                };
+                slot.appendChild(msg);
+                slot.appendChild(retry);
+                slot.dataset["done"] = "1";
+              }
+            }
+          }
+          if (cancelled || !canvas) return;
           slot.innerHTML = "";
           slot.style.aspectRatio = "";
           slot.appendChild(canvas);
+          slot.dataset["done"] = "1";
         };
 
         observer = new IntersectionObserver(
@@ -82,7 +122,9 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
               if (!e.isIntersecting) continue;
               const slot = e.target as HTMLDivElement;
               observer?.unobserve(slot);
-              void renderPage(slot, Number(slot.dataset["page"]));
+              if (slot.dataset["done"]) continue;
+              // بنصطف الرندر بدل ما نشغّل كله مع بعض
+              queue = queue.then(() => renderPage(slot, Number(slot.dataset["page"])));
             }
           },
           { rootMargin: "1200px 0px" },
