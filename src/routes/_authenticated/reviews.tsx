@@ -108,7 +108,7 @@ function ReviewsPage() {
 
   const selectedTeacher = topTeachers.find((t) => t.id === teacherId) ?? null;
 
-  const [shown, setShown] = useState(60);
+  const [shown, setShown] = useState(24);
   const visible = videos.slice(0, shown);
 
   const hasFilters =

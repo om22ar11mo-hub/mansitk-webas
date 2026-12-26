@@ -203,3 +203,16 @@
     pointer-events: none;
   }
 }
+
+
+/* انتقال ناعم بين الصفحات — opacity بس عشان مايكسرش العناصر الثابتة (الناف بار) */
+@keyframes mtk-route-fade {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+.mtk-route-in {
+  animation: mtk-route-fade 160ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mtk-route-in { animation: none; }
+}

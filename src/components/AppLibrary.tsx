@@ -145,20 +145,25 @@ export default function Library({ initialType }: { initialType?: string }) {
     setQ("");
   };
 
-  const subjectName = (id: string | null) =>
-    (subjectRows ?? []).find((s) => s.id === id)?.name ?? null;
+  const subjectMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const s of subjectRows ?? []) if (s.id) m.set(s.id, s.name);
+    return m;
+  }, [subjectRows]);
 
-  // بحث عربي ذكي: تطبيع + تشابه تقريبي (مش مطابقة حرفية)
+  const subjectName = (id: string | null) => (id ? subjectMap.get(id) ?? null : null);
+
   const query = q.trim();
-  const scored = (data ?? []).map((b) => {
-    const sName = subjectName(b.subject_id) || b.subject || "";
-    return {
-      b,
-      score: query ? scoreRow(query, [b.title, sName, b.material_type, b.note]) : 0,
-    };
-  });
 
-  const books = scored
+  const books = useMemo(() => {
+    const scored = (data ?? []).map((b) => {
+      const sName = subjectName(b.subject_id) || b.subject || "";
+      return {
+        b,
+        score: query ? scoreRow(query, [b.title, sName, b.material_type, b.note]) : 0,
+      };
+    });
+    return scored
     .filter(({ b, score }) => {
       if (query && score < MATCH_THRESHOLD) return false;
       if (materialType !== "all" && (b.material_type ?? "كتاب") !== materialType) return false;
@@ -174,6 +179,10 @@ export default function Library({ initialType }: { initialType?: string }) {
     })
     .sort((x, y) => (query ? y.score - x.score : 0))
     .map(({ b }) => b);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, query, materialType, bookType, section, term, subjectId, grade, subjectMap]);
+
+  const visibleBooks = useMemo(() => books.slice(0, shown), [books, shown]);
 
   async function download(path: string, title: string, bookId: string) {
     const { url } = await getPlatformFileUrl({
@@ -373,7 +382,7 @@ export default function Library({ initialType }: { initialType?: string }) {
         )
       ) : (
         <div className="space-y-3">
-          {books.slice(0, shown).map((b) => (
+          {visibleBooks.map((b) => (
             <div key={b.id} className="rounded-2xl bg-card p-4 shadow-card">
               <div className="flex items-start gap-3">
                 <FileText className="mt-1 size-6 text-primary" />

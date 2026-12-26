@@ -10,7 +10,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -312,6 +312,25 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** بيعمل fade خفيف (160ms) لما المسار يتغيّر — من غير ما يعيد تركيب الصفحة. */
+function RouteFade({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.classList.remove("mtk-route-in");
+    // إعادة تشغيل الأنيميشن من غير ما نعمل reflow كامل
+    void el.offsetWidth;
+    el.classList.add("mtk-route-in");
+  }, [pathname]);
+  return (
+    <div ref={ref} className="mtk-route">
+      {children}
+    </div>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => {
@@ -356,7 +375,9 @@ function RootComponent() {
       <AuthProvider>
         <OfflineDataSetup />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
+        <RouteFade>
+          <Outlet />
+        </RouteFade>
         <Toaster position="top-center" richColors />
         <BootSplash done={booted} />
       </AuthProvider>

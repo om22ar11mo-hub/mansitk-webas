@@ -36,17 +36,23 @@ export function readCachedQuery<T>(queryKey: readonly unknown[]): T | undefined 
 
 const INDEX_KEY = PREFIX + "__index";
 
+let indexCache: string[] | null = null;
+
 function readIndex(): string[] {
+  if (indexCache) return indexCache;
   try {
     const raw = window.localStorage.getItem(INDEX_KEY);
     const arr = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(arr) ? (arr as string[]) : [];
+    indexCache = Array.isArray(arr) ? (arr as string[]) : [];
+    return indexCache;
   } catch {
-    return [];
+    indexCache = [];
+    return indexCache;
   }
 }
 
 function writeIndex(keys: string[]) {
+  indexCache = keys;
   try {
     window.localStorage.setItem(INDEX_KEY, JSON.stringify(keys.slice(-300)));
   } catch {
@@ -54,8 +60,31 @@ function writeIndex(keys: string[]) {
   }
 }
 
-function saveCachedQuery(queryKey: readonly unknown[], data: unknown) {
-  if (typeof window === "undefined" || !isAllowed(queryKey)) return;
+/**
+ * الحفظ بيتم في وقت فاضي (idle) مش في نص التنقل: الـJSON.stringify + الكتابة
+ * على localStorage لردود كبيرة كانت بتعمل مهام طويلة ١٥٠-٢٠٠ms كل تنقل.
+ */
+const pendingSaves = new Map<string, { key: readonly unknown[]; data: unknown }>();
+let flushScheduled = false;
+
+function flushSaves() {
+  flushScheduled = false;
+  for (const [id, entry] of pendingSaves) {
+    pendingSaves.delete(id);
+    saveNow(entry.key, entry.data);
+  }
+}
+
+function scheduleFlush() {
+  if (flushScheduled) return;
+  flushScheduled = true;
+  const run = () => flushSaves();
+  const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+  if (typeof w.requestIdleCallback === "function") w.requestIdleCallback(run, { timeout: 2500 });
+  else window.setTimeout(run, 1500);
+}
+
+function saveNow(queryKey: readonly unknown[], data: unknown) {
   try {
     const raw = JSON.stringify(data);
     if (raw.length > MAX_ENTRY_BYTES) return;
@@ -66,6 +95,12 @@ function saveCachedQuery(queryKey: readonly unknown[], data: unknown) {
   } catch {
     // المساحة اتملّت — مش مشكلة، الشاشة هتشتغل من الشبكة
   }
+}
+
+function saveCachedQuery(queryKey: readonly unknown[], data: unknown) {
+  if (typeof window === "undefined" || !isAllowed(queryKey)) return;
+  pendingSaves.set(keyId(queryKey), { key: queryKey, data });
+  scheduleFlush();
 }
 
 /** بيبدأ يحفظ كل نتيجة ناجحة، ويرجّع دالة للإلغاء. */
