@@ -97,7 +97,7 @@ function LetterVisual({ letter, file, size }: { letter: string; file?: string; s
       alt={`إشارة حرف ${letter}`}
       width={size}
       height={size}
-      loading="eager"
+      loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
       className="rounded-xl bg-white object-contain"
@@ -154,7 +154,7 @@ function WordVisual({ word, file, size }: { word: string; file?: string | null; 
         alt={`إشارة كلمة ${word}`}
         width={size}
         height={size}
-        loading="eager"
+        loading="lazy"
         decoding="async"
         onError={() => setFailed(true)}
         className="rounded-xl bg-white object-contain"
