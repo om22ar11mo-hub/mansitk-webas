@@ -31,6 +31,7 @@ import {
   clearChat,
 } from "@/lib/admin.functions";
 import { logActivity } from "@/lib/activity";
+import { startImpersonation } from "@/lib/impersonate.functions";
 import { GRADES, SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL, bookTypesForGrade } from "@/lib/consts";
 import { passwordError } from "@/lib/password";
 import { uploadWithProgress, safeFileName } from "@/lib/upload";
@@ -113,6 +114,26 @@ function Admin() {
     queryFn: async () => (await supabase.from("subjects").select("id, name").order("name")).data ?? [],
   });
   const navigate = useNavigate();
+
+  // دخول كمستخدم: بناخد لينك لمرة واحدة من السيرفر، وبنحفظ جلسة الأدمن عشان الرجوع
+  async function impersonate(userId: string, studentName: string) {
+    try {
+      const res = await startImpersonation({ data: { userId } });
+      const { data: cur } = await supabase.auth.getSession();
+      if (cur.session) {
+        localStorage.setItem("mansitk-admin-session", JSON.stringify(cur.session));
+        localStorage.setItem("mansitk-impersonated-name", studentName);
+      }
+      const { error } = await supabase.auth.verifyOtp({
+        token_hash: res.tokenHash,
+        type: "magiclink",
+      } as never);
+      if (error) throw error;
+      navigate({ to: "/" });
+    } catch (e) {
+      toast.error(`مش قادر أدخل كمستخدم: ${(e as Error).message}`);
+    }
+  }
   const qc = useQueryClient();
 
   useEffect(() => {
@@ -1253,6 +1274,13 @@ function Admin() {
                       <p className="text-xs text-muted-foreground">
                         {s.grade} • انضم {new Date(s.created_at).toLocaleDateString("ar-EG")}
                       </p>
+                      <button
+                        type="button"
+                        onClick={() => void impersonate(s.id, s.name)}
+                        className="mt-1 text-[11px] font-extrabold text-primary underline"
+                      >
+                        👁️ دخول كمستخدم
+                      </button>
                       <p className="text-xs text-muted-foreground">
                         📘 {trackLabel(s.track, s.study_path, s.elective)}
                       </p>

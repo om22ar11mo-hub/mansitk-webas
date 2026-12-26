@@ -46,6 +46,7 @@ const TABS = [
 ] as const;
 
 import { OfflineNotice } from "@/components/OfflineNotice";
+import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -140,6 +141,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       {/* صفحات الكتب العامة بتيجي من لينك واتساب — منعرضش فيها إعلانات أو تنبيهات */}
       {!isPublicBookPage && <InAppBanner />}
+      <ImpersonationBanner />
       <OfflineBanner />
       <OfflineNotice />
 

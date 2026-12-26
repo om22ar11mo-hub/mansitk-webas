@@ -49,9 +49,32 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const { next, mode, autologin } = Route.useSearch();
+  // الأدمن بيدخل من نفس الفورم العادي، وبيروح على اللوحة على طول
   const goAfterAuth = () => {
-    if (next) window.location.assign(next);
-    else navigate({ to: "/" });
+    if (next) {
+      window.location.assign(next);
+      return;
+    }
+    void (async () => {
+      try {
+        const { data: who } = await supabase.auth.getUser();
+        if (who?.user) {
+          const { data: role } = await supabase
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", who.user.id)
+            .eq("role", "admin")
+            .maybeSingle();
+          if (role) {
+            navigate({ to: "/admin" });
+            return;
+          }
+        }
+      } catch {
+        /* لو الفحص فشل نروح للرئيسية */
+      }
+      navigate({ to: "/" });
+    })();
   };
   const navigate = useNavigate();
   const { user, loading } = useAuth();
@@ -518,7 +541,7 @@ function AuthPage() {
 
           <TabsContent value="login">
             <form onSubmit={studentLogin} className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
-              <h2 className="text-lg font-bold">🔑 دخول الطالب</h2>
+              <h2 className="text-lg font-bold">🔑 دخول</h2>
               <Input
                 placeholder="رقم الهاتف"
                 inputMode="tel"

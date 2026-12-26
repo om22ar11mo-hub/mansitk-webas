@@ -74,7 +74,9 @@ begin
   end if;
 
   if NEW.phone is distinct from OLD.phone then
-    if current_setting('role', true) in ('service_role', 'postgres') or public.is_admin() then
+    if session_user in ('postgres', 'supabase_admin')
+       or current_setting('role', true) in ('service_role', 'postgres')
+       or public.is_admin() then
       return NEW;
     end if;
     raise exception 'PHONE_IMMUTABLE';
