@@ -33,9 +33,9 @@ export const Route = createFileRoute("/api/reset-send")({
   server: {
     handlers: {
       POST: async ({ request }: { request: Request }) => {
-        let body: { phone?: string } = {};
+        let body: { phone?: string; email?: string } = {};
         try {
-          body = (await request.json()) as { phone?: string };
+          body = (await request.json()) as { phone?: string; email?: string };
         } catch {
           return json({ error: "طلب غير صالح" }, 400);
         }
@@ -60,16 +60,24 @@ export const Route = createFileRoute("/api/reset-send")({
           .maybeSingle();
         if (!profile?.id) return json({ error: "PHONE_NOT_REGISTERED" }, 404);
 
-        const email = (profile.notify_email as string | null) || "";
-        const verified = Boolean(profile.notify_email_verified_at);
-        if (!email || !verified || !emailConfigured()) {
-          return json({ sent: false, reason: "NO_VERIFIED_EMAIL" });
+        // الإيميل اللي الطالب كتبه لازم يطابق إيميل الحساب بالظبط
+        const typed = String(body.email || "").trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(typed)) {
+          return json({ error: "EMAIL_INVALID", message: "اكتب إيميل صح" }, 400);
+        }
+        const { resolveAccountEmail } = await import("@/lib/password-reset.functions");
+        const accountEmail = (await resolveAccountEmail(phone)).trim().toLowerCase();
+        if (!accountEmail || typed !== accountEmail) {
+          return json({ error: "EMAIL_MISMATCH", message: "الإيميل مش مطابق لإيميل الحساب" }, 400);
+        }
+        if (!emailConfigured()) {
+          return json({ sent: false, reason: "EMAIL_NOT_CONFIGURED" });
         }
 
         // لينك استرجاع للحساب نفسه (الإيميل الداخلي)، وبيتبعت على الإيميل الموثّق
         const { data: gen, error: genErr } = await supabaseAdmin.auth.admin.generateLink({
           type: "recovery",
-          email: phoneToEmail(phone),
+          email: accountEmail,
           options: { redirectTo: `${SITE}/reset-password` },
         });
         const hashed = gen?.properties?.hashed_token;
@@ -77,7 +85,7 @@ export const Route = createFileRoute("/api/reset-send")({
 
         const link = `${SITE}/reset-password?token_hash=${hashed}&type=recovery`;
         const sent = await sendEmail({
-          to: email,
+          to: accountEmail,
           toName: (profile.name as string | null) || undefined,
           subject: "لينك تغيير كلمة السر في منصتك",
           html: emailShell(
@@ -93,14 +101,14 @@ export const Route = createFileRoute("/api/reset-send")({
         await supabaseAdmin.from("password_reset_requests").insert({
           name: (profile.name as string | null) || "طالب",
           phone,
-          email: phoneToEmail(phone),
-          notify_email: email,
+          email: accountEmail,
+          notify_email: accountEmail,
           status: "sent",
           recovery_link: link,
           link_created_at: new Date().toISOString(),
         });
 
-        return json({ sent: true, masked: maskEmail(email) });
+        return json({ sent: true, masked: maskEmail(accountEmail) });
       },
     },
   },

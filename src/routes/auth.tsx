@@ -199,18 +199,30 @@ function AuthPage() {
     setBusy(true);
     setEmailMsg(null);
     try {
-      const r = await requestResetByEmailFn({ data: { phone: fPhone.trim(), email } });
-      if (!r.ok) {
+      const res = await fetch("/api/reset-send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: fPhone.trim(), email }),
+      });
+      const r = (await res.json().catch(() => ({}))) as {
+        sent?: boolean;
+        masked?: string;
+        error?: string;
+        message?: string;
+      };
+      if (!res.ok || !r.sent) {
         setEmailMsg({
           kind: "error",
           text:
-            r.error === "PHONE_NOT_REGISTERED"
-              ? "الرقم ده مش مسجل عندنا — ارجع للخطوة الأولى"
-              : "تعذّر تسجيل الطلب — جرّب تاني",
+            r.error === "EMAIL_MISMATCH"
+              ? "الإيميل مش مطابق لإيميل الحساب — اكتب نفس الإيميل المسجل على حسابك"
+              : r.error === "PHONE_NOT_REGISTERED"
+                ? "الرقم ده مش مسجل عندنا — ارجع للخطوة الأولى"
+                : r.message || "تعذّر تسجيل الطلب — جرّب تاني",
         });
         return;
       }
-      setEmailMsg({ kind: "ok", text: `استلمنا طلبك — لينك تغيير الباسورد هيتبعتلك على ${email} في أقرب وقت. بص في الـSpam كمان.` });
+      setEmailMsg({ kind: "ok", text: `اتبعت على إيميلك ${r.masked || email} — بص في الـSpam كمان. اللينك صالح ٢٤ ساعة.` });
     } catch {
       setEmailMsg({ kind: "error", text: "تعذّر تسجيل الطلب — جرّب تاني" });
     } finally {

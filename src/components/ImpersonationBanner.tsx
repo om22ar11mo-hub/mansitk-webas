@@ -32,7 +32,8 @@ export function ImpersonationBanner() {
       if (error) throw error;
       localStorage.removeItem(KEY);
       localStorage.removeItem(NAME_KEY);
-      window.location.assign("/admin");
+      // صفحة الحساب بتفتح عادي وبعدها زرار اللوحة موجود فيها
+      window.location.assign("/account");
     } catch {
       localStorage.removeItem(KEY);
       localStorage.removeItem(NAME_KEY);
