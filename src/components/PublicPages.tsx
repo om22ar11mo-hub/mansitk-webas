@@ -134,6 +134,15 @@ export function PublicLibrary({ initialBooks }: { initialBooks?: Pub[] } = {}) {
         <p className="mt-1 text-[11px] text-muted-foreground">
           {books.length} ملف — التصفح مجاني، والتحميل والقراءة بحساب مجاني.
         </p>
+        <Link
+          to="/research"
+          className="mt-3 flex items-center justify-between rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3"
+        >
+          <span className="text-sm font-extrabold text-primary">الأبحاث</span>
+          <span className="text-[11px] font-bold text-primary">
+            {books.filter((b) => b.material_type === "أبحاث").length} بحث جاهز — كل المواد ←
+          </span>
+        </Link>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}

@@ -116,7 +116,7 @@ export const Route = createFileRoute("/api/ai-stream")({
                     .from("books")
                     .select("title, subject, grade, book_type, section, term, subjects(name)")
                     .order("created_at", { ascending: false })
-                    .limit(300),
+                    .limit(1000),
                   supabase.from("youtube_links").select("name, subject").limit(50),
                   // curriculum_lang و religion مش في التايبس المولّدة بعد
                   (supabase.from("profiles") as unknown as { select: (c: string) => any })

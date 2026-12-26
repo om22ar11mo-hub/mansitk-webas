@@ -46,11 +46,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     // جلب بيانات الطالب ومحتوى المنصة وتوجيهات الإدارة
     const [coursesRes, booksRes, teachersRes, profileRes, directiveRes] = await Promise.all([
       supabase.from("courses").select("title, description").limit(50),
-      supabase
-        .from("books")
-        .select("title, subject")
-        .order("created_at", { ascending: false })
-        .limit(200),
+      supabase.from("books").select("title, subject").order("created_at", { ascending: false }).limit(1000),
       supabase.from("youtube_links").select("name, subject").limit(50),
       // curriculum_lang و religion لسه مش في التايبس المولّدة، فبنقراهم من غير تايب
       (supabase.from("profiles") as unknown as { select: (c: string) => any })

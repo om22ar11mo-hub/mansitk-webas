@@ -53,6 +53,7 @@ export async function pageEntries(): Promise<SitemapEntry[]> {
   const entries: SitemapEntry[] = [
     { path: "/", changefreq: "daily", priority: "1.0" },
     { path: "/library", changefreq: "daily", priority: "0.9" },
+    { path: "/research", changefreq: "weekly", priority: "0.8" },
     { path: "/baccalaureate", changefreq: "daily", priority: "0.9" },
     { path: "/thanawya", changefreq: "daily", priority: "0.9" },
     { path: "/teachers", changefreq: "weekly", priority: "0.7" },

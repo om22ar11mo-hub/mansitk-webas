@@ -231,11 +231,18 @@ export default function Library({ initialType }: { initialType?: string }) {
     <AppShell>
       <div className="mb-1 flex items-center justify-between gap-2">
         <SectionTitle icon="📚" title="مكتبة الملفات" />
-        <Button asChild variant="secondary" size="sm">
-          <Link to="/offline">
-            <HardDrive className="size-4" /> اللي حمّلته
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button asChild variant="secondary" size="sm">
+            <Link to="/research">
+              <FileText className="size-4" /> الأبحاث
+            </Link>
+          </Button>
+          <Button asChild variant="secondary" size="sm">
+            <Link to="/offline">
+              <HardDrive className="size-4" /> اللي حمّلته
+            </Link>
+          </Button>
+        </div>
       </div>
       <Input
         value={q}
