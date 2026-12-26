@@ -136,12 +136,8 @@ function Admin() {
   }
   const qc = useQueryClient();
 
-  useEffect(() => {
-    if (!loading && !isAdmin) {
-      toast.error("هذه المنطقة للمشرفين فقط");
-      navigate({ to: "/" });
-    }
-  }, [loading, isAdmin, navigate]);
+  // أي حد مش أدمن بياخد 404 — مفيش تحويل للرئيسية ومفيش أي أثر للوحة
+  const denied = !loading && !isAdmin;
 
   // ---- server functions
   const callListAdmins = useServerFn(listAdmins);
@@ -897,7 +893,8 @@ function Admin() {
 
   const onlineCount = (presence.data ?? []).filter((p) => p.isOnline).length;
 
-  if (loading || !isAdmin) return null;
+  // بنستنى لحد ما نعرف مين المستخدم — بعدها الأدمن بس هو اللي يشوف اللوحة
+  if (loading) return null;
 
   const studentRows = (students.data ?? []).filter((s) => !s.isAdmin);
   const openResets = (resets.data ?? []).filter(
@@ -919,6 +916,19 @@ function Admin() {
     }, {}),
   ).sort((a, b) => b[1] - a[1]);
 
+
+  // مش أدمن → 404 زي أي صفحة مش موجودة (مفيش أي أثر للوحة ولا تحويل للرئيسية)
+  if (denied) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="max-w-md text-center">
+          <h1 className="text-7xl font-bold text-foreground">404</h1>
+          <h2 className="mt-4 text-xl font-semibold text-foreground">الصفحة دي مش موجودة</h2>
+          <p className="mt-2 text-sm text-muted-foreground">الرابط غلط أو الصفحة اتنقلت.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <AppShell>
