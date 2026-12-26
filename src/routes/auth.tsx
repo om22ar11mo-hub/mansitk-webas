@@ -350,12 +350,9 @@ function AuthPage() {
       return;
     }
 
-    const { data: prof } = await supabase
-      .from("profiles")
-      .select("banned")
-      .eq("id", data.user.id)
-      .maybeSingle();
-    if (prof?.banned) {
+    // الحظر بيتقرا من دالة مخصوصة، لأن جداول المحظور بقت مقفولة على RLS
+    const { data: bannedFlag } = await supabase.rpc("am_i_banned" as never);
+    if (bannedFlag === true) {
       await supabase.auth.signOut();
       setBusy(false);
       toast.error("حسابك معلَّق — تواصل مع الدعم الفني");

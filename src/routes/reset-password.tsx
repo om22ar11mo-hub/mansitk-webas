@@ -10,6 +10,10 @@ import { PasswordInput } from "@/components/PasswordInput";
 
 // صفحة «حط باسورد جديد»: بتفتح من لينك الاسترجاع اللي بيتبعت للطالب.
 // supabase-js بيقرأ التوكن من الرابط ويعمل جلسة مؤقتة، وبعدها بنحدّث الباسورد.
+// بنتحقق من التوكن مرة واحدة بس في كل تحميل للصفحة (لو الصفحة اتركّبت مرتين
+// بنستنى نفس النتيجة بدل ما نبعت طلبين والتاني يلاقي التوكن مستهلك)
+let verifyPromise: Promise<boolean> | null = null;
+
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
@@ -23,6 +27,9 @@ export const Route = createFileRoute("/reset-password")({
 function ResetPasswordPage() {
   const navigate = useNavigate();
   const [ready, setReady] = useState(false);
+  // بنفرّق بين «لسه بنتأكد» و«اللينك فشل فعلاً» — عشان ميقولش للطالب
+  // إن اللينك انتهى وهو لسه بيتحقق منه
+  const [checking, setChecking] = useState(true);
   // لينك الأدمن ممكن يبقى له صلاحية أقصر من ٢٤ ساعة (&exp=)
   const [expiredByAdmin, setExpiredByAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,22 +46,55 @@ function ResetPasswordPage() {
       const type = params.get("type");
       const exp = Number(params.get("exp") ?? 0);
       if (exp && Number.isFinite(exp) && Date.now() > exp) {
-        if (!cancelled) setExpiredByAdmin(true);
+        if (!cancelled) {
+          setExpiredByAdmin(true);
+          setChecking(false);
+        }
         return;
       }
-      if (tokenHash && type) {
-        const { error } = await supabase.auth.verifyOtp({
-          token_hash: tokenHash,
-          type: type as "recovery",
-        });
-        if (!cancelled && !error) setReady(true);
+      if (!tokenHash || !type) {
+        // مفيش توكن في الرابط: ممكن supabase يكون قراه من الـhash أو فيه جلسة شغالة
+        if (!cancelled) setChecking(false);
         return;
+      }
+      if (!verifyPromise) {
+        // محاولة أولى، وبعدها محاولة تانية بعد لحظة (لو الطلب اتقطع أو اتكرر)
+        verifyPromise = (async () => {
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const { error } = await supabase.auth.verifyOtp({
+              token_hash: tokenHash,
+              type: type as "recovery",
+            });
+            if (!error) return true;
+            if (attempt === 0) await new Promise((r) => setTimeout(r, 700));
+          }
+          return false;
+        })();
+      }
+      const ok = await verifyPromise;
+      if (cancelled) return;
+      if (ok) {
+        setReady(true);
+        setChecking(false);
+        // بنشيل التوكن من الرابط بعد ما اتحقق، عشان الريفريش مايحاولش تاني
+        try {
+          window.history.replaceState({}, "", "/reset-password");
+        } catch {
+          /* ignore */
+        }
+        return;
+      }
+      // لو التحقق فشل بس فيه جلسة موجودة أصلاً، نكمّل بيه
+      const { data } = await supabase.auth.getSession();
+      if (!cancelled) {
+        if (data.session) setReady(true);
+        setChecking(false);
       }
     };
     void verifyFromQuery();
     const check = async () => {
       const { data } = await supabase.auth.getSession();
-      if (!cancelled) setReady(!!data.session);
+      if (!cancelled && data.session) setReady(true);
     };
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
@@ -114,10 +154,17 @@ function ResetPasswordPage() {
           <p className="text-sm text-muted-foreground">
             اللينك ده انتهت صلاحيته. اطلب من المدرّس أو الدعم يبعتلك لينك جديد.
           </p>
+        ) : checking ? (
+          <p className="text-sm text-muted-foreground">بنتأكد من اللينك…</p>
         ) : !ready ? (
-          <p className="text-sm text-muted-foreground">
-            اللينك مش صالح أو انتهت صلاحيته. اطلب لينك جديد من صفحة الدخول ← «نسيت كلمة السر».
-          </p>
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              اللينك مش صالح أو انتهت صلاحيته. اطلب لينك جديد من صفحة الدخول ← «نسيت كلمة السر».
+            </p>
+            <Button type="button" variant="outline" className="w-full" onClick={() => navigate({ to: "/auth" })}>
+              اطلب لينك جديد
+            </Button>
+          </div>
         ) : (
           <>
             <p className="text-sm text-muted-foreground">اكتب باسورد جديد لحسابك (8 حروف على الأقل).</p>

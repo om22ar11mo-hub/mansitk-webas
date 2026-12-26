@@ -191,6 +191,8 @@ severity: 0 مش إساءة، 1 سخرية خفيفة، 2 إهانة واضحة�
           const { error: banError } = await service.from("profiles").update({ banned: true }).eq("id", userId);
           banned = !banError;
           if (banned) {
+            // الحظر بيلغي جلسة الطالب فورًا (refresh tokens + sessions)
+            await service.rpc("revoke_user_sessions", { _target: userId } as never);
             await service
               .from("moderation_flags")
               .update({ action: "ban" })
