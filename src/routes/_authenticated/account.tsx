@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { DesignThemeCard } from "@/components/DesignThemeCard";
 import { AppShell } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -151,6 +152,8 @@ function Account() {
       </div>
 
       <EmailCard />
+
+      <DesignThemeCard />
 
       <div className="mt-4 space-y-3 rounded-2xl bg-card p-4 shadow-card">
         <p className="text-sm font-bold">🌐 لغة الدراسة والديانة</p>

@@ -216,3 +216,136 @@
 @media (prefers-reduced-motion: reduce) {
   .mtk-route-in { animation: none; }
 }
+
+/* ============================================================
+   G4 — هوية الرئيسية والمكتبة (كريمي + تيل + طوبي)
+   مقيّدة على الصفحتين دول بس عبر .g4 — مش بتلمس باقي المنصة
+   ============================================================ */
+.g4 {
+  --g4-cream: #f6ecdc;
+  --g4-cream-2: #fbf4e8;
+  --g4-teal: #1d5557;
+  --g4-teal-deep: #164244;
+  --g4-brick: #a63d22;      /* أغمق من الطوبي القديم عشان التباين */
+  --g4-brick-soft: #c05a3a;
+  --g4-ink: #2a2018;
+  --g4-ink-soft: #6b5a4b;
+  --g4-gold: #c9a227;
+  background: var(--g4-cream);
+  color: var(--g4-ink);
+  min-height: 100%;
+}
+.g4 a, .g4 button { -webkit-tap-highlight-color: transparent; }
+
+/* الهيدر التيل بحد سفلي مسنن بلون طوبي */
+.g4-header {
+  position: relative;
+  background: linear-gradient(180deg, #215e60 0%, var(--g4-teal) 100%);
+  color: #f7f1e6;
+  padding: 14px 16px 18px;
+}
+.g4-header::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -11px;
+  height: 12px;
+  background:
+    radial-gradient(circle at 9px 0, var(--g4-brick) 9px, transparent 9.5px) repeat-x;
+  background-size: 18px 12px;
+  pointer-events: none;
+}
+.g4-wordmark {
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  font-size: 26px;
+  line-height: 1;
+}
+.g4-iconbtn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: #f7f1e6;
+  color: var(--g4-teal);
+  box-shadow: 0 2px 0 rgba(0,0,0,.18);
+}
+
+/* كروت */
+.g4-card {
+  background: var(--g4-cream-2);
+  border-radius: 18px;
+  box-shadow: 0 2px 0 rgba(42,32,24,.10), 0 1px 2px rgba(42,32,24,.06);
+}
+.g4-hero {
+  background: linear-gradient(160deg, #256365 0%, var(--g4-teal) 70%);
+  color: #f7f1e6;
+  border-radius: 18px;
+}
+
+/* أزرار طوبي — نص كريمي، تباين عالي */
+.g4-btn {
+  background: var(--g4-brick);
+  color: #fff6ea;
+  font-weight: 800;
+  border-radius: 14px;
+  padding: 11px 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 2px 0 rgba(0,0,0,.20);
+  transition: background .15s ease;
+}
+.g4-btn:hover { background: #8f3119; }
+.g4-btn--ghost {
+  background: #f3e6d2;
+  color: #4a3626;
+  box-shadow: inset 0 0 0 1px rgba(42,32,24,.12);
+}
+.g4-btn--ghost:hover { background: #eddec6; }
+
+/* شيبس الفلترة */
+.g4-chip {
+  border-radius: 999px;
+  padding: 7px 14px;
+  background: #f0e2cd;
+  color: #4a3626;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px rgba(42,32,24,.10);
+}
+.g4-chip--on {
+  background: var(--g4-brick);
+  color: #fff6ea;
+  box-shadow: 0 2px 0 rgba(0,0,0,.18);
+}
+
+/* شريط الكتاب الصغير فوق الكارت */
+.g4-tab {
+  position: relative;
+}
+.g4-tab::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  inset-inline-start: 50%;
+  transform: translateX(50%);
+  width: 56px;
+  height: 8px;
+  border-radius: 4px;
+  background: #e8c98f;
+}
+
+/* تايبوجرافي عربي مريح */
+.g4 h1, .g4 h2, .g4 h3 { font-weight: 800; letter-spacing: 0; }
+.g4-title { font-weight: 800; font-size: 22px; line-height: 1.5; }
+.g4-body { font-weight: 500; line-height: 1.95; color: var(--g4-ink-soft); }
+.g4-small { font-weight: 500; font-size: 12.5px; line-height: 1.8; color: var(--g4-ink-soft); }
+
+/* في الثيم الجديد: هيدر التطبيق يبقى تيل عشان يمشي مع الشريط — الشريط السفلي والسايدبار مش بنلمسهم */
+html[data-design="g4"] .bg-header-gradient {
+  background: linear-gradient(180deg, #1c5052 0%, #164244 100%);
+}
