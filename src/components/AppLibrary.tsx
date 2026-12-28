@@ -272,11 +272,11 @@ export default function Library({ initialType }: { initialType?: string }) {
         </div>
 
         <div className="mx-auto max-w-5xl px-4 pb-8 pt-6 md:px-6 lg:px-8">
-          <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1.5 [scrollbar-width:none] md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+          <div className="mb-3 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setSubjectId("all")}
-              className={subjectId === "all" ? "g4-chip g4-chip--on shrink-0" : "g4-chip shrink-0"}
+              className={subjectId === "all" ? "g4-chip g4-chip--on" : "g4-chip"}
             >
               الكل
             </button>
@@ -285,7 +285,7 @@ export default function Library({ initialType }: { initialType?: string }) {
                 key={sub.id}
                 type="button"
                 onClick={() => setSubjectId(sub.id)}
-                className={subjectId === sub.id ? "g4-chip g4-chip--on shrink-0" : "g4-chip shrink-0"}
+                className={subjectId === sub.id ? "g4-chip g4-chip--on" : "g4-chip"}
               >
                 {sub.name}
               </button>
