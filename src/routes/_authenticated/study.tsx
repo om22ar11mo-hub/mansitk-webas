@@ -183,6 +183,8 @@ function StudyPage() {
     },
   });
 
+  const allSubjectNames = [...new Set([...(subjects.data ?? []), ...subjectNames])].filter(Boolean);
+
   const grades = useQuery({
     queryKey: ["study-grades", user?.id],
     enabled: Boolean(user),
@@ -476,7 +478,7 @@ function StudyPage() {
       {step === "subjects" && (
         <div className="mt-3 space-y-3 rounded-2xl bg-card p-4 shadow-card">
           <p className="text-sm font-extrabold">اختار المواد اللي عايز تذاكرها</p>
-          {subjectNames.length === 0 ? (
+          {allSubjectNames.length === 0 ? (
             <div className="space-y-2">
               <p className="text-xs text-muted-foreground">لسه مفيش مواد على حسابك — ضيف مادتك الأول.</p>
               <Link to="/study/subject">
@@ -486,7 +488,7 @@ function StudyPage() {
           ) : (
             <>
               <div className="flex flex-wrap gap-2">
-                {subjectNames.map((name) => {
+                {allSubjectNames.map((name) => {
                   const on = picked.includes(name);
                   return (
                     <button

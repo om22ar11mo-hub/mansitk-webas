@@ -57,6 +57,7 @@ export default function Library({ initialType }: { initialType?: string }) {
   const [subjectId, setSubjectId] = useState("all");
   const { design } = useDesignTheme();
   const [allSubjects, setAllSubjects] = useState(false);
+  const [subjectSheet, setSubjectSheet] = useState(false);
   const [term, setTerm] = useState("all");
   const [materialType, setMaterialType] = useState(initialType || "all");
   const PAGE_SIZE = 30;
@@ -270,36 +271,34 @@ export default function Library({ initialType }: { initialType?: string }) {
               className="h-12 w-full rounded-xl bg-[#fbf4e8] pr-9 pl-3 text-sm font-semibold text-[#2a2018] shadow-[0_2px_0_rgba(42,32,24,.12)] outline-none placeholder:font-medium placeholder:text-[#8b7a68]"
             />
           </div>
-          <div className="mb-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setSubjectId("all")}
-              className={subjectId === "all" ? "g4-chip g4-chip--on" : "g4-chip"}
-            >
-              الكل
-            </button>
-            {(subjectRows ?? [])
-              .slice(0, allSubjects ? undefined : 10)
-              .map((sub) => (
+          <div className="mb-3 flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1.5 [scrollbar-width:none]">
+              {(subjectRows ?? []).map((sub) => (
                 <button
                   key={sub.id}
                   type="button"
                   onClick={() => setSubjectId(sub.id)}
-                  className={subjectId === sub.id ? "g4-chip g4-chip--on" : "g4-chip"}
+                  className={subjectId === sub.id ? "g4-chip g4-chip--on shrink-0" : "g4-chip shrink-0"}
                 >
                   {sub.name}
                 </button>
               ))}
-            {(subjectRows ?? []).length > 10 && (
-              <button
-                type="button"
-                onClick={() => setAllSubjects((v) => !v)}
-                aria-expanded={allSubjects}
-                className="g4-chip g4-chip--ghost"
-              >
-                {allSubjects ? "أقل ▲" : `المزيد (${(subjectRows ?? []).length - 10}) ▼`}
-              </button>
-            )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSubjectId("all")}
+              className={subjectId === "all" ? "g4-chip g4-chip--on shrink-0" : "g4-chip shrink-0"}
+            >
+              الكل
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubjectSheet(true)}
+              aria-label="كل المواد"
+              className="g4-chip g4-chip--ghost shrink-0"
+            >
+              ☰
+            </button>
           </div>
 
       <div className="g4-card mb-4 grid grid-cols-2 gap-2 p-2.5 sm:grid-cols-3 lg:grid-cols-5">
@@ -373,6 +372,56 @@ export default function Library({ initialType }: { initialType?: string }) {
           </SelectContent>
         </Select>
       </div>
+      {subjectSheet && (
+        <div
+          className="fixed inset-0 z-[95] flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
+          onClick={() => setSubjectSheet(false)}
+          role="dialog"
+          aria-label="كل المواد"
+        >
+          <div
+            className="max-h-[75vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-[#fbf4e8] p-4 shadow-2xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-[15px] font-extrabold text-[#2a2018]">اختار المادة</p>
+              <button
+                type="button"
+                onClick={() => setSubjectSheet(false)}
+                className="rounded-full px-3 py-1 text-[13px] font-bold text-[#a63d22]"
+              >
+                إغلاق
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSubjectId("all");
+                  setSubjectSheet(false);
+                }}
+                className={subjectId === "all" ? "g4-chip g4-chip--on" : "g4-chip"}
+              >
+                كل المواد
+              </button>
+              {(subjectRows ?? []).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => {
+                    setSubjectId(sub.id);
+                    setSubjectSheet(false);
+                  }}
+                  className={subjectId === sub.id ? "g4-chip g4-chip--on" : "g4-chip"}
+                >
+                  {sub.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {isError ? (
         <p className="mb-3 rounded-xl bg-surface px-3 py-2 text-center text-xs text-muted-foreground">
           مفيش اتصال بالإنترنت دلوقتي — دي آخر نسخة محفوظة من المكتبة. الكتب اللي حفظتها بتفتح عادي.

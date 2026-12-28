@@ -18,6 +18,8 @@ import { SUPPORT_WHATSAPP } from "@/lib/consts";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { BottomNavG4 } from "@/components/g4/BottomNavG4";
+import { useDesignTheme } from "@/lib/design-theme";
 // Both are dialogs that are closed on load. Loading them lazily keeps the Radix
 // Select chunk (~37KB gzip) out of the first-paint path.
 const QuickNotes = lazy(() =>
@@ -50,6 +52,7 @@ import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
+  const { design } = useDesignTheme();
   const isPublicBookPage = location.pathname.startsWith("/b/");
   const router = useRouter();
   const { profile, isAdmin, user, signOut, loading: authLoading } = useAuth();
@@ -145,7 +148,32 @@ export function AppShell({ children }: { children: ReactNode }) {
       <OfflineBanner />
       <OfflineNotice />
 
+      {design === "g4" ? (
+        <header className="g4-appheader sticky top-0 z-30 px-4 py-2.5">
+          <div className="mx-auto flex max-w-3xl items-center justify-between md:max-w-5xl lg:max-w-6xl">
+            <div className="flex items-center gap-2">
+              <Link to="/account" aria-label="حسابي" className="g4-hbtn">
+                {profile?.avatar_url ? (
+                  <img src={profile.avatar_url} alt="صورتي" className="size-full object-cover" />
+                ) : (
+                  <span className="text-[15px] font-extrabold text-[#1d5557]">
+                    {profile?.name?.[0] ?? "؟"}
+                  </span>
+                )}
+              </Link>
+              <Link to="/announcements" aria-label="الإعلانات" className="g4-hbtn relative">
+                <Bell className="size-5 text-[#1d5557]" />
+                {unreadCount > 0 && (
+                  <span className="g4-hdot">{unreadCount > 9 ? "9+" : unreadCount}</span>
+                )}
+              </Link>
+            </div>
+            <p className="g4-wordmark">منصتك</p>
+          </div>
+        </header>
+      ) : (
       <header className="sticky top-0 z-30 bg-header-gradient px-4 py-3 shadow-card">
+
         <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 md:max-w-5xl lg:max-w-6xl">
           <Link to="/account" aria-label="حسابي" className="col-start-2 row-start-1 shrink-0">
             <span className="flex size-10 items-center justify-center overflow-hidden rounded-full border-2 border-primary-foreground/40 bg-primary-foreground/15 text-lg font-bold text-primary-foreground">
@@ -195,6 +223,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      )}
       {!isPublicBookPage && <PwaTip />}
 
       <main className="mx-auto w-full max-w-3xl px-4 py-4 md:max-w-5xl md:px-6 lg:max-w-6xl lg:px-8 lg:py-6">
@@ -207,6 +236,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <FloatingSpeedDial />
 
       {/* شريط التنقل السفلي متناسق ومرن دون تداخل */}
+      {design === "g4" ? (
+        <BottomNavG4 pathname={location.pathname} />
+      ) : (
       <nav
         aria-label="التنقل الرئيسي"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-card backdrop-blur lg:hidden"
@@ -239,6 +271,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </ul>
       </nav>
+      )}
       </div>
     </div>
   );

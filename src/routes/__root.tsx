@@ -295,7 +295,8 @@ function RootShell({ children }: { children: ReactNode }) {
           dangerouslySetInnerHTML={{
             __html:
               'try{if(sessionStorage.getItem("mansitk_booted_v1")==="1"){document.documentElement.classList.add("mtk-booted");}}catch(e){}' +
-              ';try{if(Object.keys(localStorage).some(function(k){return k.indexOf("sb-")===0&&k.indexOf("-auth-token")>0;})){document.documentElement.classList.add("mtk-has-session");}}catch(e){}',
+              ';try{if(Object.keys(localStorage).some(function(k){return k.indexOf("sb-")===0&&k.indexOf("-auth-token")>0;})){document.documentElement.classList.add("mtk-has-session");}}catch(e){}' +
+              ';try{var _d=localStorage.getItem("mansitk-design")==="g4"?"g4":"classic";document.documentElement.dataset.design=_d;document.documentElement.classList.toggle("design-g4",_d==="g4");}catch(e){}',
           }}
         />
         {/* تعافي من نسخة قديمة بعد deploy: بيشتغل قبل أي React، عشان حتى لو
