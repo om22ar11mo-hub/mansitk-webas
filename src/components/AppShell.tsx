@@ -143,7 +143,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Suspense>
         )}
       {/* صفحات الكتب العامة بتيجي من لينك واتساب — منعرضش فيها إعلانات أو تنبيهات */}
-      {!isPublicBookPage && <InAppBanner />}
+      {!isPublicBookPage && design !== "g4" && <InAppBanner />}
       <ImpersonationBanner />
       <OfflineBanner />
       <OfflineNotice />
@@ -151,6 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {design === "g4" ? (
         <header className="g4-appheader sticky top-0 z-30 px-4 py-2.5">
           <div className="mx-auto flex max-w-3xl items-center justify-between md:max-w-5xl lg:max-w-6xl">
+            <p className="g4-wordmark">منصتك</p>
             <div className="flex items-center gap-2">
               <Link to="/account" aria-label="حسابي" className="g4-hbtn">
                 {profile?.avatar_url ? (
@@ -168,7 +169,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 )}
               </Link>
             </div>
-            <p className="g4-wordmark">منصتك</p>
           </div>
         </header>
       ) : (
@@ -227,6 +227,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!isPublicBookPage && <PwaTip />}
 
       <main className="mx-auto w-full max-w-3xl px-4 py-4 md:max-w-5xl md:px-6 lg:max-w-6xl lg:px-8 lg:py-6">
+        {!isPublicBookPage && design === "g4" && <InAppBanner inline />}
         {children}
       </main>
 
@@ -278,6 +279,40 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function FloatingSpeedDial() {
+  const { design } = useDesignTheme();
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    if (design !== "g4") {
+      setHidden(false);
+      return;
+    }
+    let raf = 0;
+    const check = () => {
+      const fab = document.querySelector(".mtk-fab");
+      if (!fab) return;
+      const f = fab.getBoundingClientRect();
+      let clash = false;
+      document.querySelectorAll("main h1, main h2, main h3").forEach((h) => {
+        const r = h.getBoundingClientRect();
+        if (r.bottom > f.top - 8 && r.top < f.bottom + 8 && r.right > f.left - 8 && r.left < f.right + 8) clash = true;
+      });
+      setHidden(clash);
+    };
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    const t = window.setInterval(check, 900);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      window.clearInterval(t);
+      cancelAnimationFrame(raf);
+    };
+  }, [design]);
   const [open, setOpen] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const { isAdmin } = useAuth();
@@ -290,7 +325,7 @@ function FloatingSpeedDial() {
         </Suspense>
       )}
 
-      <div className="fixed bottom-[4.5rem] left-3 z-40 flex flex-col items-center gap-2">
+      <div className={`mtk-fab fixed bottom-[4.5rem] left-3 z-40 flex flex-col items-center gap-2 transition-opacity duration-200 ${hidden ? "pointer-events-none opacity-0" : ""}`}>
         {open && (
           <div className="flex flex-col items-center gap-2 transition-all duration-300 animate-in fade-in slide-in-from-bottom-4">
             {isAdmin && (

@@ -17,7 +17,7 @@ function readShown(): string[] {
   }
 }
 
-export function InAppBanner() {
+export function InAppBanner({ inline = false }: { inline?: boolean } = {}) {
   const router = useRouter();
   const { unread: anns } = useUnreadAnnouncements();
   const { unread: dms } = useUnreadDMs(false);
@@ -107,7 +107,11 @@ export function InAppBanner() {
 
   return (
     <div
-      className="fixed inset-x-0 top-3 z-[90] flex justify-center px-3 animate-in slide-in-from-top-4 fade-in duration-300"
+      className={
+        inline
+          ? "mb-3 flex justify-center"
+          : "fixed inset-x-0 top-3 z-[90] flex justify-center px-3 animate-in slide-in-from-top-4 fade-in duration-300"
+      }
       onTouchStart={(e) => {
         (e.currentTarget as HTMLElement).dataset["sy"] = String(e.touches[0].clientY);
       }}
@@ -117,7 +121,7 @@ export function InAppBanner() {
         if (start && start - end > 24) dismiss(current.id); // سحب لفوق = إغلاق
       }}
     >
-      <div className="flex w-full max-w-md items-start gap-3 rounded-2xl border border-border bg-card/95 p-3 shadow-card backdrop-blur">
+      <div className={inline ? "flex w-full items-start gap-3 rounded-2xl bg-card p-3 shadow-card" : "flex w-full max-w-md items-start gap-3 rounded-2xl border border-border bg-card/95 p-3 shadow-card backdrop-blur"}>
         <button
           type="button"
           className="flex min-w-0 flex-1 items-start gap-3 text-right"

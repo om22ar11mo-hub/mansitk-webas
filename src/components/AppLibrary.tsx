@@ -245,7 +245,7 @@ export default function Library({ initialType }: { initialType?: string }) {
     <AppShell>
       {design === "g4" ? (
         <div className="g4 -mx-4 md:-mx-6 lg:-mx-8">
-        <div className="mx-auto max-w-5xl px-4 pb-8 pt-6 md:px-6 lg:px-8">
+        <div className="mx-auto max-w-5xl px-4 pb-28 pt-6 md:px-6 lg:px-8">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div>
               <h1 className="g4-title">المكتبة</h1>
@@ -470,13 +470,10 @@ export default function Library({ initialType }: { initialType?: string }) {
           <EmptyState text="لا توجد ملفات" />
         )
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-5">
           {visibleBooks.map((b) => (
             <div key={b.id} className="g4-card g4-tab relative p-4">
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-[#e8ddc9] text-[#1d5557]">
-                  <FileText className="size-5" />
-                </span>
+              <div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-[15px] font-extrabold leading-snug text-[#2a2018]">{b.title}</p>

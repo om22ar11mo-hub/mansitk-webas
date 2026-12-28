@@ -17,17 +17,17 @@ import { useDesignTheme } from "@/lib/design-theme";
 const COVER = "https://www.mansitk.workers.dev/og-image.png";
 
 const BIG = [
-  { to: "/library", label: "المكتبة", src: "/icons/library.png" },
-  { to: "/ai", label: "أبو العريف", src: "/icons/ai.png" },
-  { to: "/study", label: "مساعد الدراسة", src: "/icons/study.png" },
-  { to: "/teachers", label: "المدرسين", src: "/icons/teachers.png" },
+  { to: "/library", label: "المكتبة", icon: "📚" },
+  { to: "/ai", label: "أبو العريف", icon: "👾" },
+  { to: "/study", label: "مساعد الدراسة", icon: "🎯" },
+  { to: "/teachers", label: "المدرسين", icon: "👨‍🏫" },
 ] as const;
 
 const MINI = [
-  { to: "/notes", label: "ملاحظاتي", src: "/icons/notes.png" },
-  { to: "/hadith", label: "أحاديث", src: "/icons/hadith.png" },
-  { to: "/quran", label: "آيات", src: "/icons/quran.png" },
-  { to: "/sign", label: "لغة الإشارة", src: "/icons/sign.png" },
+  { to: "/notes", label: "ملاحظاتي", icon: "📝" },
+  { to: "/hadith", label: "أحاديث", icon: "📖" },
+  { to: "/quran", label: "آيات", icon: "🕌" },
+  { to: "/sign", label: "لغة الإشارة", icon: "🤟" },
 ] as const;
 
 
@@ -134,33 +134,35 @@ export default function Home() {
             <Link
               to="/read/$bookId"
               params={{ bookId: books[0].id }}
-              className="g4-hero mt-4 flex items-center gap-3 p-4 shadow-card"
+              className="g4-hero mt-4 flex items-end justify-between gap-3 p-5"
             >
-              <img src="/icons/plant.png" alt="" className="size-16 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="text-[11.5px] font-bold text-[#f7f1e6]/75">كمّل من مكانك</p>
-                <p className="mt-0.5 line-clamp-2 text-lg font-extrabold leading-snug text-[#f7f1e6]">
+              <div className="min-w-0 flex-1 text-right">
+                <p className="text-[11.5px] font-bold text-[#f7f1e6]/70">كمّل من مكانك</p>
+                <p className="mt-1 line-clamp-2 text-[22px] font-extrabold leading-[1.35] text-white">
                   {books[0].title}
                 </p>
-                <p className="mt-0.5 text-[11.5px] font-semibold text-[#f7f1e6]/75">
+                <p className="mt-1.5 text-[11.5px] font-semibold text-[#dfd8c9]/85">
                   {books[0].pages ? `صفحة ١ من ${books[0].pages}` : books[0].subject}
                 </p>
-                <span className="g4-btn mt-2 text-[13px]">
-                  <BookOpen className="size-4" /> قراءة
-                </span>
+                <div className="mt-4 flex justify-start">
+                  <span className="g4-btn text-[14px]">
+                    <BookOpen className="size-4" /> قراءة
+                  </span>
+                </div>
               </div>
+              <img src="/img/plant.svg" alt="" className="mb-1 w-[30%] max-w-[118px] shrink-0" />
             </Link>
           )}
 
-          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-[11px] lg:grid-cols-4">
             {BIG.map((t) => (
               <Link
                 key={t.to}
                 to={t.to}
-                className="g4-card flex min-h-[128px] flex-col items-center justify-center gap-2 p-4 text-center"
+                className="g4-card flex min-h-[114px] flex-col items-center justify-center gap-2 p-3.5 text-center"
               >
-                <img src={t.src} alt="" className="size-12" loading="lazy" />
-                <span className="text-[15px] font-extrabold text-[#2a2018]">{t.label}</span>
+                <span className="text-[34px] leading-none">{t.icon}</span>
+                <span className="text-[17px] font-extrabold text-[#2a2018]">{t.label}</span>
               </Link>
             ))}
           </div>
@@ -168,8 +170,8 @@ export default function Home() {
           <div className="mt-4 grid grid-cols-4 gap-2">
             {MINI.map((t) => (
               <Link key={t.to} to={t.to} className="flex flex-col items-center gap-1.5">
-                <span className="grid size-14 place-items-center rounded-full bg-[#fbf4e8] shadow-[0_2px_0_rgba(42,32,24,.12)]">
-                  <img src={t.src} alt="" className="size-9" loading="lazy" />
+                <span className="grid size-14 place-items-center rounded-full bg-[#fbf4e8] text-[26px] leading-none shadow-[0_4px_10px_rgba(42,32,24,.12)]">
+                  {t.icon}
                 </span>
                 <span className="text-center text-[11.5px] font-bold leading-tight text-[#4a3626]">
                   {t.label}

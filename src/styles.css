@@ -223,7 +223,7 @@
    ============================================================ */
 .g4 {
   --g4-cream: #f6ecdc;
-  --g4-cream-2: #fbf4e8;
+  --g4-cream-2: #f8f1e2;
   --g4-teal: #1d5557;
   --g4-teal-deep: #164244;
   --g4-brick: #a63d22;      /* أغمق من الطوبي القديم عشان التباين */
@@ -275,13 +275,14 @@
 /* كروت */
 .g4-card {
   background: var(--g4-cream-2);
-  border-radius: 18px;
-  box-shadow: 0 2px 0 rgba(42,32,24,.10), 0 1px 2px rgba(42,32,24,.06);
+  border-radius: 16px;
+  box-shadow: 0 6px 16px rgba(42, 32, 24, 0.09), 0 1px 2px rgba(42, 32, 24, 0.05);
 }
 .g4-hero {
   background: linear-gradient(160deg, #256365 0%, var(--g4-teal) 70%);
   color: #f7f1e6;
-  border-radius: 18px;
+  border-radius: 16px;
+  box-shadow: 0 10px 22px -10px rgba(22, 66, 68, 0.45);
 }
 
 /* أزرار طوبي — نص كريمي، تباين عالي */
@@ -289,20 +290,21 @@
   background: var(--g4-brick);
   color: #fff6ea;
   font-weight: 800;
-  border-radius: 14px;
+  border-radius: 12px;
+  min-height: 46px;
   padding: 11px 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 2px 0 rgba(0,0,0,.20);
+  box-shadow: 0 4px 10px rgba(166, 61, 34, 0.22);
   transition: background .15s ease;
 }
 .g4-btn:hover { background: #8f3119; }
 .g4-btn--ghost {
-  background: #f3e6d2;
+  background: #efe3cd;
   color: #4a3626;
-  box-shadow: inset 0 0 0 1px rgba(42,32,24,.12);
+  box-shadow: 0 3px 8px rgba(42, 32, 24, 0.10);
 }
 .g4-btn--ghost:hover { background: #eddec6; }
 
@@ -330,12 +332,12 @@
 .g4-tab::before {
   content: "";
   position: absolute;
-  top: -6px;
+  top: -13px;
   inset-inline-start: 50%;
   transform: translateX(50%);
-  width: 56px;
-  height: 8px;
-  border-radius: 4px;
+  width: 80px;
+  height: 14px;
+  border-radius: 7px 7px 2px 2px;
   background: #e8c98f;
 }
 
@@ -375,6 +377,7 @@ html[data-design="g4"] {
   --destructive: #a63d22;
   --destructive-foreground: #fff6ea;
   --border: #ddc9a8;
+  --input: #d9c5a4;
   --ring: #1d5557;
   --sidebar: #164244;
   --sidebar-foreground: #f7f1e6;
@@ -469,7 +472,14 @@ html[data-design="g4"] .g4-title { font-size: 24px; }
   color: #f3e6d2;
   transition: transform 0.16s ease, background 0.16s ease;
 }
-.g4-navicon { width: 26px; height: 26px; }
+.g4-navicon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-size: 21px;
+  line-height: 1;
+}
 .g4-navlabel { font-size: 10.5px; font-weight: 600; line-height: 1.2; color: #f3e6d2; }
 .g4-navitem--on {
   background: #fbf4e8;
@@ -478,7 +488,11 @@ html[data-design="g4"] .g4-title { font-size: 24px; }
   box-shadow: 0 4px 10px rgba(42, 32, 24, 0.22);
   border-radius: 18px;
 }
-.g4-navitem--on .g4-navicon { width: 30px; height: 30px; }
+.g4-navitem--on .g4-navicon {
+  width: 30px;
+  height: 30px;
+  font-size: 25px;
+}
 .g4-navitem--on .g4-navlabel { color: #1d5557; font-weight: 800; }
 
 .g4-appheader {
@@ -519,4 +533,12 @@ html[data-design="g4"] .g4-title { font-size: 24px; }
   font-weight: 800;
   display: grid;
   place-items: center;
+}
+
+/* الثيم الجديد: مساحة للشريط السفلي + رفع الزرار العايم فوقه */
+html[data-design="g4"] main {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom));
+}
+html[data-design="g4"] .mtk-fab {
+  bottom: calc(104px + env(safe-area-inset-bottom));
 }
