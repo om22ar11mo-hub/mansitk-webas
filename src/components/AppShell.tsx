@@ -328,7 +328,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
       )}
       <div
         data-assistant-panel
-        className="absolute inset-x-0 top-full z-40 border-t-2 border-[#a63d22] bg-[#efe3cd] shadow-[0_18px_34px_-10px_rgba(42,32,24,.55)] animate-in slide-in-from-top-2 fade-in duration-200"
+        className="absolute inset-x-0 top-full z-40 border-t-2 border-b border-[#a63d22]/60 border-b-[#c8b092] bg-[#efe3cd] shadow-[0_22px_38px_-14px_rgba(42,32,24,.6)] animate-in slide-in-from-top-2 fade-in duration-200"
         onTouchStart={(e) => {
           startY.current = e.touches[0].clientY;
         }}
@@ -349,7 +349,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
               <X className="size-4" />
             </button>
           </div>
-          <div className="grid gap-1.5 sm:grid-cols-2">
+          <div className={isAdmin ? "grid gap-1.5 sm:grid-cols-3 lg:grid-cols-4" : "grid gap-1.5 sm:grid-cols-3"}>
             <Link to="/ai" onClick={onClose} className={rowCls}>
               <span className={`${iconCls} bg-[#a63d22]`}>
                 <Bot className="size-4" />
