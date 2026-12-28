@@ -56,6 +56,7 @@ export default function Library({ initialType }: { initialType?: string }) {
   const [section, setSection] = useState("all");
   const [subjectId, setSubjectId] = useState("all");
   const { design } = useDesignTheme();
+  const [allSubjects, setAllSubjects] = useState(false);
   const [term, setTerm] = useState("all");
   const [materialType, setMaterialType] = useState(initialType || "all");
   const PAGE_SIZE = 30;
@@ -243,11 +244,11 @@ export default function Library({ initialType }: { initialType?: string }) {
     <AppShell>
       {design === "g4" ? (
         <div className="g4 -mx-4 md:-mx-6 lg:-mx-8">
-        <div className="g4-header">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
+        <div className="mx-auto max-w-5xl px-4 pb-8 pt-6 md:px-6 lg:px-8">
+          <div className="mb-3 flex items-center justify-between gap-2">
             <div>
-              <p className="g4-wordmark">المكتبة</p>
-              <p className="mt-1 text-[11.5px] font-semibold text-[#f7f1e6]/75">
+              <h1 className="g4-title">المكتبة</h1>
+              <p className="g4-small">
                 {(data ?? []).length ? `${(data ?? []).length} كتاب وملف` : "كتب وملفات المنصة"}
               </p>
             </div>
@@ -260,18 +261,15 @@ export default function Library({ initialType }: { initialType?: string }) {
               </Link>
             </div>
           </div>
-          <div className="relative mx-auto mt-3 max-w-5xl">
+          <div className="relative mb-3">
             <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#6b5a4b]" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="ابحث باسم الكتاب أو المادة…"
-              className="h-11 w-full rounded-xl bg-[#fbf4e8] pr-9 pl-3 text-sm font-semibold text-[#2a2018] shadow-[0_2px_0_rgba(0,0,0,.18)] outline-none placeholder:font-medium placeholder:text-[#8b7a68]"
+              className="h-12 w-full rounded-xl bg-[#fbf4e8] pr-9 pl-3 text-sm font-semibold text-[#2a2018] shadow-[0_2px_0_rgba(42,32,24,.12)] outline-none placeholder:font-medium placeholder:text-[#8b7a68]"
             />
           </div>
-        </div>
-
-        <div className="mx-auto max-w-5xl px-4 pb-8 pt-6 md:px-6 lg:px-8">
           <div className="mb-3 flex flex-wrap gap-2">
             <button
               type="button"
@@ -280,16 +278,28 @@ export default function Library({ initialType }: { initialType?: string }) {
             >
               الكل
             </button>
-            {(subjectRows ?? []).map((sub) => (
+            {(subjectRows ?? [])
+              .slice(0, allSubjects ? undefined : 10)
+              .map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setSubjectId(sub.id)}
+                  className={subjectId === sub.id ? "g4-chip g4-chip--on" : "g4-chip"}
+                >
+                  {sub.name}
+                </button>
+              ))}
+            {(subjectRows ?? []).length > 10 && (
               <button
-                key={sub.id}
                 type="button"
-                onClick={() => setSubjectId(sub.id)}
-                className={subjectId === sub.id ? "g4-chip g4-chip--on" : "g4-chip"}
+                onClick={() => setAllSubjects((v) => !v)}
+                aria-expanded={allSubjects}
+                className="g4-chip g4-chip--ghost"
               >
-                {sub.name}
+                {allSubjects ? "أقل ▲" : `المزيد (${(subjectRows ?? []).length - 10}) ▼`}
               </button>
-            ))}
+            )}
           </div>
 
       <div className="g4-card mb-4 grid grid-cols-2 gap-2 p-2.5 sm:grid-cols-3 lg:grid-cols-5">

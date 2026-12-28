@@ -410,3 +410,26 @@ html[data-design="g4"] nav[aria-label="التنقل الرئيسي"] {
   background: #1b2440;
   border-color: #2c3a5e;
 }
+
+/* في الثيم الجديد: هيدر التطبيق نفسه بياخد الحد المسنن الطوبي بدل شريط زيادة تحته */
+html[data-design="g4"] header.bg-header-gradient {
+  position: sticky;
+  border-bottom: 0;
+}
+html[data-design="g4"] header.bg-header-gradient::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -10px;
+  height: 11px;
+  background: radial-gradient(circle at 9px 0, #a63d22 9px, transparent 9.5px) repeat-x;
+  background-size: 18px 11px;
+  pointer-events: none;
+  z-index: 5;
+}
+.g4-chip--ghost {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #a63d22;
+  color: #a63d22;
+  font-weight: 800;
+}

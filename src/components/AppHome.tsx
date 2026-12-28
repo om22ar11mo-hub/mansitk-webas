@@ -102,25 +102,6 @@ export default function Home() {
       <WelcomeModal name={profile?.name} />
       {design === "g4" ? (
         <div className="g4 -mx-4 md:-mx-6 lg:-mx-8">
-        <div className="g4-header">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Link to="/announcements" className="g4-iconbtn text-lg" aria-label="الإعلانات">
-                📢
-              </Link>
-              <Link to="/messages" className="g4-iconbtn relative" aria-label="الرسائل">
-                <Bell className="size-5" />
-                {dmCount > 0 && (
-                  <span className="absolute -left-1 -top-1 flex size-5 items-center justify-center rounded-full bg-[#a63d22] text-[10px] font-bold text-[#fff6ea]">
-                    {dmCount > 9 ? "9+" : dmCount}
-                  </span>
-                )}
-              </Link>
-            </div>
-            <p className="g4-wordmark">منصتك</p>
-          </div>
-        </div>
-
         <div className="mx-auto max-w-5xl px-4 pb-8 pt-6 md:px-6 lg:px-8">
           <form
             className="relative"
