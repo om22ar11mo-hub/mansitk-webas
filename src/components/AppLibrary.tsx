@@ -14,6 +14,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { isBookSaved, saveBook } from "@/lib/offline-books";
 import { useDesignTheme } from "@/lib/design-theme";
+import { studentNote } from "@/lib/book-note";
 import { useSavedBooks } from "@/hooks/use-saved-books";
 import { cacheLoadedAssets } from "@/lib/pwa-cache";
 import { BOOK_TYPES, GRADES } from "@/lib/consts";
@@ -432,8 +433,8 @@ export default function Library({ initialType }: { initialType?: string }) {
                       </span>
                     )}
                   </div>
-                  {b.note && (
-                    <p className="mt-1 text-[11px] font-bold text-warning">⚠️ {b.note}</p>
+                  {studentNote(b.note) && (
+                    <p className="mt-1 text-[11px] font-bold text-warning">⚠️ {studentNote(b.note)}</p>
                   )}
                   <p className="g4-small">
                     {[subjectName(b.subject_id) || b.subject, b.grade, b.section, b.term]
@@ -666,8 +667,8 @@ export default function Library({ initialType }: { initialType?: string }) {
                       </span>
                     )}
                   </div>
-                  {b.note && (
-                    <p className="mt-1 text-[11px] font-bold text-warning">⚠️ {b.note}</p>
+                  {studentNote(b.note) && (
+                    <p className="mt-1 text-[11px] font-bold text-warning">⚠️ {studentNote(b.note)}</p>
                   )}
                   <p className="text-xs text-muted-foreground">
                     {[subjectName(b.subject_id) || b.subject, b.grade, b.section, b.term]

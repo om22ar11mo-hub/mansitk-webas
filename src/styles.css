@@ -349,3 +349,64 @@
 html[data-design="g4"] .bg-header-gradient {
   background: linear-gradient(180deg, #1c5052 0%, #164244 100%);
 }
+
+/* ============================================================
+   الثيم الجديد (g4) على مستوى التوكنز: أي صفحة بتستخدم bg-card /
+   bg-background / text-foreground بتتحوّل تلقائيًا — بما فيها «حسابي»
+   والسايدبار وبانر الإعلان. الشكل الحالي (classic) مش بيتأثر.
+   ============================================================ */
+html[data-design="g4"] {
+  --background: #f6ecdc;
+  --foreground: #2a2018;
+  --surface: #f3e6d2;
+  --surface-2: #eddec6;
+  --card: #fbf4e8;
+  --card-foreground: #2a2018;
+  --popover: #fbf4e8;
+  --popover-foreground: #2a2018;
+  --primary: #a63d22;
+  --primary-foreground: #fff6ea;
+  --secondary: #f0e2cd;
+  --secondary-foreground: #4a3626;
+  --muted: #efe2ce;
+  --muted-foreground: #6b5a4b;
+  --accent: #1d5557;
+  --accent-foreground: #f7f1e6;
+  --destructive: #a63d22;
+  --destructive-foreground: #fff6ea;
+  --border: #ddc9a8;
+  --ring: #1d5557;
+  --sidebar: #164244;
+  --sidebar-foreground: #f7f1e6;
+  --sidebar-primary: #a63d22;
+  --sidebar-primary-foreground: #fff6ea;
+  --sidebar-accent: #1d5557;
+  --sidebar-accent-foreground: #f7f1e6;
+  --sidebar-border: rgba(255,255,255,0.12);
+  --sidebar-ring: #c9a227;
+  --radius: 1rem;
+  color-scheme: light;
+}
+/* الهيدر التطبيقي في الثيم الجديد */
+html[data-design="g4"] .bg-header-gradient {
+  background: linear-gradient(180deg, #1c5052 0%, #164244 100%);
+}
+/* نصوص عربية أريح في الثيم الجديد */
+html[data-design="g4"] body {
+  background: #f6ecdc;
+  color: #2a2018;
+}
+
+/* الشريط السفلي بيتصمم لوحده بعدين — بنثبّت ألوانه الحالية في الثيم الجديد */
+html[data-design="g4"] nav[aria-label="التنقل الرئيسي"] {
+  --card: #1b2440;
+  --border: #2c3a5e;
+  --foreground: #f2f5fb;
+  --muted-foreground: #a9b4cc;
+  --primary: #4f7cf7;
+  --primary-foreground: #ffffff;
+  --chart-2: #2fa36b;
+  --chart-2-foreground: #06281a;
+  background: #1b2440;
+  border-color: #2c3a5e;
+}

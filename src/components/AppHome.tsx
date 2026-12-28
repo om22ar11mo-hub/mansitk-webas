@@ -258,7 +258,7 @@ export default function Home() {
                           {t.icon_url ? (
                             <LazyAvatar src={t.icon_url} alt={t.subject ?? t.name} />
                           ) : (
-                            t.name.replace("مستر", "").trim()[0]
+                            <BookOpen className="size-5" />
                           )}
                         </span>
                         <span className="max-w-full break-words text-[12px] font-bold leading-tight text-[#2a2018]">

@@ -8,6 +8,7 @@ import { getBookFileTicket, getPreviewUrl, getPublicBook } from "@/lib/public-bo
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
+import { studentNote } from "@/lib/book-note";
 
 const SITE = "https://www.mansitk.workers.dev";
 const OG_IMAGE = `${SITE}/og-image.png`;
@@ -258,7 +259,7 @@ function PublicBookPage() {
 
           <h1 className="mt-3 text-xl font-extrabold leading-snug">{book.title}</h1>
           {meta && <p className="mt-1 text-sm text-muted-foreground">{meta}</p>}
-          {book.note && <p className="mt-2 text-xs font-bold text-warning">⚠️ {book.note}</p>}
+          {studentNote(book.note) && <p className="mt-2 text-xs font-bold text-warning">⚠️ {studentNote(book.note)}</p>}
 
           {/* الزائر: معاينة محدودة + دعوة واضحة لتسجيل الدخول بدل أي تحويل مفاجئ */}
           {!user ? (
