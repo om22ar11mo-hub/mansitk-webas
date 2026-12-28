@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { SUPPORT_WHATSAPP } from "@/lib/consts";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BottomNavG4 } from "@/components/g4/BottomNavG4";
@@ -53,6 +53,7 @@ import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { design } = useDesignTheme();
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const isPublicBookPage = location.pathname.startsWith("/b/");
   const router = useRouter();
   const { profile, isAdmin, user, signOut, loading: authLoading } = useAuth();
@@ -149,7 +150,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       <OfflineNotice />
 
       {design === "g4" ? (
-        <header className="g4-appheader sticky top-0 z-30 px-4 py-2.5">
+        <header
+        className="g4-appheader sticky top-0 z-30 px-4 py-2.5"
+        onClick={(e) => {
+          if (!assistantOpen) return;
+          const t = e.target as HTMLElement;
+          if (t.closest("[data-assistant-panel]") || t.closest("[data-assistant-toggle]")) return;
+          setAssistantOpen(false);
+        }}
+      >
           <div className="mx-auto flex max-w-3xl items-center justify-between md:max-w-5xl lg:max-w-6xl">
             <p className="g4-wordmark">منصتك</p>
             <div className="flex items-center gap-2">
@@ -168,8 +177,23 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <span className="g4-hdot">{unreadCount > 9 ? "9+" : unreadCount}</span>
                 )}
               </Link>
+              <button
+                type="button"
+                data-assistant-toggle
+                onClick={() => setAssistantOpen((v) => !v)}
+                aria-label={assistantOpen ? "إغلاق الاختصارات" : "فتح الاختصارات السريعة"}
+                aria-expanded={assistantOpen}
+                className="g4-hbtn"
+              >
+                {assistantOpen ? (
+                  <X className="size-5 text-[#1d5557]" />
+                ) : (
+                  <Sparkles className="size-5 text-[#1d5557]" />
+                )}
+              </button>
             </div>
           </div>
+          {assistantOpen && <AssistantPanel onClose={() => setAssistantOpen(false)} />}
         </header>
       ) : (
       <header className="sticky top-0 z-30 bg-header-gradient px-4 py-3 shadow-card">
@@ -234,7 +258,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* تنبيه «عندك كتب على جهاز تاني» — بيظهر على الجهاز الجديد بس */}
       <SavedElsewhereNotice />
 
-      <FloatingSpeedDial />
+      {design !== "g4" && <FloatingSpeedDial />}
 
       {/* شريط التنقل السفلي متناسق ومرن دون تداخل */}
       {design === "g4" ? (
@@ -275,6 +299,100 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
       </div>
     </div>
+  );
+}
+
+/** لوحة الاختصارات في الثيم الجديد — شريط نازل تحت الهيدر، صلب من غير تعتيم */
+function AssistantPanel({ onClose }: { onClose: () => void }) {
+  const { isAdmin } = useAuth();
+  const [showNotes, setShowNotes] = useState(false);
+  const startY = useRef(0);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const rowCls =
+    "flex w-full items-center gap-3 rounded-xl bg-[#fdf8ec] px-3 py-2.5 text-right text-[13.5px] font-bold text-[#2a2018] shadow-[0_2px_8px_rgba(42,32,24,.12)]";
+  const iconCls = "grid size-8 shrink-0 place-items-center rounded-lg text-white";
+
+  return (
+    <>
+      {showNotes && (
+        <Suspense fallback={null}>
+          <QuickNotes open={showNotes} onClose={() => setShowNotes(false)} />
+        </Suspense>
+      )}
+      <div
+        data-assistant-panel
+        className="absolute inset-x-0 top-full z-40 border-t-2 border-[#a63d22] bg-[#efe3cd] shadow-[0_18px_34px_-10px_rgba(42,32,24,.55)] animate-in slide-in-from-top-2 fade-in duration-200"
+        onTouchStart={(e) => {
+          startY.current = e.touches[0].clientY;
+        }}
+        onTouchEnd={(e) => {
+          const end = e.changedTouches[0]?.clientY ?? startY.current;
+          if (startY.current - end > 24) onClose();
+        }}
+      >
+        <div className="mx-auto max-w-3xl px-4 pb-4 pt-3 md:max-w-5xl lg:max-w-6xl">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-[13px] font-extrabold text-[#2a2018]">اختصارات سريعة</p>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="قفل الاختصارات"
+              className="grid size-8 place-items-center rounded-full bg-[#efe3cd] text-[#4a3626] active:scale-95"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            <Link to="/ai" onClick={onClose} className={rowCls}>
+              <span className={`${iconCls} bg-[#a63d22]`}>
+                <Bot className="size-4" />
+              </span>
+              أبو العريف ✨
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setShowNotes(true);
+                onClose();
+              }}
+              className={rowCls}
+            >
+              <span className={`${iconCls} bg-[#c9a227]`}>
+                <NotebookPen className="size-4" />
+              </span>
+              ملاحظة سريعة
+            </button>
+            <a
+              href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent("السلام عليكم، محتاج مساعدة في منصتك 👋")}`}
+              target="_blank"
+              rel="noreferrer"
+              onClick={onClose}
+              className={rowCls}
+            >
+              <span className={`${iconCls} bg-emerald-600`}>
+                <Headphones className="size-4" />
+              </span>
+              واتساب الدعم
+            </a>
+            {isAdmin && (
+              <Link to="/admin" onClick={onClose} className={rowCls}>
+                <span className={`${iconCls} bg-purple-600`}>
+                  <Settings className="size-4" />
+                </span>
+                لوحة الإدارة
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 
