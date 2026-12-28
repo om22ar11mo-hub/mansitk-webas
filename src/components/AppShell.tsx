@@ -292,7 +292,7 @@ function FloatingSpeedDial() {
       if (!fab) return;
       const f = fab.getBoundingClientRect();
       let clash = false;
-      document.querySelectorAll("main h1, main h2, main h3").forEach((h) => {
+      document.querySelectorAll("main h1, main h2, main h3, main a, main button, main img").forEach((h) => {
         const r = h.getBoundingClientRect();
         if (r.bottom > f.top - 8 && r.top < f.bottom + 8 && r.right > f.left - 8 && r.left < f.right + 8) clash = true;
       });
