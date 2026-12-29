@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 
 // مراجعة الأدمن — الحماية الحقيقية في RLS، مش في الصفحة
 export const Route = createFileRoute("/_authenticated/sign-review")({ ssr: false, component: Review });
@@ -22,14 +23,26 @@ function Preview({ seq }: { seq: Slot[][] }) {
 }
 
 function Review() {
+  const { isAdmin, loading } = useAuth();
+  const navigate = useNavigate();
   const [rows, setRows] = useState<Row[]>([]);
   const [msg, setMsg] = useState("");
+
+  // الصفحة للأدمن بس — الحماية الحقيقية في RLS، وده قفل للواجهة
   useEffect(() => {
+    if (!loading && !isAdmin) void navigate({ to: "/", replace: true });
+  }, [loading, isAdmin, navigate]);
+
+  useEffect(() => {
+    if (loading || !isAdmin) return;
     void supabase.from("sign_words").select("id, word, takes").eq("status", "pending").limit(50).then(({ data, error }) => {
       if (error) setMsg("التحميل فشل — اتأكد إن ملف SQL اتشغل");
       else setRows(data as unknown as Row[]);
     });
-  }, []);
+  }, [loading, isAdmin]);
+
+  if (loading) return null;
+  if (!isAdmin) return null;
   const decide = async (id: string, status: "approved" | "rejected") => {
     const { data, error } = await supabase.from("sign_words").update({ status }).eq("id", id).select("id");
     if (error || !data?.length) setMsg("مقدرتش أحفظ القرار — لازم حساب أدمن");

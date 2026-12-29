@@ -2090,9 +2090,17 @@ function SignPage() {
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             التحليل بيحصل <b>على جهازك</b> — الكاميرا بتتقري هنا ومفيش أي صورة بتطلع من الموبايل.
           </p>
-          <a href="/learn-sign" className="mt-2 inline-block text-xs font-bold text-primary underline">
-            عايز تتعلّم الإشارات؟ ادخل قسم التعلّم ←
-          </a>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <a
+              href="/sign-live"
+              className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-primary px-4 font-extrabold text-primary-foreground"
+            >
+              🤟 افتح الكاميرا الحيّة — وضع الجملة
+            </a>
+            <a href="/learn-sign" className="inline-flex min-h-11 items-center text-xs font-bold text-primary underline">
+              عايز تتعلّم الإشارات؟ ادخل قسم التعلّم ←
+            </a>
+          </div>
         </div>
 
         <div className="mb-3 flex gap-2">
