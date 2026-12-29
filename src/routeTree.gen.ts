@@ -47,6 +47,8 @@ import { Route as AuthenticatedQuranRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedReviewsRouteImport } from './routes/_authenticated/reviews'
 import { Route as AuthenticatedSearchRouteImport } from './routes/_authenticated/search'
 import { Route as AuthenticatedSignRouteImport } from './routes/_authenticated/sign'
+import { Route as AuthenticatedSignLiveRouteImport } from './routes/_authenticated/sign-live'
+import { Route as AuthenticatedSignReviewRouteImport } from './routes/_authenticated/sign-review'
 import { Route as AuthenticatedStudyRouteImport } from './routes/_authenticated/study'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as AuthenticatedWeaknessesRouteImport } from './routes/_authenticated/weaknesses'
@@ -271,6 +273,16 @@ const AuthenticatedSignRoute = AuthenticatedSignRouteImport.update({
   path: '/sign',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSignLiveRoute = AuthenticatedSignLiveRouteImport.update({
+  id: '/sign-live',
+  path: '/sign-live',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSignReviewRoute = AuthenticatedSignReviewRouteImport.update({
+  id: '/sign-review',
+  path: '/sign-review',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedStudyRoute = AuthenticatedStudyRouteImport.update({
   id: '/study',
   path: '/study',
@@ -470,6 +482,8 @@ export interface FileRoutesByFullPath {
   '/reviews': typeof AuthenticatedReviewsRoute
   '/search': typeof AuthenticatedSearchRoute
   '/sign': typeof AuthenticatedSignRoute
+  '/sign-live': typeof AuthenticatedSignLiveRoute
+  '/sign-review': typeof AuthenticatedSignReviewRoute
   '/study': typeof AuthenticatedStudyRoute
   '/support': typeof AuthenticatedSupportRoute
   '/weaknesses': typeof AuthenticatedWeaknessesRoute
@@ -540,6 +554,8 @@ export interface FileRoutesByTo {
   '/reviews': typeof AuthenticatedReviewsRoute
   '/search': typeof AuthenticatedSearchRoute
   '/sign': typeof AuthenticatedSignRoute
+  '/sign-live': typeof AuthenticatedSignLiveRoute
+  '/sign-review': typeof AuthenticatedSignReviewRoute
   '/study': typeof AuthenticatedStudyRoute
   '/support': typeof AuthenticatedSupportRoute
   '/weaknesses': typeof AuthenticatedWeaknessesRoute
@@ -612,6 +628,8 @@ export interface FileRoutesById {
   '/_authenticated/reviews': typeof AuthenticatedReviewsRoute
   '/_authenticated/search': typeof AuthenticatedSearchRoute
   '/_authenticated/sign': typeof AuthenticatedSignRoute
+  '/_authenticated/sign-live': typeof AuthenticatedSignLiveRoute
+  '/_authenticated/sign-review': typeof AuthenticatedSignReviewRoute
   '/_authenticated/study': typeof AuthenticatedStudyRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/_authenticated/weaknesses': typeof AuthenticatedWeaknessesRoute
@@ -684,6 +702,8 @@ export interface FileRouteTypes {
     | '/reviews'
     | '/search'
     | '/sign'
+    | '/sign-live'
+    | '/sign-review'
     | '/study'
     | '/support'
     | '/weaknesses'
@@ -754,6 +774,8 @@ export interface FileRouteTypes {
     | '/reviews'
     | '/search'
     | '/sign'
+    | '/sign-live'
+    | '/sign-review'
     | '/study'
     | '/support'
     | '/weaknesses'
@@ -825,6 +847,8 @@ export interface FileRouteTypes {
     | '/_authenticated/reviews'
     | '/_authenticated/search'
     | '/_authenticated/sign'
+    | '/_authenticated/sign-live'
+    | '/_authenticated/sign-review'
     | '/_authenticated/study'
     | '/_authenticated/support'
     | '/_authenticated/weaknesses'
@@ -1174,6 +1198,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSignRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/sign-live': {
+      id: '/_authenticated/sign-live'
+      path: '/sign-live'
+      fullPath: '/sign-live'
+      preLoaderRoute: typeof AuthenticatedSignLiveRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/sign-review': {
+      id: '/_authenticated/sign-review'
+      path: '/sign-review'
+      fullPath: '/sign-review'
+      preLoaderRoute: typeof AuthenticatedSignReviewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/study': {
       id: '/_authenticated/study'
       path: '/study'
@@ -1411,6 +1449,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReviewsRoute: typeof AuthenticatedReviewsRoute
   AuthenticatedSearchRoute: typeof AuthenticatedSearchRoute
   AuthenticatedSignRoute: typeof AuthenticatedSignRoute
+  AuthenticatedSignLiveRoute: typeof AuthenticatedSignLiveRoute
+  AuthenticatedSignReviewRoute: typeof AuthenticatedSignReviewRoute
   AuthenticatedStudyRoute: typeof AuthenticatedStudyRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
   AuthenticatedWeaknessesRoute: typeof AuthenticatedWeaknessesRoute
@@ -1438,6 +1478,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedReviewsRoute: AuthenticatedReviewsRoute,
   AuthenticatedSearchRoute: AuthenticatedSearchRoute,
   AuthenticatedSignRoute: AuthenticatedSignRoute,
+  AuthenticatedSignLiveRoute: AuthenticatedSignLiveRoute,
+  AuthenticatedSignReviewRoute: AuthenticatedSignReviewRoute,
   AuthenticatedStudyRoute: AuthenticatedStudyRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
   AuthenticatedWeaknessesRoute: AuthenticatedWeaknessesRoute,
