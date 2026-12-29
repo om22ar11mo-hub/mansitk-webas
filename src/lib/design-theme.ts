@@ -7,11 +7,11 @@ const KEY = "mansitk-design";
 const EVENT = "mansitk-design-change";
 
 function read(): DesignId {
-  if (typeof window === "undefined") return "classic";
+  if (typeof window === "undefined") return "g4";
   try {
-    return localStorage.getItem(KEY) === "g4" ? "g4" : "classic";
+    return localStorage.getItem(KEY) === "classic" ? "classic" : "g4";
   } catch {
-    return "classic";
+    return "g4";
   }
 }
 
@@ -31,9 +31,9 @@ export function setDesignTheme(design: DesignId) {
   window.dispatchEvent(new Event(EVENT));
 }
 
-/** الافتراضي هو الشكل الحالي لحد ما المستخدم يختار غير كده */
+/** الافتراضي بقى التصميم الجديد (g4)، والمستخدم يقدر يرجّع الشكل القديم من الإعدادات */
 export function useDesignTheme() {
-  const [design, setLocal] = useState<DesignId>("classic");
+  const [design, setLocal] = useState<DesignId>("g4");
 
   useEffect(() => {
     const sync = () => setLocal(read());
