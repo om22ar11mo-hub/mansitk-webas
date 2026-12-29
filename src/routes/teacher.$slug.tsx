@@ -2,6 +2,8 @@
 // عشان لو حد كتب اسم المدرس يلاقي المنصة.
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { getPublicTeacher } from "@/lib/teachers.functions";
+import { getBooksBySubject } from "@/lib/public-books.functions";
+import { JsonLd } from "@/components/JsonLd";
 
 const SITE = "https://www.mansitk.workers.dev";
 const COVER = `${SITE}/og-image.png`;
@@ -10,7 +12,10 @@ export const Route = createFileRoute("/teacher/$slug")({
   loader: async ({ params }) => {
     const data = await getPublicTeacher({ data: { slug: params.slug } });
     if (!data) throw notFound();
-    return data;
+    const books = await getBooksBySubject({ data: { subject: data.teacher.subject, limit: 8 } }).catch(
+      () => [],
+    );
+    return { ...data, books };
   },
   head: ({ loaderData, params }) => {
     const d = loaderData as
@@ -45,11 +50,35 @@ function TeacherPage() {
     videos: { id: string; title: string; grade: string | null; kind: string | null }[];
     materialCount: number;
   };
-  const { teacher, videos, materialCount } = data;
+  const { teacher, videos, materialCount, books } = data as typeof data & {
+    books: { id: string; slug: string; title: string; grade: string | null; term: string | null }[];
+  };
   const grades = [...new Set(videos.map((v) => v.grade).filter(Boolean))] as string[];
+
+  const teacherUrl = `${SITE}/teacher/${teacher.slug}`;
+  const teacherLd = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: teacher.name,
+    jobTitle: `مدرس ${teacher.subject}`,
+    knowsAbout: [teacher.subject, ...grades].filter(Boolean),
+    url: teacherUrl,
+    image: teacher.iconUrl ?? undefined,
+    sameAs: teacher.channelUrl ? [teacher.channelUrl] : undefined,
+  };
+  const crumbsLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "منصتك", item: SITE },
+      { "@type": "ListItem", position: 2, name: "المدرسون", item: `${SITE}/teachers` },
+      { "@type": "ListItem", position: 3, name: teacher.name, item: teacherUrl },
+    ],
+  };
 
   return (
     <div dir="rtl" className="min-h-screen bg-background px-4 pb-12 pt-6">
+      <JsonLd data={[teacherLd, crumbsLd]} />
       <div className="mx-auto max-w-3xl">
         <nav className="text-[11px] text-muted-foreground">
           <Link to="/" className="underline">
@@ -113,6 +142,27 @@ function TeacherPage() {
                     {[v.kind, v.grade].filter(Boolean).join(" · ")}
                   </p>
                 </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {(books ?? []).length > 0 && (
+          <section className="mt-8">
+            <h2 className="mb-3 text-sm font-extrabold">ملفات في مادة {teacher.subject}</h2>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(books ?? []).map((b) => (
+                <Link
+                  key={b.id}
+                  to="/b/$slug"
+                  params={{ slug: b.slug }}
+                  className="rounded-2xl bg-card px-4 py-3 shadow-card"
+                >
+                  <span className="line-clamp-2 block text-[13px] font-bold leading-snug">{b.title}</span>
+                  <span className="mt-1 block text-[11px] text-muted-foreground">
+                    {[b.grade, b.term].filter(Boolean).join(" · ")}
+                  </span>
+                </Link>
               ))}
             </div>
           </section>

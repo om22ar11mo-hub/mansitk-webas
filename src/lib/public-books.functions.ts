@@ -124,3 +124,55 @@ export const getPreviewUrl = createServerFn({ method: "GET" })
     const url = await presignR2Url(key, { method: "GET", expiresInSeconds: 120 });
     return { url };
   });
+
+/** أقرب الكتب لنفس المادة — بتستخدمها صفحة الكتاب للروابط الداخلية. */
+export const getRelatedBooks = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        slug: z.string().trim().min(1).max(64),
+        limit: z.number().int().min(1).max(12).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: book } = await supabaseAdmin
+      .from("books")
+      .select("id, subject, grade")
+      .eq("slug", data.slug)
+      .maybeSingle();
+    const b = book as { id: string; subject: string | null; grade: string | null } | null;
+    if (!b?.subject) return [] as PublicBook[];
+    const { data: rows } = await supabaseAdmin
+      .from("books")
+      .select(BOOK_FIELDS)
+      .eq("subject", b.subject)
+      .neq("id", b.id)
+      .not("slug", "is", null)
+      .order("view_count", { ascending: false })
+      .limit(data.limit ?? 6);
+    return ((rows ?? []) as any[]).map(toPublic);
+  });
+
+/** كتب مادة معيّنة — روابط داخلية من صفحات المدرسين. */
+export const getBooksBySubject = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        subject: z.string().trim().min(1).max(80),
+        limit: z.number().int().min(1).max(24).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows } = await supabaseAdmin
+      .from("books")
+      .select(BOOK_FIELDS)
+      .eq("subject", data.subject)
+      .not("slug", "is", null)
+      .order("view_count", { ascending: false })
+      .limit(data.limit ?? 8);
+    return ((rows ?? []) as any[]).map(toPublic);
+  });

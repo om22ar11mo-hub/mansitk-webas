@@ -1,10 +1,14 @@
 // صفحة عامة لكل كتاب: تفتح من غير تسجيل دخول، وبتتقدّم الملف من الـWorker
 // نفسه (مش لينك R2 موقّع) عشان اللينك يفضل ثابت وشغال دايمًا.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { PdfViewer } from "@/components/PdfViewer";
+import { lazy, Suspense, useEffect, useState } from "react";
+// pdf.js بيتحمّل عند الطلب بس — استيراده في السيرفر بيكسر رندر الصفحة لجوجل
+const PdfViewer = lazy(() =>
+  import("@/components/PdfViewer").then((m) => ({ default: m.PdfViewer })),
+);
 import { toast } from "sonner";
-import { getBookFileTicket, getPreviewUrl, getPublicBook } from "@/lib/public-books.functions";
+import { getBookFileTicket, getPreviewUrl, getPublicBook, getRelatedBooks } from "@/lib/public-books.functions";
+import { JsonLd } from "@/components/JsonLd";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,10 +21,13 @@ export const Route = createFileRoute("/b/$slug")({
   loader: async ({ params }) => {
     try {
       const book = await getPublicBook({ data: { slug: params.slug } });
-      return { book };
+      const related = book
+        ? await getRelatedBooks({ data: { slug: params.slug, limit: 6 } }).catch(() => [])
+        : [];
+      return { book, related };
     } catch (e) {
       console.error("public book loader failed", e);
-      return { book: null };
+      return { book: null, related: [] };
     }
   },
   head: ({ loaderData, params }) => {
@@ -33,11 +40,13 @@ export const Route = createFileRoute("/b/$slug")({
       return g;
     })();
     const kind = b?.material_type && b.material_type !== "كتاب" ? b.material_type : "مذكرة";
+    // كل حقل بيزود تفرد العنوان: مادة + صف + مسار + ترم (فيه عناوين مكررة كتير)
+    const scope = [b?.subject, gradeShort, b?.section, b?.term].filter(Boolean).join(" · ");
     const title = b
-      ? `تحميل ${kind} ${b.title} PDF — ${b.subject ?? ""} ${gradeShort} | منصتك`.replace(/\s+/g, " ")
+      ? `${kind} ${b.title} — ${scope} PDF | منصتك`.replace(/\s+/g, " ")
       : "الملف مش موجود | منصتك";
     const description = b
-      ? `«${b.title}» ${kind} ${b.subject ?? ""} لـ${b.grade ?? ""} على منصتك: تفاصيل الملف، قراءة أونلاين، وتحميل PDF بعد حساب مجاني.`
+      ? `«${b.title}» ${kind} ${scope} على منصتك${b.pages ? ` — ${b.pages} صفحة` : ""}: تفاصيل الملف كاملة، معاينة ٣ صفحات، وقراءة أونلاين وتحميل PDF بعد حساب مجاني.`
       : "الملف ده مش موجود على منصتك.";
     const ogTitle = b ? `${kind} ${b.subject ?? ""} ${gradeShort} — ${b.title}` : "منصتك";
     return {
@@ -73,7 +82,7 @@ function Row({ label, value }: { label: string; value?: string | null }) {
 }
 
 function PublicBookPage() {
-  const { book } = Route.useLoaderData() as { book: any };
+  const { book, related } = Route.useLoaderData() as { book: any; related: any[] };
   const { user } = useAuth();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -233,10 +242,128 @@ function PublicBookPage() {
   }
 
   const meta = [book.subject, book.grade, book.section, book.term].filter(Boolean).join(" · ");
+  const kindLabel = book.material_type && book.material_type !== "كتاب" ? book.material_type : "مذكرة";
+  const bookUrl = `${SITE}/b/${book.slug}`;
+  const bookLd = {
+    "@context": "https://schema.org",
+    "@type": "Book",
+    name: book.title,
+    inLanguage: "ar",
+    bookFormat: "https://schema.org/PDF",
+    numberOfPages: book.pages ?? undefined,
+    genre: book.subject ?? undefined,
+    about: meta || undefined,
+    description: `${book.title} — ${kindLabel} ${meta}. تفاصيل الملف، معاينة ٣ صفحات، وقراءة وتحميل PDF على منصتك.`,
+    url: bookUrl,
+    mainEntityOfPage: bookUrl,
+    datePublished: book.created_at ? String(book.created_at).slice(0, 10) : undefined,
+    publisher: { "@type": "Organization", name: "منصتك", url: SITE },
+  };
+  const crumbsLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "منصتك", item: SITE },
+      { "@type": "ListItem", position: 2, name: "المكتبة", item: `${SITE}/library` },
+      { "@type": "ListItem", position: 3, name: book.title, item: bookUrl },
+    ],
+  };
+
+  // الزائر (وجود جوجل): صفحة كاملة بتترندر على السيرفر — من غير AppShell
+  if (!user) {
+    return (
+      <div dir="rtl" className="min-h-screen bg-background px-4 pb-12 pt-6">
+        <JsonLd data={[bookLd, crumbsLd]} />
+        <div className="mx-auto max-w-3xl">
+          <nav className="text-[11px] text-muted-foreground">
+            <Link to="/" className="underline">منصتك</Link>
+            <span> / </span>
+            <Link to="/library" className="underline">المكتبة</Link>
+            <span> / {book.title}</span>
+          </nav>
+
+          <div className="mt-4 rounded-2xl bg-card p-5 shadow-card">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-primary/15 px-2.5 py-1 text-[11px] font-bold text-primary">
+                {kindLabel}
+              </span>
+              {book.pages ? (
+                <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground">
+                  {book.pages} صفحة
+                </span>
+              ) : null}
+              {book.term ? (
+                <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground">
+                  {book.term}
+                </span>
+              ) : null}
+            </div>
+            <h1 className="mt-3 text-xl font-extrabold leading-snug">{book.title}</h1>
+            {meta && <p className="mt-1 text-sm text-muted-foreground">{meta}</p>}
+            <p className="mt-2 text-[13px] leading-7 text-muted-foreground">
+              {book.title} {kindLabel} في مادة {book.subject}
+              {book.grade ? ` لـ${book.grade}` : ""}
+              {book.pages ? ` — ${book.pages} صفحة` : ""}. تقدر تعاين أول ٣ صفحات من غير حساب،
+              وتقرأ الملف كامل أو تحمّله PDF بعد ما تعمل حساب مجاني على منصتك.
+            </p>
+            {studentNote(book.note) && (
+              <p className="mt-2 text-xs font-bold text-warning">⚠️ {studentNote(book.note)}</p>
+            )}
+
+            <div className="mt-4">
+              <Row label="المادة" value={book.subject} />
+              <Row label="الصف" value={book.grade} />
+              <Row label="المسار" value={book.section} />
+              <Row label="الترم" value={book.term} />
+              <Row label="نوع الملف" value={kindLabel} />
+              <Row label="عدد الصفحات" value={book.pages ? String(book.pages) : null} />
+              <Row label="عدد القراءات" value={String(book.view_count ?? 0)} />
+            </div>
+
+            <a
+              href={`/gate?kind=download&next=${encodeURIComponent(`/b/${book.slug}`)}`}
+              className="mt-4 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-extrabold text-primary-foreground"
+            >
+              اعمل حساب مجاني وحمّل الملف
+            </a>
+            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+              القراءة والتحميل بحساب مجاني — برقم تليفونك في دقيقة.
+            </p>
+          </div>
+
+          {(related ?? []).length > 0 && (
+            <section className="mt-5">
+              <h2 className="mb-2 text-base font-extrabold">كتب تانية في {book.subject}</h2>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(related ?? []).slice(0, 6).map((r: any) => (
+                  <Link
+                    key={r.id}
+                    to="/b/$slug"
+                    params={{ slug: r.slug }}
+                    className="rounded-2xl bg-card px-3 py-2.5 shadow-card"
+                  >
+                    <span className="line-clamp-2 block text-[13px] font-bold leading-snug">{r.title}</span>
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                      {[r.grade, r.term, r.pages ? `${r.pages} صفحة` : null].filter(Boolean).join(" · ")}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <p className="mt-6 text-center text-xs text-muted-foreground">
+            من منصة «منصتك» — مكتبة ملفات ومساعد دراسي لكل طالب.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <AppShell>
       <div className="w-full" dir="rtl">
+        <JsonLd data={[bookLd, crumbsLd]} />
         <Link
           to={user ? "/library" : "/"}
           className="mb-3 inline-flex items-center gap-1 rounded-xl bg-card px-3 py-2 text-xs font-bold text-foreground shadow-card"
@@ -259,6 +386,12 @@ function PublicBookPage() {
 
           <h1 className="mt-3 text-xl font-extrabold leading-snug">{book.title}</h1>
           {meta && <p className="mt-1 text-sm text-muted-foreground">{meta}</p>}
+          <p className="mt-2 text-[13px] leading-7 text-muted-foreground">
+            {book.title} {kindLabel} في مادة {book.subject}
+            {book.grade ? ` لـ${book.grade}` : ""}
+            {book.pages ? ` — ${book.pages} صفحة` : ""}. تقدر تعاين أول ٣ صفحات من غير حساب، وتقرأ الملف كامل
+            أو تحمّله PDF بعد ما تعمل حساب مجاني على منصتك.
+          </p>
           {studentNote(book.note) && <p className="mt-2 text-xs font-bold text-warning">⚠️ {studentNote(book.note)}</p>}
 
           {/* الزائر: معاينة محدودة + دعوة واضحة لتسجيل الدخول بدل أي تحويل مفاجئ */}
@@ -287,7 +420,9 @@ function PublicBookPage() {
               {previewOpen && (
                 <div className="overflow-hidden rounded-2xl border border-border bg-card">
                   {previewUrl ? (
-                    <PdfViewer url={previewUrl} maxPages={3} />
+                    <Suspense fallback={<p className="p-6 text-center text-xs text-muted-foreground">بنجهّز المعاينة…</p>}>
+                      <PdfViewer url={previewUrl} maxPages={3} />
+                    </Suspense>
                   ) : (
                     <p className="p-6 text-center text-xs text-muted-foreground">
                       {previewChecked
@@ -362,6 +497,35 @@ function PublicBookPage() {
             <Row label="عدد القراءات" value={String(book.view_count ?? 0)} />
           </div>
         </div>
+
+        {(related ?? []).length > 0 && (
+          <section className="mt-5">
+            <h2 className="mb-2 text-base font-extrabold">
+              كتب تانية في {book.subject}
+            </h2>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(related ?? []).slice(0, 6).map((r: any) => (
+                <Link
+                  key={r.id}
+                  to="/b/$slug"
+                  params={{ slug: r.slug }}
+                  className="rounded-2xl bg-card px-3 py-2.5 shadow-card"
+                >
+                  <span className="line-clamp-2 block text-[13px] font-bold leading-snug">{r.title}</span>
+                  <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                    {[r.grade, r.term, r.pages ? `${r.pages} صفحة` : null].filter(Boolean).join(" · ")}
+                  </span>
+                </Link>
+              ))}
+            </div>
+            <Link
+              to="/library"
+              className="mt-3 inline-flex text-[12px] font-bold text-primary underline"
+            >
+              كل ملفات المكتبة ({book.subject})
+            </Link>
+          </section>
+        )}
 
         <p className="mt-4 text-center text-xs text-muted-foreground">
           من منصة «منصتك» — مكتبة ملفات ومساعد دراسي لكل طالب.
