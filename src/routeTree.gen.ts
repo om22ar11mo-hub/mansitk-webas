@@ -73,6 +73,7 @@ import { Route as ApiStudyPlanRouteImport } from './routes/api/study-plan'
 import { Route as ApiStudyProgressRouteImport } from './routes/api/study-progress'
 import { Route as ApiStudyQuizRouteImport } from './routes/api/study-quiz'
 import { Route as ApiVerifyEmailRouteImport } from './routes/api/verify-email'
+import { Route as AppMansitkDotapkRouteImport } from './routes/app.mansitk[.]apk'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as TeacherSlugRouteImport } from './routes/teacher.$slug'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
@@ -81,7 +82,9 @@ import { Route as AuthenticatedReadBookIdRouteImport } from './routes/_authentic
 import { Route as AuthenticatedStudySubjectRouteImport } from './routes/_authenticated/study_.subject'
 import { Route as AuthenticatedTeachersTeacherIdRouteImport } from './routes/_authenticated/teachers.$teacherId'
 import { Route as AuthenticatedVideosVideoIdRouteImport } from './routes/_authenticated/videos.$videoId'
+import { Route as ApiAppAiRouteImport } from './routes/api/app/ai'
 import { Route as ApiAppBookFileTicketRouteImport } from './routes/api/app/book-file-ticket'
+import { Route as ApiAppResearchRouteImport } from './routes/api/app/research'
 import { Route as ApiBookFileSlugRouteImport } from './routes/api/book-file.$slug'
 import { Route as LibrarySubjectGradeRouteImport } from './routes/library_.$subject.$grade'
 
@@ -407,6 +410,11 @@ const ApiVerifyEmailRoute = ApiVerifyEmailRouteImport.update({
   path: '/api/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppMansitkDotapkRoute = AppMansitkDotapkRouteImport.update({
+  id: '/app/mansitk.apk',
+  path: '/app/mansitk.apk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BSlugRoute = BSlugRouteImport.update({
   id: '/b/$slug',
   path: '/b/$slug',
@@ -452,9 +460,19 @@ const AuthenticatedVideosVideoIdRoute =
     path: '/videos/$videoId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiAppAiRoute = ApiAppAiRouteImport.update({
+  id: '/api/app/ai',
+  path: '/api/app/ai',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAppBookFileTicketRoute = ApiAppBookFileTicketRouteImport.update({
   id: '/api/app/book-file-ticket',
   path: '/api/app/book-file-ticket',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppResearchRoute = ApiAppResearchRouteImport.update({
+  id: '/api/app/research',
+  path: '/api/app/research',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBookFileSlugRoute = ApiBookFileSlugRouteImport.update({
@@ -532,6 +550,7 @@ export interface FileRoutesByFullPath {
   '/api/study-progress': typeof ApiStudyProgressRoute
   '/api/study-quiz': typeof ApiStudyQuizRoute
   '/api/verify-email': typeof ApiVerifyEmailRoute
+  '/app/mansitk.apk': typeof AppMansitkDotapkRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -540,7 +559,9 @@ export interface FileRoutesByFullPath {
   '/study/subject': typeof AuthenticatedStudySubjectRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
+  '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/research': typeof ApiAppResearchRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
@@ -608,6 +629,7 @@ export interface FileRoutesByTo {
   '/api/study-progress': typeof ApiStudyProgressRoute
   '/api/study-quiz': typeof ApiStudyQuizRoute
   '/api/verify-email': typeof ApiVerifyEmailRoute
+  '/app/mansitk.apk': typeof AppMansitkDotapkRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -616,7 +638,9 @@ export interface FileRoutesByTo {
   '/study/subject': typeof AuthenticatedStudySubjectRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
+  '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/research': typeof ApiAppResearchRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
@@ -686,6 +710,7 @@ export interface FileRoutesById {
   '/api/study-progress': typeof ApiStudyProgressRoute
   '/api/study-quiz': typeof ApiStudyQuizRoute
   '/api/verify-email': typeof ApiVerifyEmailRoute
+  '/app/mansitk.apk': typeof AppMansitkDotapkRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -694,7 +719,9 @@ export interface FileRoutesById {
   '/_authenticated/study_/subject': typeof AuthenticatedStudySubjectRoute
   '/_authenticated/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/_authenticated/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
+  '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/research': typeof ApiAppResearchRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/library_/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
@@ -764,6 +791,7 @@ export interface FileRouteTypes {
     | '/api/study-progress'
     | '/api/study-quiz'
     | '/api/verify-email'
+    | '/app/mansitk.apk'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -772,7 +800,9 @@ export interface FileRouteTypes {
     | '/study/subject'
     | '/teachers/$teacherId'
     | '/videos/$videoId'
+    | '/api/app/ai'
     | '/api/app/book-file-ticket'
+    | '/api/app/research'
     | '/api/book-file/$slug'
     | '/library/$subject/$grade'
   fileRoutesByTo: FileRoutesByTo
@@ -840,6 +870,7 @@ export interface FileRouteTypes {
     | '/api/study-progress'
     | '/api/study-quiz'
     | '/api/verify-email'
+    | '/app/mansitk.apk'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -848,7 +879,9 @@ export interface FileRouteTypes {
     | '/study/subject'
     | '/teachers/$teacherId'
     | '/videos/$videoId'
+    | '/api/app/ai'
     | '/api/app/book-file-ticket'
+    | '/api/app/research'
     | '/api/book-file/$slug'
     | '/library/$subject/$grade'
   id:
@@ -917,6 +950,7 @@ export interface FileRouteTypes {
     | '/api/study-progress'
     | '/api/study-quiz'
     | '/api/verify-email'
+    | '/app/mansitk.apk'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -925,7 +959,9 @@ export interface FileRouteTypes {
     | '/_authenticated/study_/subject'
     | '/_authenticated/teachers/$teacherId'
     | '/_authenticated/videos/$videoId'
+    | '/api/app/ai'
     | '/api/app/book-file-ticket'
+    | '/api/app/research'
     | '/api/book-file/$slug'
     | '/library_/$subject/$grade'
   fileRoutesById: FileRoutesById
@@ -971,10 +1007,13 @@ export interface RootRouteChildren {
   ApiStudyProgressRoute: typeof ApiStudyProgressRoute
   ApiStudyQuizRoute: typeof ApiStudyQuizRoute
   ApiVerifyEmailRoute: typeof ApiVerifyEmailRoute
+  AppMansitkDotapkRoute: typeof AppMansitkDotapkRoute
   BSlugRoute: typeof BSlugRoute
   TeacherSlugRoute: typeof TeacherSlugRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiAppAiRoute: typeof ApiAppAiRoute
   ApiAppBookFileTicketRoute: typeof ApiAppBookFileTicketRoute
+  ApiAppResearchRoute: typeof ApiAppResearchRoute
   ApiBookFileSlugRoute: typeof ApiBookFileSlugRoute
   LibrarySubjectGradeRoute: typeof LibrarySubjectGradeRoute
 }
@@ -1429,6 +1468,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/mansitk.apk': {
+      id: '/app/mansitk.apk'
+      path: '/app/mansitk.apk'
+      fullPath: '/app/mansitk.apk'
+      preLoaderRoute: typeof AppMansitkDotapkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/b/$slug': {
       id: '/b/$slug'
       path: '/b/$slug'
@@ -1485,11 +1531,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVideosVideoIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/app/ai': {
+      id: '/api/app/ai'
+      path: '/api/app/ai'
+      fullPath: '/api/app/ai'
+      preLoaderRoute: typeof ApiAppAiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/app/book-file-ticket': {
       id: '/api/app/book-file-ticket'
       path: '/api/app/book-file-ticket'
       fullPath: '/api/app/book-file-ticket'
       preLoaderRoute: typeof ApiAppBookFileTicketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/research': {
+      id: '/api/app/research'
+      path: '/api/app/research'
+      fullPath: '/api/app/research'
+      preLoaderRoute: typeof ApiAppResearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/book-file/$slug': {
@@ -1618,10 +1678,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStudyProgressRoute: ApiStudyProgressRoute,
   ApiStudyQuizRoute: ApiStudyQuizRoute,
   ApiVerifyEmailRoute: ApiVerifyEmailRoute,
+  AppMansitkDotapkRoute: AppMansitkDotapkRoute,
   BSlugRoute: BSlugRoute,
   TeacherSlugRoute: TeacherSlugRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiAppAiRoute: ApiAppAiRoute,
   ApiAppBookFileTicketRoute: ApiAppBookFileTicketRoute,
+  ApiAppResearchRoute: ApiAppResearchRoute,
   ApiBookFileSlugRoute: ApiBookFileSlugRoute,
   LibrarySubjectGradeRoute: LibrarySubjectGradeRoute,
 }
