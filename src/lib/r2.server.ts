@@ -111,6 +111,23 @@ export async function presignR2Url(key: string, options: PresignOptions = {}) {
 
 // Deletes one object. Used by the AI chat when a student removes a file they
 // attached, so the bucket does not keep growing with abandoned uploads.
+/**
+ * بيجيب الأوبجكت من R2 بنفس الطلب (بيمرّر Range وIf-None-Match).
+ * بيرجّع رد R2 زي ما هو عشان اللي بيستدعي يقرر الهيدرز.
+ */
+export async function r2FetchObject(key: string, request: Request) {
+  assertSafeObjectKey(key);
+  const config = getR2Config();
+  const objectUrl = new URL(`${config.endpoint}/${config.bucket}/${encodeObjectKey(key)}`);
+  const headers = new Headers();
+  const range = request.headers.get("range");
+  if (range) headers.set("range", range);
+  const inm = request.headers.get("if-none-match");
+  if (inm) headers.set("if-none-match", inm);
+  const signed = await getAwsClient(config).sign(objectUrl.toString(), { method: "GET", headers });
+  return fetch(signed);
+}
+
 export async function deleteR2Object(key: string) {
   assertSafeObjectKey(key);
   const config = getR2Config();
