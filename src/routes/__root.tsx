@@ -286,21 +286,33 @@ function BootSplash({ done }: { done: boolean }) {
   // نسخة جديدة، ولو لسه واقف بيشيل الشاشة عشان الطالب يشوف صفحة فيها محتوى.
   const failsafe = `(function(){
   var mounted=function(){return document.documentElement.classList.contains('mtk-booted');};
+  var hide=function(){var el=document.getElementById('mtk-boot'); if(el){el.classList.add('mtk-boot--done');}};
+  var slow=function(){var el=document.getElementById('mtk-slow'); if(el){el.hidden=false;}};
+  // ٣ ثواني أقصى: الشاشة تختفي مهما حصل عشان محدش يعلّق عليها
   setTimeout(function(){
     if(mounted()) return;
+    hide();
     if(sessionStorage.getItem('mtk-boot-retry')!=='1'){
       sessionStorage.setItem('mtk-boot-retry','1');
       location.reload();
-      return;
     }
-    var el=document.getElementById('mtk-boot');
-    if(el){el.classList.add('mtk-boot--done');}
-  },9000);
-  window.addEventListener('load',function(){setTimeout(function(){sessionStorage.removeItem('mtk-boot-retry');},12000);});
+  },3000);
+  // لو لسه مش مفتوح بعد ٧ ثواني: رسالة «حاول تاني» بدل صفحة فاضية
+  setTimeout(function(){ if(!mounted()) slow(); },7000);
+  window.addEventListener('load',function(){setTimeout(function(){sessionStorage.removeItem('mtk-boot-retry');},15000);});
 })();`;
   return (
     <div id="mtk-boot" className={done ? "mtk-boot--done" : undefined} aria-hidden={done}>
       <LogoMark animate colored className="mtk-mark" />
+      <div
+        dangerouslySetInnerHTML={{
+          __html:
+            '<div id="mtk-slow" hidden dir="rtl" style="text-align:center;font-family:Cairo,system-ui,sans-serif">' +
+            '<p style="font-size:14px;font-weight:700;color:#1d5557">الصفحة بتاخد وقت أطول من المعتاد</p>' +
+            '<button type="button" onclick="location.reload()" style="margin-top:10px;border:0;border-radius:12px;background:#a63d22;color:#fffaf1;padding:10px 18px;font-size:14px;font-weight:800">حاول تاني</button>' +
+            "</div>",
+        }}
+      />
       <script dangerouslySetInnerHTML={{ __html: failsafe }} />
     </div>
   );
