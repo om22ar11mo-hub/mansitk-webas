@@ -71,6 +71,8 @@ type PresignOptions = {
   expiresInSeconds?: number;
   /** Forces a download with this file name instead of inline display. */
   downloadName?: string;
+  /** يحدد Content-Type اللي R2 بيرجّعه (مهم للـAPK). */
+  contentType?: string;
 };
 
 function contentDisposition(fileName: string) {
@@ -99,6 +101,9 @@ export async function presignR2Url(key: string, options: PresignOptions = {}) {
       "response-content-disposition",
       contentDisposition(options.downloadName),
     );
+  }
+  if (options.contentType) {
+    objectUrl.searchParams.set("response-content-type", options.contentType);
   }
 
   const signed = await getAwsClient(config).sign(objectUrl.toString(), {
