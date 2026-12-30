@@ -21,6 +21,20 @@ export const Route = createFileRoute("/app/mansitk.apk")({
             return new Response("تعذّر تنزيل الملف", { status: 502 });
           }
 
+          // عدّاد التنزيلات: بنسجّل مرة واحدة لكل تنزيل كامل (من غير Range)
+          // في جدول app_events، والأرقام بتظهر في لوحة صاحب المنصة.
+          if (!request.headers.get("range")) {
+            try {
+              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+              await supabaseAdmin.from("app_events").insert({
+                kind: "download",
+                user_agent: (request.headers.get("user-agent") ?? "").slice(0, 200),
+              });
+            } catch {
+              // العدّاد مش هيوقف التنزيل
+            }
+          }
+
           const headers = new Headers();
           headers.set("Content-Type", "application/vnd.android.package-archive");
           headers.set("Content-Disposition", 'attachment; filename="mansitk.apk"');

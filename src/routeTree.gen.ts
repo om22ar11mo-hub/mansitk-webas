@@ -86,6 +86,7 @@ import { Route as AuthenticatedTeachersTeacherIdRouteImport } from './routes/_au
 import { Route as AuthenticatedVideosVideoIdRouteImport } from './routes/_authenticated/videos.$videoId'
 import { Route as ApiAppAiRouteImport } from './routes/api/app/ai'
 import { Route as ApiAppBookFileTicketRouteImport } from './routes/api/app/book-file-ticket'
+import { Route as ApiAppHelloRouteImport } from './routes/api/app/hello'
 import { Route as ApiAppPasswordResetRouteImport } from './routes/api/app/password-reset'
 import { Route as ApiAppResearchRouteImport } from './routes/api/app/research'
 import { Route as ApiAppSignupRouteImport } from './routes/api/app/signup'
@@ -484,6 +485,11 @@ const ApiAppBookFileTicketRoute = ApiAppBookFileTicketRouteImport.update({
   path: '/api/app/book-file-ticket',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAppHelloRoute = ApiAppHelloRouteImport.update({
+  id: '/api/app/hello',
+  path: '/api/app/hello',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAppPasswordResetRoute = ApiAppPasswordResetRouteImport.update({
   id: '/api/app/password-reset',
   path: '/api/app/password-reset',
@@ -587,6 +593,7 @@ export interface FileRoutesByFullPath {
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/hello': typeof ApiAppHelloRoute
   '/api/app/password-reset': typeof ApiAppPasswordResetRoute
   '/api/app/research': typeof ApiAppResearchRoute
   '/api/app/signup': typeof ApiAppSignupRoute
@@ -670,6 +677,7 @@ export interface FileRoutesByTo {
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/hello': typeof ApiAppHelloRoute
   '/api/app/password-reset': typeof ApiAppPasswordResetRoute
   '/api/app/research': typeof ApiAppResearchRoute
   '/api/app/signup': typeof ApiAppSignupRoute
@@ -755,6 +763,7 @@ export interface FileRoutesById {
   '/_authenticated/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/hello': typeof ApiAppHelloRoute
   '/api/app/password-reset': typeof ApiAppPasswordResetRoute
   '/api/app/research': typeof ApiAppResearchRoute
   '/api/app/signup': typeof ApiAppSignupRoute
@@ -840,6 +849,7 @@ export interface FileRouteTypes {
     | '/videos/$videoId'
     | '/api/app/ai'
     | '/api/app/book-file-ticket'
+    | '/api/app/hello'
     | '/api/app/password-reset'
     | '/api/app/research'
     | '/api/app/signup'
@@ -923,6 +933,7 @@ export interface FileRouteTypes {
     | '/videos/$videoId'
     | '/api/app/ai'
     | '/api/app/book-file-ticket'
+    | '/api/app/hello'
     | '/api/app/password-reset'
     | '/api/app/research'
     | '/api/app/signup'
@@ -1007,6 +1018,7 @@ export interface FileRouteTypes {
     | '/_authenticated/videos/$videoId'
     | '/api/app/ai'
     | '/api/app/book-file-ticket'
+    | '/api/app/hello'
     | '/api/app/password-reset'
     | '/api/app/research'
     | '/api/app/signup'
@@ -1063,6 +1075,7 @@ export interface RootRouteChildren {
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiAppAiRoute: typeof ApiAppAiRoute
   ApiAppBookFileTicketRoute: typeof ApiAppBookFileTicketRoute
+  ApiAppHelloRoute: typeof ApiAppHelloRoute
   ApiAppPasswordResetRoute: typeof ApiAppPasswordResetRoute
   ApiAppResearchRoute: typeof ApiAppResearchRoute
   ApiAppSignupRoute: typeof ApiAppSignupRoute
@@ -1611,6 +1624,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAppBookFileTicketRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/app/hello': {
+      id: '/api/app/hello'
+      path: '/api/app/hello'
+      fullPath: '/api/app/hello'
+      preLoaderRoute: typeof ApiAppHelloRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/app/password-reset': {
       id: '/api/app/password-reset'
       path: '/api/app/password-reset'
@@ -1766,6 +1786,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiAppAiRoute: ApiAppAiRoute,
   ApiAppBookFileTicketRoute: ApiAppBookFileTicketRoute,
+  ApiAppHelloRoute: ApiAppHelloRoute,
   ApiAppPasswordResetRoute: ApiAppPasswordResetRoute,
   ApiAppResearchRoute: ApiAppResearchRoute,
   ApiAppSignupRoute: ApiAppSignupRoute,
