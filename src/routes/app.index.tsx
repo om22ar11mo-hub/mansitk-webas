@@ -65,8 +65,7 @@ function humanSize(bytes: number) {
 function AppPage() {
   const [size, setSize] = useState<number>(0);
   const [updatedAt, setUpdatedAt] = useState<string>("");
-  const [state, setState] = useState<"idle" | "downloading" | "done" | "error">("idle");
-  const [progress, setProgress] = useState(0);
+  const [state, setState] = useState<"idle" | "downloading">("idle");
 
   // حجم الملف وتاريخ آخر تحديث — من نفس مسار التنزيل (طلب بايت واحد)
   useEffect(() => {
@@ -92,47 +91,6 @@ function AppPage() {
       alive = false;
     };
   }, []);
-
-  async function download() {
-    setState("downloading");
-    setProgress(0);
-    try {
-      const res = await fetch(APK_URL);
-      if (!res.ok || !res.body) throw new Error("no body");
-      const total = Number(res.headers.get("content-length") || size || 0);
-      const reader = res.body.getReader();
-      const chunks: Uint8Array[] = [];
-      let received = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          chunks.push(value);
-          received += value.byteLength;
-          if (total) setProgress(Math.min(99, Math.round((received / total) * 100)));
-        }
-      }
-      const blob = new Blob(chunks as unknown as BlobPart[], {
-        type: "application/vnd.android.package-archive",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "mansitk.apk";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      setProgress(100);
-      setState("done");
-    } catch {
-      // لو التحميل بالـJS فشل، بنروح للينك المباشر
-      setState("error");
-      window.location.href = APK_URL;
-    }
-  }
-
-  const busy = state === "downloading";
 
   return (
     <div dir="rtl" className="min-h-screen bg-background px-4 pb-16 pt-6">
@@ -169,30 +127,25 @@ function AppPage() {
             اللي بتنزّلها بتفضل معاك تقراها من غير إنترنت.
           </p>
 
-          <button
-            type="button"
-            onClick={download}
-            disabled={busy}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-4 text-base font-extrabold text-primary-foreground shadow-card transition active:scale-[.99] disabled:opacity-70"
+          <a
+            href={APK_URL}
+            download
+            onClick={() => setState("downloading")}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-4 text-base font-extrabold text-primary-foreground shadow-card transition active:scale-[.99]"
           >
-            {busy ? `بينزل… استنى (${progress}٪)` : state === "done" ? "✅ اتنزّل — افتح الملف وثبّته" : "⬇️ نزّل التطبيق"}
-          </button>
+            {state === "downloading" ? "⏳ بينزل… استنى" : "⬇️ نزّل التطبيق"}
+          </a>
 
-          {busy && (
+          {state === "downloading" && (
             <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-black/10">
-              <div
-                className="h-full rounded-full bg-primary transition-all"
-                style={{ width: `${Math.max(3, progress)}%` }}
-              />
+              <div className="h-full w-1/2 animate-pulse rounded-full bg-primary" />
             </div>
           )}
 
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            {state === "done"
-              ? "الملف في مجلد التنزيلات — دوس عليه واختار تثبيت."
-              : state === "error"
-                ? "التنزيل المباشر مش شغال على المتصفح ده — جرّب اللينك تحت."
-                : "نزّل من نفس اللينك ده في أي وقت تجيب آخر نسخة."}
+            {state === "downloading"
+              ? "التنزيل بدأ — سيب الصفحة مفتوحة لحد ما يخلص، وشوف شريط التنزيل في المتصفح."
+              : "نزّل من نفس اللينك ده في أي وقت تجيب آخر النسخة."}
           </p>
 
           <p className="mt-1 text-center text-[11px]">
