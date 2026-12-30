@@ -26,6 +26,8 @@ export const Route = createFileRoute("/api/push/register")({
           const KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
           const token = (request.headers.get("authorization") || "").replace("Bearer ", "").trim();
           if (!SUPABASE_URL || !KEY || !token) return json({ error: "غير مصرح" }, 401);
+          // توكن مش JWT أصلاً → غير مصرح مش خطأ سيرفر
+          if (token.split(".").length !== 3) return json({ error: "غير مصرح" }, 401);
 
           const supabase = createClient(SUPABASE_URL, KEY, {
             global: { headers: { Authorization: `Bearer ${token}` } },
