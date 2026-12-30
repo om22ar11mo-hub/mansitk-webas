@@ -29,9 +29,10 @@ export type StudentProfile = {
 // موديلات كل مساعد حسب تقرير ٢٧/١٢: لايت افتراضي وفلاش للصعب في المواد،
 // وجيمّا ٤ للزميل/الدراسة (حصة يومية أكبر بكتير). لو الأول رجّع خطأ بنجرب اللي بعده.
 const MODELS: Record<Feature, string[]> = {
-  subject: ["gemini-3.5-flash-lite", "gemini-3.8-flash"],
-  companion: ["gemma-4-26b-a4b", "gemini-3.5-flash-lite"],
-  general: ["gemini-3.5-flash-lite"],
+  // الاسم المقترح في التقرير الأول، وبعده أسماء الموديلات المتأكدة على المنصة
+  subject: ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview"],
+  companion: ["gemma-4-26b-a4b", "gemini-flash-lite-latest"],
+  general: ["gemini-flash-lite-latest"],
 };
 
 // كل مساعد ليه ٣ مفاتيح (أساسي + بديلين) وكل واحد على project مختلف،
