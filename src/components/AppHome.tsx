@@ -149,6 +149,8 @@ export default function Home() {
             </Link>
           )}
 
+          <DhikrBar />
+
           {books?.[0] && (
             <Link
               to="/read/$bookId"
@@ -198,8 +200,6 @@ export default function Home() {
               </Link>
             ))}
           </div>
-
-          <DhikrBar />
 
           <CompanionCard />
 
