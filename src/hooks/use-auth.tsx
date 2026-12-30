@@ -128,16 +128,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // بنقرا الجلسة من التخزين المحلي على طول: أوفلاين supabase بيرجّع null
     // لأنه بيحاول يجدّد التوكن على الشبكة، والمستخدم المسجّل مايتحولش لزائر.
     const cached = readCachedSession();
+    // مهم: مبنقولش «خلص التحميل» غير بعد ما الدور والبروفايل يوصلوا،
+    // وإلا بوابة /admin تشوف isAdmin=false لحظة وترجّع الأدمن للرئيسية.
     if (cached) {
       setSession(cached as never);
-      setLoading(false);
-      void load(cached.user!.id);
+      void load(cached.user!.id).finally(() => setLoading(false));
     }
     supabase.auth.getSession().then(({ data }) => {
       const session = data.session ?? (isOffline() ? cached : null);
       if (session) setSession(session as never);
-      setLoading(false);
-      if (session?.user) void load(session.user.id);
+      if (session?.user) void load(session.user.id).finally(() => setLoading(false));
+      else setLoading(false);
     });
 
     return () => sub.subscription.unsubscribe();
