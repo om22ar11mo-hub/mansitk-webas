@@ -131,16 +131,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <div className="min-w-0 flex-1">
-      {!authLoading &&
-        !!user &&
-        !!profile &&
-        (!profile.track ||
-          !profile.study_path ||
-          !profile.elective ||
-          !profile.governorate ||
-          !profile.city ||
-          !(profile as { religion?: string | null }).religion ||
-          !(profile as { age?: number | null }).age) && (
+      {/* الشاشة بتحكم على نفسها: بتظهر لو فيه حقل ناقص، وبتفتح كمان من زرار «بياناتي الدراسية» */}
+      {!authLoading && !!user && !!profile && (
           <Suspense fallback={null}>
             <TrackSetupModal />
           </Suspense>
