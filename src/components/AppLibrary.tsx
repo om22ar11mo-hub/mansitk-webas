@@ -19,7 +19,7 @@ import { useSavedBooks } from "@/hooks/use-saved-books";
 import { cacheLoadedAssets } from "@/lib/pwa-cache";
 import { BOOK_TYPES, GRADES } from "@/lib/consts";
 import { TRACKS } from "@/lib/tracks";
-import { MATCH_THRESHOLD, scoreRow } from "@/lib/arabic-search";
+import { MATCH_THRESHOLD, nearestMatches, scoreRow } from "@/lib/arabic-search";
 import {
   Select,
   SelectContent,
@@ -170,9 +170,8 @@ export default function Library({ initialType }: { initialType?: string }) {
         score: query ? scoreRow(query, [b.title, sName, b.material_type, b.note]) : 0,
       };
     });
-    return scored
-    .filter(({ b, score }) => {
-      if (query && score < MATCH_THRESHOLD) return false;
+    const filtered = scored
+    .filter(({ b }) => {
       if (materialType !== "all" && (b.material_type ?? "كتاب") !== materialType) return false;
       if (bookType !== "all" && b.book_type !== bookType) return false;
       // الكتب المشتركة بين كل المسارات بتفضل ظاهرة مع أي مسار
@@ -190,13 +189,48 @@ export default function Library({ initialType }: { initialType?: string }) {
       // الكتب اللي لسه من غير صف بتفضل ظاهرة مع أي صف عشان ما تختفيش
       if (grade !== "all" && b.grade !== grade && b.grade !== null) return false;
       return true;
-    })
-    .sort((x, y) => (query ? y.score - x.score : 0))
-    .map(({ b }) => b);
+    });
+
+    if (!query) return filtered.map(({ b }) => b);
+    const exact = filtered.filter(({ score }) => score >= MATCH_THRESHOLD);
+    if (exact.length) return exact.sort((x, y) => y.score - x.score).map(({ b }) => b);
+    return [];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, query, materialType, bookType, section, term, subjectId, grade, subjectMap]);
 
-  const visibleBooks = useMemo(() => books.slice(0, shown), [books, shown]);
+  // مفيش نتيجة مطابقة؟ بنعرض أقرب الحاجات شبه اللي اتكتب بدل «مفيش نتايج»
+  const nearBooks = useMemo(() => {
+    const query = q.trim();
+    if (!query || books.length) return [] as typeof books;
+    const pool = (data ?? []).filter((b) => {
+      if (materialType !== "all" && (b.material_type ?? "كتاب") !== materialType) return false;
+      if (bookType !== "all" && b.book_type !== bookType) return false;
+      if (
+        section !== "all" &&
+        b.section !== section &&
+        b.section !== COMMON_SECTION &&
+        b.section !== RESEARCH_SECTION &&
+        b.section !== null
+      )
+        return false;
+      if (term !== "all" && b.term !== term) return false;
+      if (subjectId !== "all" && b.subject_id !== subjectId) return false;
+      if (grade !== "all" && b.grade !== grade && b.grade !== null) return false;
+      return true;
+    });
+    return nearestMatches(query, pool, (b) => [
+      b.title,
+      subjectName(b.subject_id) || b.subject,
+      b.material_type,
+      b.note,
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, q, books.length, materialType, bookType, section, term, subjectId, grade, subjectMap]);
+
+  const listBooks = books.length ? books : nearBooks;
+  const showingNear = !books.length && nearBooks.length > 0;
+
+  const visibleBooks = useMemo(() => listBooks.slice(0, shown), [listBooks, shown]);
 
   async function download(path: string, title: string, bookId: string) {
     const { url } = await getPlatformFileUrl({
@@ -464,7 +498,7 @@ export default function Library({ initialType }: { initialType?: string }) {
             </div>
           ))}
         </div>
-      ) : books.length === 0 ? (
+      ) : listBooks.length === 0 ? (
         hasActiveFilters ? (
           <div className="rounded-2xl bg-card p-5 text-center shadow-card">
             <p className="text-sm font-bold">مفيش كتب مطابقة للفلاتر دي</p>
@@ -480,6 +514,11 @@ export default function Library({ initialType }: { initialType?: string }) {
         )
       ) : (
         <div className="space-y-5">
+          {showingNear && (
+            <p className="mb-2 rounded-xl bg-card px-3 py-2 text-xs font-bold text-muted-foreground shadow-card">
+              مفيش نتايج مطابقة لـ«{q.trim()}» — دي أقرب حاجة لقيناها.
+            </p>
+          )}
           {visibleBooks.map((b) => (
             <div key={b.id} className="g4-card g4-tab relative p-4">
               <div>
@@ -697,7 +736,7 @@ export default function Library({ initialType }: { initialType?: string }) {
             </div>
           ))}
         </div>
-      ) : books.length === 0 ? (
+      ) : listBooks.length === 0 ? (
         hasActiveFilters ? (
           <div className="rounded-2xl bg-card p-5 text-center shadow-card">
             <p className="text-sm font-bold">مفيش كتب مطابقة للفلاتر دي</p>
@@ -713,6 +752,11 @@ export default function Library({ initialType }: { initialType?: string }) {
         )
       ) : (
         <div className="space-y-3">
+          {showingNear && (
+            <p className="mb-2 rounded-xl bg-card px-3 py-2 text-xs font-bold text-muted-foreground shadow-card">
+              مفيش نتايج مطابقة لـ«{q.trim()}» — دي أقرب حاجة لقيناها.
+            </p>
+          )}
           {visibleBooks.map((b) => (
             <div key={b.id} className="rounded-2xl bg-card p-4 shadow-card">
               <div className="flex items-start gap-3">

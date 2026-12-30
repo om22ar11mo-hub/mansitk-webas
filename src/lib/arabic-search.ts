@@ -65,6 +65,12 @@ export function editDistance(a: string, b: string): number {
 export function similarity(a: string, b: string): number {
   if (!a || !b) return 0;
   if (a === b) return 1;
+  // جزء من أول الكلمة (زي «استمار» → «استماره») = مطابقة قوية جدًا
+  const shorter0 = a.length <= b.length ? a : b;
+  const longer0 = a.length <= b.length ? b : a;
+  if (shorter0.length >= 3 && longer0.startsWith(shorter0)) {
+    return 0.9 + 0.1 * (shorter0.length / longer0.length);
+  }
   if (a.includes(b) || b.includes(a)) {
     const shorter = Math.min(a.length, b.length);
     const longer = Math.max(a.length, b.length);
@@ -88,6 +94,9 @@ export function similarity(a: string, b: string): number {
 /** أقل تشابه نقبله عشان نتيجة تتحسب «قريبة». */
 export const MATCH_THRESHOLD = 0.52;
 
+/** أقل تشابه نقبله في «أقرب النتايج» لما مفيش نتيجة مطابقة خالص. */
+export const NEAR_THRESHOLD = 0.3;
+
 /**
  * نتيجة البحث لسطر واحد: ٠ ل١٠٠.
  * بتقارن كلمات البحث بكلمات الحقول، وبتدي وزن أعلى لبداية العنوان.
@@ -99,6 +108,7 @@ export function scoreRow(query: string, fields: Array<string | null | undefined>
   if (!rowTokens.length) return 0;
 
   let total = 0;
+  let weakest = 1;
   for (const qt of qTokens) {
     let best = 0;
     for (const rt of rowTokens) {
@@ -107,8 +117,11 @@ export function scoreRow(query: string, fields: Array<string | null | undefined>
       if (best === 1) break;
     }
     total += best;
+    if (best < weakest) weakest = best;
   }
-  return total / qTokens.length;
+  const avg = total / qTokens.length;
+  // كل كلمات البحث لقوا حاجة قريبة → السطر ده أنسب من سطر فيه كلمة ضايعة
+  return weakest >= 0.5 ? Math.min(1, avg + 0.06) : avg;
 }
 
 export type Searchable = {
@@ -136,4 +149,26 @@ export function rankByQuery<T extends Searchable>(query: string, rows: T[]): T[]
     .filter((x) => x.score >= MATCH_THRESHOLD)
     .sort((a, b) => b.score - a.score)
     .map((x) => x.row);
+}
+
+
+/**
+ * لو مفيش نتيجة مطابقة، بترجّع أقرب الحاجات شبه اللي اتكتب (بدل «مفيش نتايج»).
+ * rows جاهزة بعد باقي الفلاتر، وبنرجّع أعلى `limit` سطر حسب التشابه.
+ */
+export function nearestMatches<T>(
+  query: string,
+  rows: T[],
+  fields: (row: T) => Array<string | null | undefined>,
+  limit = 12,
+): T[] {
+  const q = query.trim();
+  if (!q) return [];
+  const scored = rows
+    .map((row) => ({ row, score: scoreRow(q, fields(row)) }))
+    .sort((a, b) => b.score - a.score);
+  const close = scored.filter((x) => x.score >= NEAR_THRESHOLD);
+  // لو مفيش حاجة قريبة خالص، بنعرض أعلى تشابه متاح (بدل «مفيش نتايج» فاضية)
+  const pool = close.length ? close : scored.filter((x) => x.score > 0);
+  return pool.slice(0, limit).map((x) => x.row);
 }
