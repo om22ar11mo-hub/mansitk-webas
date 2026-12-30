@@ -79,16 +79,16 @@ const TOOL_SPECS = [
   {
     name: "search_students",
     description:
-      "ترجّع بيانات طلاب (الاسم، رقم التليفون، الصف، المحافظة، تاريخ التسجيل). لو المدير طلب أرقام من غير ما يسمّي حد، ناديها من غير query وهترجّع آخر الطلاب المسجلين. استخدمها فقط لما المدير يطلب أرقام تليفونات أو تفاصيل طالب معيّن أو مجموعة طلاب.",
+      "ترجّع بيانات طالب أو مجموعة طلاب بالاسم أو برقم التليفون (الاسم، رقم التليفون، الصف، المحافظة، تاريخ التسجيل). لازم المدير يحدّد اسم أو رقم بنفسه؛ من غير معرّف محدد الأداة بترفض. استخدمها فقط لما المدير يطلب أرقام تليفونات أو تفاصيل طالب معيّن.",
     props: { query: "string", limit: "integer" },
-    required: [],
+    required: ["query"],
   },
   {
     name: "recent_messages",
     description:
-      "ترجّع نص رسائل الطلاب الواردة (الاسم + نص الرسالة). استخدمها فقط لما المدير يطلب نصوص رسائل أو يسأل عن شكوى/رسالة معيّنة.",
-    props: { limit: "integer", unreadOnly: "boolean" },
-    required: [],
+      "ترجّع نص رسائل طالب واحد بعينه (الاسم + نص الرسالة) بعد ما المدير يحدّد اسمه أو رقمه. من غير معرّف محدد الأداة بترفض. استخدمها فقط لما المدير يطلب نصوص رسائل طالب معيّن أو يسأل عن شكوى بالاسم.",
+    props: { query: "string", limit: "integer", unreadOnly: "boolean" },
+    required: ["query"],
   },
   {
     name: "student_activity",
@@ -103,12 +103,29 @@ type SupabaseLike = {
   from: (table: string) => any;
 };
 
+/** المعرّف اللي المدير لازم يكتبه بنفسه قبل أي أداة بتلمس بيانات طالب. */
+function studentIdentifier(args: Record<string, unknown>) {
+  const raw = String(args["query"] ?? "").trim();
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length >= 4) return { kind: "phone" as const, value: digits };
+  if (raw.replace(/\s/g, "").length >= 3) return { kind: "name" as const, value: raw };
+  return null;
+}
+
+const NEEDS_ID =
+  "مرفوض: لازم المدير يحدّد اسم طالب أو رقم تليفون بنفسه قبل ما أفتح بيانات طالب. مفيش سحب قوائم طلاب.";
+
 async function runTool(
   supabase: SupabaseLike,
   name: string,
   args: Record<string, unknown>
 ): Promise<unknown> {
   const limit = Math.min(Number(args["limit"]) || 20, 50);
+
+  // أي أداة بتلمس بيانات طالب لازم معرّف محدد — مفيش «هات آخر ٢٠ طالب».
+  if (name === "search_students" || name === "recent_messages" || name === "student_activity") {
+    if (!studentIdentifier(args)) return { error: NEEDS_ID, refused: true };
+  }
 
   if (name === "search_students") {
     const query = String(args["query"] || "").trim();
@@ -118,9 +135,7 @@ async function runTool(
       .select("id, name, phone, grade, city, created_at")
       .order("created_at", { ascending: false })
       .limit(limit);
-    if (query) {
-      q = digits.length >= 4 ? q.ilike("phone", `%${digits}%`) : q.ilike("name", `%${query}%`);
-    }
+    q = digits.length >= 4 ? q.ilike("phone", `%${digits}%`) : q.ilike("name", `%${query}%`);
     const { data, error } = await q;
     if (error) return { error: error.message };
     return {
@@ -135,23 +150,30 @@ async function runTool(
   }
 
   if (name === "recent_messages") {
+    const id = studentIdentifier(args);
+    if (!id) return { error: NEEDS_ID, refused: true };
     const unreadOnly = args["unreadOnly"] === true;
+    // نحدّد الطالب الأول (اسم أو رقم) وبعدها رسايله هو بس
+    let people = supabase.from("profiles").select("id, name").limit(5);
+    people = id.kind === "phone" ? people.ilike("phone", `%${id.value}%`) : people.ilike("name", `%${id.value}%`);
+    const { data: found, error: findErr } = await people;
+    if (findErr) return { error: findErr.message };
+    const ids = (found ?? []).map((p: any) => p.id);
+    if (!ids.length) return { messages: [], note: "مفيش طالب بالاسم أو الرقم ده" };
+    const names = new Map<string, string>();
+    for (const p of found ?? []) names.set(p.id, p.name || "طالب");
+
     let q = supabase
       .from("direct_messages")
       .select("student_id, text, read_at, from_admin, created_at")
       .eq("from_admin", false)
+      .in("student_id", ids)
       .order("created_at", { ascending: false })
       .limit(limit);
     if (unreadOnly) q = q.is("read_at", null);
     const { data, error } = await q;
     if (error) return { error: error.message };
     const rows = data ?? [];
-    const ids = [...new Set(rows.map((r: any) => r.student_id).filter(Boolean))];
-    const names = new Map<string, string>();
-    if (ids.length) {
-      const { data: people } = await supabase.from("profiles").select("id, name").in("id", ids);
-      for (const p of people ?? []) names.set(p.id, p.name || "طالب");
-    }
     return {
       messages: rows.map((r: any) => ({
         student: names.get(r.student_id) || "طالب",
@@ -195,6 +217,7 @@ function systemPrompt(aggregate: string) {
   return `أنت المساعد الإداري الذكي لمنصة "منصتك"، وتتحدث مع مدير المنصة عمر مصطفى.
 معاك في كل سؤال إحصائيات مجمّعة بس. أرقام تليفونات الطلاب ونصوص رسائلهم وتفاصيل طالب معيّن مش معاك.
 لو المدير طلب أرقام تليفونات، أو تفاصيل طالب/مجموعة طلاب بالاسم، أو نص رسالة، أو نشاط طالب معيّن: نادي الأداة المناسبة وخُد البيانات وقتها، وبعدها ابعت اللي طلبه بالظبط.
+مهم: الأدوات لازم معرّف طالب محدد (اسم أو رقم) المدير هو اللي كتبه. لو المدير طلب «أرقام الطلاب» من غير ما يسمّي حد، متحاولش تنادي أي أداة واطلب منه يحدد اسم أو رقم. ممنوع سحب قوائم طلاب.
 لو السؤال عام (أعداد، توزيعات، إحصائيات) جاوب من الأرقام المجمّعة اللي تحت، ومتناديش أي أداة.
 لو الأداة رجّعت إن مفيش نتيجة، قول كده بصراحة ومتخمّنش.
 ممنوع منعاً باتاً استخدام النجوم (**) نهائياً في النصوص.

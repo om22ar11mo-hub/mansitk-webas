@@ -41,6 +41,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { design } = useDesignTheme();
   const [assistantOpen, setAssistantOpen] = useState(false);
+
+  // الهيدر بقى فيه اللوجو والجرس بس — لوحة الاختصارات بتتفتح من زرار جوه المحتوى
+  useEffect(() => {
+    const open = () => setAssistantOpen(true);
+    window.addEventListener("mtk:assistant", open);
+    return () => window.removeEventListener("mtk:assistant", open);
+  }, []);
   const isPublicBookPage = location.pathname.startsWith("/b/");
   const router = useRouter();
   const { profile, isAdmin, user, signOut, loading: authLoading } = useAuth();
@@ -218,21 +225,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <span className="g4-hdot">{unreadCount > 9 ? "9+" : unreadCount}</span>
                 )}
               </Link>
-              <InstallButton variant="g4" />
-              <button
-                type="button"
-                data-assistant-toggle
-                onClick={() => setAssistantOpen((v) => !v)}
-                aria-label={assistantOpen ? "إغلاق الاختصارات" : "فتح الاختصارات السريعة"}
-                aria-expanded={assistantOpen}
-                className="g4-hbtn"
-              >
-                {assistantOpen ? (
-                  <X className="size-5 text-[#1d5557]" />
-                ) : (
-                  <Sparkles className="size-5 text-[#1d5557]" />
-                )}
-              </button>
             </div>
           </div>
           {assistantOpen && <AssistantPanel onClose={() => setAssistantOpen(false)} />}

@@ -21,6 +21,8 @@ import {
   Hand,
   MessageCircle,
   Plus,
+  Sparkles,
+  Download,
   Mic,
   PenLine,
 } from "lucide-react";
@@ -155,6 +157,20 @@ export default function Home({ initialBooks }: { initialBooks?: HomeBook[] } = {
               className="h-12 w-full rounded-xl bg-[#fbf4e8] pr-9 pl-3 text-sm font-semibold text-[#2a2018] shadow-[0_2px_0_rgba(42,32,24,.12)] outline-none placeholder:font-medium placeholder:text-[#8b7a68]"
             />
           </form>
+
+          {/* اختصارات سريعة + تثبيت التطبيق: مكانهم في المحتوى مش في الهيدر */}
+          <div className="mt-2.5 flex gap-2">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("mtk:assistant"))}
+              className="g4-btn g4-btn--ghost flex-1 px-3 py-2 text-[12px]"
+            >
+              <Sparkles className="size-4" /> اختصارات سريعة
+            </button>
+            <Link to="/app" className="g4-btn g4-btn--ghost flex-1 px-3 py-2 text-[12px]">
+              <Download className="size-4" /> تثبيت التطبيق
+            </Link>
+          </div>
 
           {q.trim() && (
             <Link
