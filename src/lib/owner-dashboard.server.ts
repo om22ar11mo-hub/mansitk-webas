@@ -2,6 +2,8 @@
 import { createClient } from "@supabase/supabase-js";
 
 const OWNER_PHONE = String(process.env["SUPER_ADMIN_PHONE"] ?? "01552003888").replace(/\D/g, "");
+/** للتشخيص بس: آخر ٤ أرقام من رقم صاحب المنصة اللي السيرفر شايفه. */
+export const OWNER_PHONE_DEBUG = OWNER_PHONE;
 
 function normalizePhone(phone: string | null | undefined) {
   const digits = String(phone ?? "").replace(/\D/g, "");
