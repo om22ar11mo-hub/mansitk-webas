@@ -53,12 +53,18 @@ export const Route = createFileRoute("/api/app/ai")({
             content: String(m.content).slice(0, 8000),
           }));
 
-          const url = new URL("/api/ai-stream", request.url);
-          const upstream = await fetch(url.toString(), {
+          // بننده هاندلر /api/ai-stream في نفس العملية — مش fetch على نفس الدومين
+          // (Cloudflare بيمنع الـloopback على نفس الـzone برمز 1042).
+          const aiModule: any = await import("../ai-stream");
+          const handler = aiModule.Route?.options?.server?.handlers?.POST;
+          if (!handler) return json({ error: "المساعد مش متاح" }, 503);
+
+          const inner = new Request(new URL("/api/ai-stream", request.url).toString(), {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
             body: JSON.stringify({ message, history }),
           });
+          const upstream: Response = await handler({ request: inner, params: {} });
 
           if (!upstream.ok && upstream.headers.get("content-type")?.includes("application/json")) {
             return new Response(upstream.body, {
