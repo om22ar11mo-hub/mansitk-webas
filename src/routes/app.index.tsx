@@ -1,7 +1,8 @@
 // صفحة تحميل تطبيق أندرويد: /app
-// الهدف: الطالب يعرف ينزّل التطبيق ويثبّته، ويعرف إن تحذير «التطبيق مش معروف»
-// من Play Protect طبيعي لأي تطبيق مش من جوجل بلاي.
+// الهدف: الطالب يشوف حجم الملف وإصداره، ينزّل بضغطة زرار مع مؤشر تقدم،
+// ويعرف خطوات التثبيت وإن تحذير «التطبيق مش معروف» طبيعي.
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 
 const SITE = "https://www.mansitk.workers.dev";
 const APK_URL = "/app/mansitk.apk";
@@ -28,18 +29,18 @@ export const Route = createFileRoute("/app/")({
 const STEPS = [
   {
     n: "١",
-    t: "اضغط «تحميل التطبيق»",
-    d: "الملف بينزل على تليفونك في مجلد التنزيلات. حجمه حوالي ٣٧ ميجا، فخد بالك لو النت بطيء.",
+    t: "اضغط «نزّل التطبيق» فوق",
+    d: "الملف بينزل على تليفونك في مجلد التنزيلات. خد بالك لو النت بطيء — الحجم حوالي ٤٠ ميجا.",
   },
   {
     n: "٢",
     t: "افتح الملف واضغط «تثبيت»",
-    d: "لو المتصفح سألك تأكد إنك عايز تفتح الملف، اختار «فتح» أو «تثبيت».",
+    d: "لو المتصفح سألك تأكد إنك عايز تفتح الملف، اختار «فتح».",
   },
   {
     n: "٣",
     t: "لو ظهر «التطبيق مش معروف» اختار «تثبيت على أي حال»",
-    d: "الرسالة دي بتظهر لأي تطبيق مش نازل من جوجل بلاي، وده طبيعي. اضغط «الإعدادات» واسمح للتطبيق إنه يتثبت، وبعدها ارجع واضغط «تثبيت على أي حال».",
+    d: "الرسالة دي بتظهر لأي تطبيق مش نازل من جوجل بلاي، وده طبيعي. اضغط «الإعدادات» ← «السماح من هذا المصدر»، وبعدها ارجع واضغط «تثبيت على أي حال».",
   },
   {
     n: "٤",
@@ -55,7 +56,84 @@ const FEATURES = [
   { icon: "🔎", t: "أبحاث البكالوريا", d: "قايمة الأبحاث كلها وملفاتها." },
 ];
 
+function humanSize(bytes: number) {
+  if (!bytes) return "";
+  const mb = bytes / (1024 * 1024);
+  return `${mb.toFixed(1)} ميجا`;
+}
+
 function AppPage() {
+  const [size, setSize] = useState<number>(0);
+  const [updatedAt, setUpdatedAt] = useState<string>("");
+  const [state, setState] = useState<"idle" | "downloading" | "done" | "error">("idle");
+  const [progress, setProgress] = useState(0);
+
+  // حجم الملف وتاريخ آخر تحديث — من نفس مسار التنزيل (طلب بايت واحد)
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch(APK_URL, { headers: { Range: "bytes=0-0" } });
+        const cr = res.headers.get("content-range"); // bytes 0-0/40123456
+        const total = cr ? Number(cr.split("/")[1]) : Number(res.headers.get("content-length") || 0);
+        const lm = res.headers.get("last-modified");
+        if (!alive) return;
+        if (Number.isFinite(total) && total > 0) setSize(total);
+        if (lm) {
+          setUpdatedAt(
+            new Date(lm).toLocaleDateString("ar-EG", { day: "2-digit", month: "long", year: "numeric" }),
+          );
+        }
+      } catch {
+        /* الحجم مش حرج */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function download() {
+    setState("downloading");
+    setProgress(0);
+    try {
+      const res = await fetch(APK_URL);
+      if (!res.ok || !res.body) throw new Error("no body");
+      const total = Number(res.headers.get("content-length") || size || 0);
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let received = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          received += value.byteLength;
+          if (total) setProgress(Math.min(99, Math.round((received / total) * 100)));
+        }
+      }
+      const blob = new Blob(chunks as unknown as BlobPart[], {
+        type: "application/vnd.android.package-archive",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "mansitk.apk";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setProgress(100);
+      setState("done");
+    } catch {
+      // لو التحميل بالـJS فشل، بنروح للينك المباشر
+      setState("error");
+      window.location.href = APK_URL;
+    }
+  }
+
+  const busy = state === "downloading";
+
   return (
     <div dir="rtl" className="min-h-screen bg-background px-4 pb-16 pt-6">
       <div className="mx-auto max-w-3xl">
@@ -72,14 +150,16 @@ function AppPage() {
             <img
               src="/img/mansitk-icon-192.png"
               alt="منصتك"
-              width={56}
-              height={56}
-              className="size-14 rounded-2xl"
+              width={64}
+              height={64}
+              className="size-16 rounded-2xl"
             />
-            <div>
-              <h1 className="text-xl font-extrabold">تطبيق منصتك للأندرويد</h1>
-              <p className="mt-1 text-xs text-muted-foreground">
-                أندرويد ٧ وأحدث • الحجم ~٣٧ ميجا • مجاني
+            <div className="min-w-0">
+              <h1 className="text-xl font-extrabold">تطبيق منصتك</h1>
+              <p className="mt-1 text-xs text-muted-foreground">أندرويد ٧ وأحدث • مجاني</p>
+              <p className="mt-1 text-xs font-bold text-foreground">
+                {size ? `الحجم ${humanSize(size)}` : "الحجم حوالي ٤٠ ميجا"}
+                {updatedAt ? ` • آخر تحديث ${updatedAt}` : ""}
               </p>
             </div>
           </div>
@@ -89,15 +169,36 @@ function AppPage() {
             اللي بتنزّلها بتفضل معاك تقراها من غير إنترنت.
           </p>
 
-          <a
-            href={APK_URL}
-            download
-            className="mt-4 block w-full rounded-2xl bg-primary px-5 py-3.5 text-center text-base font-extrabold text-primary-foreground shadow-card active:scale-[.99]"
+          <button
+            type="button"
+            onClick={download}
+            disabled={busy}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-4 text-base font-extrabold text-primary-foreground shadow-card transition active:scale-[.99] disabled:opacity-70"
           >
-            ⬇️ تحميل التطبيق
-          </a>
+            {busy ? `بينزل… استنى (${progress}٪)` : state === "done" ? "✅ اتنزّل — افتح الملف وثبّته" : "⬇️ نزّل التطبيق"}
+          </button>
+
+          {busy && (
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-black/10">
+              <div
+                className="h-full rounded-full bg-primary transition-all"
+                style={{ width: `${Math.max(3, progress)}%` }}
+              />
+            </div>
+          )}
+
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            الملف بيحدّث نفسه — نزّل من نفس اللينك ده في أي وقت تجيب آخر نسخة.
+            {state === "done"
+              ? "الملف في مجلد التنزيلات — دوس عليه واختار تثبيت."
+              : state === "error"
+                ? "التنزيل المباشر مش شغال على المتصفح ده — جرّب اللينك تحت."
+                : "نزّل من نفس اللينك ده في أي وقت تجيب آخر نسخة."}
+          </p>
+
+          <p className="mt-1 text-center text-[11px]">
+            <a href={APK_URL} download className="font-bold text-primary underline">
+              لو الزرار مش بيشتغل — نزّل من اللينك ده
+            </a>
           </p>
         </header>
 
