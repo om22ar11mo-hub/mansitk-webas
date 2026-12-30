@@ -75,16 +75,79 @@ html.dark {
   overflow: hidden;
   pointer-events: none;
 }
-.glass-backdrop::before,
-.glass-backdrop::after {
-  content: "";
+.glass-backdrop {
+  background:
+    radial-gradient(120% 90% at 85% -10%, rgba(29, 85, 87, 0.55), transparent 60%),
+    radial-gradient(100% 80% at 0% 100%, rgba(166, 61, 34, 0.45), transparent 62%),
+    linear-gradient(180deg, #f6ecdc 0%, #efe0c8 100%);
+  transition: background var(--dur-cross) var(--ease-out);
+}
+html.light .glass-backdrop {
+  background:
+    radial-gradient(120% 90% at 85% -10%, rgba(29, 85, 87, 0.55), transparent 60%),
+    radial-gradient(100% 80% at 0% 100%, rgba(166, 61, 34, 0.42), transparent 62%),
+    linear-gradient(180deg, #0f0d0b 0%, #171310 100%);
+}
+.glass-blob {
   position: absolute;
   border-radius: 50%;
-  filter: blur(60px);
-  transition:
-    opacity var(--dur-cross) var(--ease-out),
-    transform var(--dur-cross) var(--ease-out);
+  filter: blur(70px);
+  transition: opacity var(--dur-cross) var(--ease-out), transform var(--dur-cross) var(--ease-out);
 }
+.glass-blob-a {
+  width: 62vmax; height: 62vmax; top: -24vmax; right: -18vmax;
+  background: radial-gradient(circle at 45% 45%, rgba(37, 99, 101, 0.85), transparent 68%);
+  opacity: 0.75;
+}
+.glass-blob-b {
+  width: 54vmax; height: 54vmax; bottom: -20vmax; left: -16vmax;
+  background: radial-gradient(circle at 55% 55%, rgba(192, 90, 58, 0.75), transparent 68%);
+  opacity: 0.6;
+}
+.glass-blob-c {
+  width: 44vmax; height: 44vmax; top: 30%; left: 35%;
+  background: radial-gradient(circle at 50% 50%, rgba(246, 236, 220, 0.75), transparent 70%);
+  opacity: 0.5;
+}
+html.light .glass-blob-a { opacity: 0.5; }
+html.light .glass-blob-b { opacity: 0.42; }
+html.light .glass-blob-c { opacity: 0.14; }
+
+/* تحت التصميم الجديد: الخلفية تبان من ورا المحتوى، والكروت تبقى زجاج */
+html[data-design="g4"] body,
+html[data-design="g4"].light body,
+html[data-design="g4"].dark body {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+html[data-design="g4"] .g4-card,
+html[data-design="g4"] .bg-card {
+  background: var(--glass-fill) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow) !important;
+  border-radius: var(--glass-radius);
+  color: var(--glass-ink);
+}
+html[data-design="g4"] .g4-hero {
+  background: linear-gradient(160deg, rgba(37, 99, 101, 0.85) 0%, rgba(22, 66, 68, 0.9) 70%) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: var(--glass-shadow) !important;
+  border-radius: var(--glass-radius);
+}
+/* في الغامق: النصوص اللي كانت مكتوبة بلون ثابت تتقلب فاتحة */
+html.light[data-design="g4"] .text-\[\#2a2018\],
+html.light[data-design="g4"] .text-\[\#4a3626\] { color: #f3e9da !important; }
+html.light[data-design="g4"] .text-\[\#8b7a68\],
+html.light[data-design="g4"] .text-\[\#6b5a4b\] { color: #b6a894 !important; }
+html.light[data-design="g4"] .bg-\[\#fbf4e8\] { background-color: rgba(255,255,255,.10) !important; }
+html.light[data-design="g4"] .bg-\[\#e8ddc9\] { background-color: rgba(255,255,255,.10) !important; }
+html.light[data-design="g4"] .g4-body,
+html.light[data-design="g4"] .g4-small { color: var(--glass-ink-soft); }
+
 .glass-backdrop::before {
   width: 70vmax;
   height: 70vmax;
@@ -144,4 +207,28 @@ html.dark .glass-backdrop::after {
   .glass-backdrop::after {
     transition: none !important;
   }
+}
+
+/* تحت التصميم الجديد: أي خلفية كريمية ثابتة تبقى شفافة عشان الخلفية الضبابية تبان */
+html[data-design="g4"] .g4,
+html[data-design="g4"] .bg-\[\#f6ecdc\],
+html[data-design="g4"] .bg-\[\#fbf4e8\],
+html[data-design="g4"] .bg-\[\#f3e6d2\] {
+  background-color: transparent !important;
+}
+html.light[data-design="g4"] .g4,
+html.light[data-design="g4"] .bg-\[\#f6ecdc\],
+html.light[data-design="g4"] .bg-\[\#fbf4e8\] {
+  background-color: transparent !important;
+}
+/* الهيدر والشريط السفلي: زجاج فوق الخلفية */
+html[data-design="g4"] header.bg-header-gradient {
+  background: linear-gradient(180deg, rgba(28, 80, 82, 0.92) 0%, rgba(22, 66, 68, 0.95) 100%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+html[data-design="g4"] .bottom-nav-glass,
+html[data-design="g4"] nav[aria-label] {
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
 }

@@ -26,6 +26,7 @@ const QuickNotes = lazy(() =>
   import("@/components/QuickNotes").then((m) => ({ default: m.QuickNotes })),
 );
 import { SavedElsewhereNotice } from "@/components/SavedElsewhereNotice";
+import { GlassBackdrop } from "@/components/GlassBackdrop";
 import { useUnreadAnnouncements } from "@/hooks/use-announcements-unread";
 import { useAdminUnreadDMs } from "@/hooks/use-direct-messages";
 import { usePresenceTracker } from "@/hooks/use-presence";
@@ -125,7 +126,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen min-w-0 overflow-x-clip bg-background pb-[calc(5rem+env(safe-area-inset-bottom))] lg:flex lg:pb-0">
+    <div className="min-h-screen min-w-0 overflow-x-clip pb-[calc(5rem+env(safe-area-inset-bottom))] lg:flex lg:pb-0">
+      {/* خلفية الزجاج — بتتحوّل غامق مع الثيم */}
+      {design === "g4" && <GlassBackdrop />}
       {/* سايدبار الديسكتوب — الموبايل والتابلت بيفضلوا بشريط التنقل تحت */}
       <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:gap-1 lg:border-e lg:border-border lg:bg-card/70 lg:px-3 lg:py-5">
         <p className="mb-3 px-2 text-lg font-extrabold text-foreground">منصتك</p>
