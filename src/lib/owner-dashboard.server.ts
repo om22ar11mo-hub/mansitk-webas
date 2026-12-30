@@ -13,17 +13,24 @@ function normalizePhone(phone: string | null | undefined) {
 
 /** بيرجّع userId لو التوكن سليم، أو null. */
 export async function userIdFromRequest(request: Request): Promise<string | null> {
-  const SUPABASE_URL = process.env.SUPABASE_URL;
-  const KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
-  const token = (request.headers.get("authorization") || "").replace("Bearer ", "").trim();
-  if (!SUPABASE_URL || !KEY || !token) return null;
-  const supabase = createClient(SUPABASE_URL, KEY, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data, error } = await supabase.auth.getClaims(token);
-  const uid = (data?.claims as { sub?: string } | undefined)?.sub ?? null;
-  return error ? null : uid;
+  try {
+    const SUPABASE_URL = process.env.SUPABASE_URL;
+    const KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+    const token = (request.headers.get("authorization") || "").replace("Bearer ", "").trim();
+    if (!SUPABASE_URL || !KEY || !token) return null;
+    // توكن مش JWT أصلاً → غير مصرح، مش خطأ سيرفر
+    if (token.split(".").length !== 3) return null;
+    const supabase = createClient(SUPABASE_URL, KEY, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await supabase.auth.getClaims(token);
+    if (error) return null;
+    const uid = (data?.claims as { sub?: string } | undefined)?.sub ?? null;
+    return uid;
+  } catch {
+    return null;
+  }
 }
 
 export type OwnerMatch = {

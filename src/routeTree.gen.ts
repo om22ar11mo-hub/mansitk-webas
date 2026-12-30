@@ -95,6 +95,7 @@ import { Route as ApiOwnerDashboardRouteImport } from './routes/api/owner/dashbo
 import { Route as ApiOwnerGateRouteImport } from './routes/api/owner/gate'
 import { Route as ApiPushNotifyRouteImport } from './routes/api/push/notify'
 import { Route as ApiPushRegisterRouteImport } from './routes/api/push/register'
+import { Route as ApiPushTestRouteImport } from './routes/api/push/test'
 import { Route as LibrarySubjectGradeRouteImport } from './routes/library_.$subject.$grade'
 
 const IndexRoute = IndexRouteImport.update({
@@ -534,6 +535,11 @@ const ApiPushRegisterRoute = ApiPushRegisterRouteImport.update({
   path: '/api/push/register',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPushTestRoute = ApiPushTestRouteImport.update({
+  id: '/api/push/test',
+  path: '/api/push/test',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LibrarySubjectGradeRoute = LibrarySubjectGradeRouteImport.update({
   id: '/library_/$subject/$grade',
   path: '/library/$subject/$grade',
@@ -626,6 +632,7 @@ export interface FileRoutesByFullPath {
   '/api/owner/gate': typeof ApiOwnerGateRoute
   '/api/push/notify': typeof ApiPushNotifyRoute
   '/api/push/register': typeof ApiPushRegisterRoute
+  '/api/push/test': typeof ApiPushTestRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
 export interface FileRoutesByTo {
@@ -714,6 +721,7 @@ export interface FileRoutesByTo {
   '/api/owner/gate': typeof ApiOwnerGateRoute
   '/api/push/notify': typeof ApiPushNotifyRoute
   '/api/push/register': typeof ApiPushRegisterRoute
+  '/api/push/test': typeof ApiPushTestRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
 export interface FileRoutesById {
@@ -804,6 +812,7 @@ export interface FileRoutesById {
   '/api/owner/gate': typeof ApiOwnerGateRoute
   '/api/push/notify': typeof ApiPushNotifyRoute
   '/api/push/register': typeof ApiPushRegisterRoute
+  '/api/push/test': typeof ApiPushTestRoute
   '/library_/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
 export interface FileRouteTypes {
@@ -894,6 +903,7 @@ export interface FileRouteTypes {
     | '/api/owner/gate'
     | '/api/push/notify'
     | '/api/push/register'
+    | '/api/push/test'
     | '/library/$subject/$grade'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -982,6 +992,7 @@ export interface FileRouteTypes {
     | '/api/owner/gate'
     | '/api/push/notify'
     | '/api/push/register'
+    | '/api/push/test'
     | '/library/$subject/$grade'
   id:
     | '__root__'
@@ -1071,6 +1082,7 @@ export interface FileRouteTypes {
     | '/api/owner/gate'
     | '/api/push/notify'
     | '/api/push/register'
+    | '/api/push/test'
     | '/library_/$subject/$grade'
   fileRoutesById: FileRoutesById
 }
@@ -1132,6 +1144,7 @@ export interface RootRouteChildren {
   ApiOwnerGateRoute: typeof ApiOwnerGateRoute
   ApiPushNotifyRoute: typeof ApiPushNotifyRoute
   ApiPushRegisterRoute: typeof ApiPushRegisterRoute
+  ApiPushTestRoute: typeof ApiPushTestRoute
   LibrarySubjectGradeRoute: typeof LibrarySubjectGradeRoute
 }
 
@@ -1739,6 +1752,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPushRegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/push/test': {
+      id: '/api/push/test'
+      path: '/api/push/test'
+      fullPath: '/api/push/test'
+      preLoaderRoute: typeof ApiPushTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/library_/$subject/$grade': {
       id: '/library_/$subject/$grade'
       path: '/library/$subject/$grade'
@@ -1875,6 +1895,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOwnerGateRoute: ApiOwnerGateRoute,
   ApiPushNotifyRoute: ApiPushNotifyRoute,
   ApiPushRegisterRoute: ApiPushRegisterRoute,
+  ApiPushTestRoute: ApiPushTestRoute,
   LibrarySubjectGradeRoute: LibrarySubjectGradeRoute,
 }
 export const routeTree = rootRouteImport
