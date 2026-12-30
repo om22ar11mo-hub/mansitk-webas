@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { OwnerDashboard } from "@/lib/owner-dashboard.server";
+import { OwnerPushTest } from "@/components/OwnerPushTest";
 
 function Card({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
@@ -112,6 +113,8 @@ export function OwnerOverview() {
         <List title="📖 أكتر كتب بتتفتح (٣٠ يوم)" rows={data.topOpened} />
         <List title="⬇️ أكتر كتب بتتحمّل (٣٠ يوم)" rows={data.topDownloaded} />
       </div>
+
+      <OwnerPushTest />
     </section>
   );
 }
