@@ -79,3 +79,14 @@ export function honorificFor(path?: string | null, name?: string | null) {
   if (p.includes("الهندسة")) return "مهندس";
   return name?.trim() || "يا بطل";
 }
+
+/**
+ * النداء الكامل اللي بيتقال للطالب: مسار الطب «يا دكتور»، الهندسة «يا باشمهندس»،
+ * وغير كده باسمه. بيراعي إن الطالب في ثانوي فمش بنبالغ في الألقاب.
+ */
+export function vocativeFor(path?: string | null, name?: string | null) {
+  const p = path ?? "";
+  if (p.includes("الطب")) return "يا دكتور";
+  if (p.includes("الهندسة")) return "يا باشمهندس";
+  return name?.trim() ? `يا ${name.trim()}` : "يا هندسة";
+}

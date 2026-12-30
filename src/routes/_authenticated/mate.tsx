@@ -47,7 +47,8 @@ function MatePage() {
   }, [user]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    // بننزل لآخر الصفحة بنفسنا، عشان آخر رسالة تفضل فوق شريط الكتابة والشريط السفلي
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
   }, [messages.length]);
 
   async function send(payload: { text?: string; audioBase64?: string; audioMime?: string; ask?: boolean }) {
@@ -176,7 +177,7 @@ function MatePage() {
             );
           })}
           {busy && <p className="text-center text-[11px] text-muted-foreground">الزميل بيكتب…</p>}
-          <div ref={endRef} />
+          <div ref={endRef} className="h-2" />
         </div>
 
         <div className="mt-3 flex flex-wrap gap-2">
@@ -226,6 +227,7 @@ function MatePage() {
             <Send className="size-5" />
           </button>
         </div>
+        <div className="h-40" aria-hidden />
       </div>
     </AppShell>
   );

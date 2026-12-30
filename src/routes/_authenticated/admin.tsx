@@ -55,6 +55,7 @@ import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip } from "lucide-
 import { TRACKS, trackLabel, tracksForGrade, sectionsForType } from "@/lib/tracks";
 import { AdminQuizzes, AdminDirectMessages, AdminProgress, AdminAiUsage, AdminAiAssistantBox } from "@/components/AdminExtras";
 import { AdminReviews, BooksStats } from "@/components/AdminReviews";
+import { AdminStudentExtra } from "@/components/AdminStudentExtra";
 import { AdminBookEvents } from "@/components/AdminBookEvents";
 import {
   adminSendResetLink,
@@ -1349,6 +1350,7 @@ function Admin() {
                     <p className="text-muted-foreground" dir="ltr">
                       ID: {s.id.slice(0, 8)}
                     </p>
+                    <AdminStudentExtra userId={s.id} />
 
                     <div className="space-y-2 rounded-lg bg-card p-2">
                       <p className="font-bold">🔑 تعيين كلمة مرور جديدة</p>

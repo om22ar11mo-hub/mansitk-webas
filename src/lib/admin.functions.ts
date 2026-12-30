@@ -245,3 +245,38 @@ export const clearChat = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/** بيانات الطالب الجديدة في لوحة الأدمن: السن والديانة واللغة + المواد ورسايل الشات والتحذيرات. */
+export const studentExtra = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [prof, chats, msgs, warns] = await Promise.all([
+      supabaseAdmin
+        .from("profiles")
+        .select("grade, track, study_path, elective, curriculum_lang, religion, age")
+        .eq("id", data.userId)
+        .maybeSingle(),
+      supabaseAdmin.from("subject_chats").select("subject, created_at").eq("user_id", data.userId).order("created_at"),
+      supabaseAdmin
+        .from("subject_chat_messages")
+        .select("subject, role, text, created_at")
+        .eq("user_id", data.userId)
+        .order("created_at", { ascending: false })
+        .limit(30),
+      supabaseAdmin
+        .from("ai_warnings")
+        .select("subject, created_at")
+        .eq("user_id", data.userId)
+        .order("created_at", { ascending: false })
+        .limit(20),
+    ]);
+    return {
+      profile: prof.data ?? null,
+      subjects: (chats.data ?? []) as { subject: string; created_at: string }[],
+      messages: (msgs.data ?? []) as { subject: string; role: string; text: string; created_at: string }[],
+      warnings: (warns.data ?? []) as { subject: string; created_at: string }[],
+    };
+  });

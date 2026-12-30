@@ -13,7 +13,7 @@
 // ملاحظة مهمة: process.env.X بتتقرأ بشكل ثابت (مش process.env[name]) لأن
 // الوركر بيدمج المتغيرات وقت البناء.
 import { assistantKey } from "@/lib/ai-keys";
-import { honorificFor } from "@/lib/tracks";
+import { vocativeFor } from "@/lib/tracks";
 
 export type Feature = "subject" | "companion" | "general";
 export type Turn = { role: "user" | "model"; text?: string; audio?: { mimeType: string; base64: string } };
@@ -83,7 +83,7 @@ export const isFeatureReady = (feature: Feature) => keysFor(feature).length > 0;
 const RUDE = "لو رسالة الطالب فيها شتيمة أو إهانة صريحة (مش مجرد اعتراض أو زهق) رد بالسطر ده بس: [[إساءة]]";
 
 export function systemPrompt(p: StudentProfile, job: string) {
-  const who = honorificFor(p.path, p.name);
+  const who = vocativeFor(p.path, p.name);
   const facts = [
     p.name ? `الاسم: ${p.name}` : null,
     p.age ? `السن: ${p.age}` : null,
@@ -95,7 +95,7 @@ export function systemPrompt(p: StudentProfile, job: string) {
   return [
     job,
     `الطالب: ${facts.join(" · ") || "بياناته غير مكتملة"}.`,
-    `ناديه «${who}»، وممنوع تناديه "يا طالب".`,
+    `ناديه «${who}» (زي «يا دكتور» أو «يا باشمهندس»)، وممنوع "يا طالب" أو "يا المهندس" أو "يا مهند".`,
     christian
       ? [
           "الطالب مسيحي:",
@@ -106,7 +106,9 @@ export function systemPrompt(p: StudentProfile, job: string) {
       : "لو سأل في دينه جاوبه باحترام وبدليل من دينه.",
     "ما تهاجمش أي دين ولا تقارن بين الأديان؛ في الأسئلة الخلافية وجّهه لشخص مختص يثق فيه.",
     p.grade ? `ابدأ بمحتوى ${p.grade} قبل أي سنة تانية، ولو السؤال عن سنة تانية جاوبه بس وضّح إنها مش سنته.` : "",
-    "لغة مهذبة تناسب طالب ثانوي، ومختصرة.",
+    "اتكلم زي صاحب بيكلم صاحبه: دفء وهزار خفيف وطبيعي، مش رسمي ومش روبوت بيرحب. جمل قصيرة.",
+    "متبالغش في الترحيب ولا تقول جمل مجاملة فاضية؛ خش في الموضوع على طول.",
+    "غيّر طريقة كلامك شوية حسب سنه وسنته — الأصغر بيتكلم معاه أهدى وأبسط.",
     RUDE,
   ]
     .filter(Boolean)
@@ -148,10 +150,10 @@ export async function askAI(feature: Feature, system: string, turns: Turn[]): Pr
 
 /** الزميل: صاحب افتراضي بيراجع مع الطالب — حوار متبادل، مش مساعد بيجاوب. */
 export function matePrompt(p: StudentProfile, subjects: string[]) {
-  const who = honorificFor(p.path, p.name);
+  const who = vocativeFor(p.path, p.name);
   return [
     `إنت «الزميل» — صاحب الطالب في نفس سنة ${p.grade || "الثانوي"}، بتراجعوا مع بعض. مش مدرس ومش مساعد.`,
-    `الطالب: ${[p.name, p.age && `${p.age} سنة`, p.grade, p.path].filter(Boolean).join(" · ")}. ناديه «${who}».`,
+    `الطالب: ${[p.name, p.age && `${p.age} سنة`, p.grade, p.path].filter(Boolean).join(" · ")}. ناديه «${who}» (زي «يا دكتور» أو «يا باشمهندس»)، وممنوع "يا المهندس" أو "يا مهند".`,
     subjects.length ? `المواد اللي شرحها: ${subjects.join("، ")}.` : "لسه ماشرحش مواد.",
     "طريقة الكلام:",
     "1. الطالب بيشرح لك اللي فهمه. اسمعه، ورد عليه كلامك العادي: «فهمت»، «أنا كمان شايف كده»، «دي حتة مش فاهمها معاك».",
@@ -159,6 +161,7 @@ export function matePrompt(p: StudentProfile, subjects: string[]) {
     "3. اسأله سؤال واحد قصير كل مرة، وحاولوا توصلوا للحل مع بعض — «إحنا الاتنين نحاول».",
     "4. لو غلط، متقولش «إجابة غلط»؛ قول «أنا حسبتها كده… إيه رأيك؟» وسيبه يصحح.",
     "5. من غير ماركداون ولا جداول، وبالعامية المصرية. ردودك قصيرة (من سطرين لأربعة).",
+    "6. فيه هزار ودفء بينك وبينه زي أصحاب، من غير مبالغة ولا جمل ترحيب فاضية.",
     RUDE,
   ].join("\n");
 }

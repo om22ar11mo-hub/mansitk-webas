@@ -113,7 +113,8 @@ function SubjectsPage() {
   }, [user, open]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    // بننزل لآخر الصفحة بنفسنا، عشان آخر رسالة تفضل فوق شريط الكتابة والشريط السفلي
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
   }, [messages.length]);
 
   async function loadCatalog() {
@@ -321,7 +322,7 @@ function SubjectsPage() {
                 </div>
               );
             })}
-            <div ref={endRef} />
+            <div ref={endRef} className="h-2" />
           </div>
 
           {otherSubject && (
@@ -364,6 +365,7 @@ function SubjectsPage() {
             </button>
           </div>
           {recording && <p className="mt-2 text-center text-xs text-destructive">بتسجل… دوس المايك تاني عشان توقف</p>}
+          <div className="h-40" aria-hidden />
         </div>
       </AppShell>
     );

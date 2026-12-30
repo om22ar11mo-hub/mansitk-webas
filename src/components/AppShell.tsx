@@ -316,7 +316,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* شريط التنقل السفلي متناسق ومرن دون تداخل */}
       {design === "g4" ? (
-        <BottomNavG4 pathname={location.pathname} />
+        <BottomNavG4 pathname={location.pathname} onNavigate={(to) => void router.navigate({ to })} />
       ) : (
       <nav
         aria-label="التنقل الرئيسي"
