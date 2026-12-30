@@ -12,17 +12,20 @@ export const Route = createFileRoute("/app/mansitk.apk")({
     handlers: {
       GET: async ({ request }: { request: Request }) => {
         try {
-          // عدّاد التنزيلات: مرة واحدة لكل تنزيل كامل (من غير Range)
-          if (!request.headers.get("range")) {
-            try {
+          // عدّاد محاولات التنزيل: مرة واحدة لكل ضغطة (من غير Range)، ومن غير الزيارات الأوتوماتيكية
+          const ua = request.headers.get("user-agent") ?? "";
+          const isProbe = Boolean(request.headers.get("range"));
+          try {
+            const { isAutomatedUa } = await import("@/lib/owner-dashboard.server");
+            if (!isProbe && !isAutomatedUa(ua)) {
               const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
               await supabaseAdmin.from("app_events").insert({
                 kind: "download",
-                user_agent: (request.headers.get("user-agent") ?? "").slice(0, 200),
+                user_agent: ua.slice(0, 200),
               });
-            } catch {
-              /* العدّاد مش هيوقف التنزيل */
             }
+          } catch {
+            /* العدّاد مش هيوقف التنزيل */
           }
 
           const { presignR2Url } = await import("@/lib/r2.server");

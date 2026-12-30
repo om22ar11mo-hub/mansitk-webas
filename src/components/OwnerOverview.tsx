@@ -89,9 +89,9 @@ export function OwnerOverview() {
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Card label="تنزيلات التطبيق" value={data.app.downloadsTotal} hint={`النهارده: ${data.app.downloadsToday} • ٧ أيام: ${data.app.downloads7d}`} />
-        <Card label="تركيب التطبيق" value={data.app.installsTotal} hint={`النهارده: ${data.app.installsToday} • ٧ أيام: ${data.app.installs7d}`} />
-        <Card label="نسبة التركيب" value={data.app.installRate == null ? "—" : `${data.app.installRate}%`} hint="تركيب ÷ تنزيل" />
+        <Card label="تثبيت التطبيق" value={data.app.installsTotal} hint={`النهارده: ${data.app.installsToday} • ٧ أيام: ${data.app.installs7d}`} />
+        <Card label="محاولات تنزيل التطبيق" value={data.app.downloadsTotal} hint={`النهارده: ${data.app.downloadsToday} • ٧ أيام: ${data.app.downloads7d}`} />
+        <Card label="نسبة التثبيت" value={data.app.installRate == null ? "—" : `${data.app.installRate}%`} hint="تثبيت ÷ محاولة تنزيل" />
         <Card label="طلبات استرجاع كلمة السر" value={data.requests.resetsPending} hint={`النهارده: ${data.requests.resetsToday}`} />
       </div>
 

@@ -63,6 +63,22 @@ export async function isOwnerUser(userId: string): Promise<boolean> {
   return (await ownerMatch(userId)).owner;
 }
 
+/** زيارات أوتوماتيكية (بوتات/معاينة لينكات/سكربتات) — مش طلبة حقيقيين، فمش بتتحسب. */
+const AUTOMATED_UA = ["%curl%", "%wget%", "%python%", "%bot%", "%preview%", "%spider%", "%crawler%", "%headless%", "%compatible;%", "%macintosh%"];
+
+export function isAutomatedUa(ua: string | null | undefined): boolean {
+  const s = String(ua ?? "").trim().toLowerCase();
+  if (!s) return true;
+  return AUTOMATED_UA.some((p) => s.includes(p.replace(/%/g, "")));
+}
+
+/** بيشيل الزيارات الأوتوماتيكية من أي استعلام عدّ. */
+function withoutAutomated(q: any) {
+  let out = q;
+  for (const p of AUTOMATED_UA) out = out.not("user_agent", "ilike", p);
+  return out;
+}
+
 function dayStart(offsetDays = 0) {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -141,12 +157,12 @@ export async function buildOwnerDashboard(): Promise<OwnerDashboard> {
       booksDownloadedToday,
       aiMessagesToday,
     ] = await Promise.all([
-      count("app_events", (q) => q.eq("kind", "download")),
-      count("app_events", (q) => q.eq("kind", "download").gte("created_at", today)),
-      count("app_events", (q) => q.eq("kind", "download").gte("created_at", week)),
-      count("app_events", (q) => q.eq("kind", "install")),
-      count("app_events", (q) => q.eq("kind", "install").gte("created_at", today)),
-      count("app_events", (q) => q.eq("kind", "install").gte("created_at", week)),
+      count("app_events", (q) => withoutAutomated(q.eq("kind", "download"))),
+      count("app_events", (q) => withoutAutomated(q.eq("kind", "download").gte("created_at", today))),
+      count("app_events", (q) => withoutAutomated(q.eq("kind", "download").gte("created_at", week))),
+      count("app_events", (q) => withoutAutomated(q.eq("kind", "install"))),
+      count("app_events", (q) => withoutAutomated(q.eq("kind", "install").gte("created_at", today))),
+      count("app_events", (q) => withoutAutomated(q.eq("kind", "install").gte("created_at", week))),
       count("user_presence", (q) => q.gte("last_seen", now15)),
       count("user_presence", (q) => q.gte("last_seen", now5)),
       count("profiles"),
