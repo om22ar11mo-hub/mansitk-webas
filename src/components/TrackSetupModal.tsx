@@ -30,6 +30,7 @@ export function TrackSetupModal() {
   const [city, setCity] = useState("");
   const [curriculumLang, setCurriculumLang] = useState("");
   const [religion, setReligion] = useState("");
+  const [age, setAge] = useState("");
   const [busy, setBusy] = useState(false);
 
   // الأزهر عربي دايمًا، فمش بنسأل عن اللغة فيه. البكالوريا والثانوية العامة فيهم مدارس لغات.
@@ -46,7 +47,8 @@ export function TrackSetupModal() {
       !profile.governorate ||
       !profile.city ||
       (needsLangAnswer && !(profile as { curriculum_lang?: string | null }).curriculum_lang) ||
-      !(profile as { religion?: string | null }).religion);
+      !(profile as { religion?: string | null }).religion ||
+      !(profile as { age?: number | null }).age);
   if (!needs) return null;
 
   const needsGrade = !profile?.grade;
@@ -55,8 +57,9 @@ export function TrackSetupModal() {
   // لغة المنهج والديانة: بيتسألوا مرة واحدة زي باقي البيانات
   const needsLang =
     needsLangAnswer && !(profile as { curriculum_lang?: string | null } | null)?.curriculum_lang;
-  // الديانة اختيارية: بنسألها مرة واحدة، ولو سابها فاضية بنحفظ عادي ومش بنسأله تاني
+  // الديانة والسن إجباريين مع السنة والمسار
   const needsReligion = !(profile as { religion?: string | null } | null)?.religion;
+  const needsAge = !(profile as { age?: number | null } | null)?.age;
 
   async function save() {
     if (needsStudy && (!track || !studyPath || !elective)) {
@@ -79,6 +82,13 @@ export function TrackSetupModal() {
       toast.error("اختر الديانة عشان نكمل");
       return;
     }
+    if (needsAge) {
+      const years = Number(age);
+      if (!age || !Number.isFinite(years) || years < 10 || years > 30) {
+        toast.error("اكتب سنك بالأرقام (١٠ إلى ٣٠)");
+        return;
+      }
+    }
 
     setBusy(true);
     const { error } = await supabase
@@ -90,6 +100,7 @@ export function TrackSetupModal() {
         ...(needsLang && curriculumLang ? { curriculum_lang: curriculumLang } : {}),
         ...(needsLangAnswer ? {} : { curriculum_lang: "عربي" }),
         ...(needsReligion && religion ? { religion } : {}),
+        ...(needsAge ? { age: Number(age) } : {}),
       } as never)
       .eq("id", user!.id);
     setBusy(false);
@@ -113,7 +124,7 @@ export function TrackSetupModal() {
       <div className="max-h-[92vh] w-full max-w-sm space-y-3 overflow-y-auto rounded-3xl bg-card p-5 shadow-card">
         <h2 className="text-lg font-extrabold">📝 أكمل بياناتك</h2>
         <p className="text-sm text-muted-foreground">
-          محتاجين نعرف محافظتك ومدينتك ونظامك الدراسي ولغة دراستك وديانتك عشان نظبط لك المحتوى. البيانات دي إجبارية.
+          محتاجين نعرف سنك وسنتك ونظامك الدراسي ومسارك ولغة دراستك وديانتك عشان نظبط لك المحتوى والمساعد يناديك صح. البيانات دي إجبارية.
         </p>
 
         {needsGrade && (
@@ -262,6 +273,24 @@ export function TrackSetupModal() {
               اختيارك للديانة بيحدد محتوى مادة الدين اللي يظهر لك، ومش بيظهر لأي حد تاني.
             </p>
           </>
+        )}
+
+        {needsAge && (
+          <div className="space-y-1">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={10}
+              max={30}
+              value={age}
+              onChange={(e) => setAge(e.target.value)}
+              placeholder="سنك (بالسنين)"
+              className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+            />
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              السن بيساعد المساعد يشرح بالأسلوب المناسب ليك.
+            </p>
+          </div>
         )}
 
         <Button className="w-full" disabled={busy} onClick={() => void save()}>

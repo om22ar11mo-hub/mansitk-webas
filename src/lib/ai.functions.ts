@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assistantKey } from "@/lib/ai-keys";
+import { honorificFor } from "@/lib/tracks";
 
 export const askAiAssistant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -50,7 +51,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       supabase.from("youtube_links").select("name, subject").limit(50),
       // curriculum_lang و religion لسه مش في التايبس المولّدة، فبنقراهم من غير تايب
       (supabase.from("profiles") as unknown as { select: (c: string) => any })
-        .select("name, phone, grade, city, track, study_path, curriculum_lang, religion")
+        .select("name, phone, grade, city, track, study_path, curriculum_lang, religion, age")
         .eq("id", userId)
         .maybeSingle(),
       supabase
@@ -71,6 +72,11 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const researchBooks = researchData ?? [];
 
     const studentName = profileRes.data?.name?.trim() || "يا بطل";
+    // اللقب حسب المسار: «دكتور» للطب وعلوم الحياة، «مهندس» للهندسة وعلوم الحاسب، غير كده الاسم.
+    const studentPath = (profileRes.data as { study_path?: string | null } | null)?.study_path || "";
+    const honorific = honorificFor(studentPath, studentName);
+    const studentAge = (profileRes.data as { age?: number | null } | null)?.age;
+    const ageRule = studentAge ? `سن الطالب: ${studentAge} سنة — راعي إنه طالب ثانوي.` : "";
     // لغة المنهج: طالب اللغات بياخد الشرح والمصطلحات والقوانين بلغة منهجه، والواجهة عربي.
     const curriculumLang =
       (profileRes.data as { curriculum_lang?: string | null } | null)?.curriculum_lang || "عربي";
@@ -202,7 +208,8 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       .join("\n");
 
     const SYSTEM_PROMPT = `أنت "أبو العريف" — المساعد الدراسي في منصة "منصتك".
-اسم الطالب الذي تحدثه: "${studentName}". ناديه باسمه "${studentName}" أو خاطبه بضمير المخاطب، وممنوع مناداته "يا طالب".
+اسم الطالب الذي تحدثه: "${studentName}". ناديه «${honorific}»${honorific === studentName ? "" : ` أو باسمه "${studentName}"`}، وممنوع مناداته "يا طالب".
+${ageRule}
 
 أسلوب الرد (التزم بيه حرفياً):
 1. اللغة: اتبع «لغة الشرح» المكتوبة تحت حرفياً. لو الطالب عربي (أو ديانته غير محددة) اردد بالعربية دائماً؛ ولو الطالب في مدرسة لغات اشرح بلغة منهجه زي ما هو مكتوب في «لغة الشرح». الأسلوب محترم وودود ومختصر زي أفضل مساعد دراسي.

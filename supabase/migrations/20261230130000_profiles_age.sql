@@ -1,0 +1,2 @@
+-- سن الطالب: بيتسأل مرة واحدة في بيانات البروفايل (إجباري مع الديانة والسنة والمسار)
+alter table public.profiles add column if not exists age smallint;

@@ -2,6 +2,7 @@
 // بيرجّع أعداد المفاتيح المتاحة في كل مسار، ولا قيمة مفتاح واحد بتظهر هنا.
 import { createFileRoute } from "@tanstack/react-router";
 import { hasGroqKey, hasLegacyKey, keyCounts } from "@/lib/ai-keys";
+import { newKeyCounts } from "@/lib/ai/provider.server";
 import { BUILD_VERSION, SIGN_IMAGE_COUNT } from "@/lib/build-version";
 
 export const Route = createFileRoute("/api/health")({
@@ -20,6 +21,8 @@ export const Route = createFileRoute("/api/health")({
             sign: keys.sign,
             legacy: hasLegacyKey(),
             groq: hasGroqKey(),
+            // أماكن مفاتيح الشغل الجديد (المواد والزميل) — أعداد بس
+            ...newKeyCounts(),
           },
         };
         return new Response(JSON.stringify(body), {

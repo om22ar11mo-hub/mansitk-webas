@@ -7,6 +7,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { assistantKey } from "@/lib/ai-keys";
+import { honorificFor } from "@/lib/tracks";
 
 type Body = {
   message?: string;
@@ -120,7 +121,7 @@ export const Route = createFileRoute("/api/ai-stream")({
                   supabase.from("youtube_links").select("name, subject").limit(50),
                   // curriculum_lang و religion مش في التايبس المولّدة بعد
                   (supabase.from("profiles") as unknown as { select: (c: string) => any })
-                    .select("name, grade, city, track, study_path, curriculum_lang, religion")
+                    .select("name, grade, city, track, study_path, curriculum_lang, religion, age")
                     .eq("id", userId)
                     .maybeSingle(),
                   supabase
@@ -161,6 +162,10 @@ export const Route = createFileRoute("/api/ai-stream")({
               }
 
               const studentName = profileRes.data?.name?.trim() || "يا بطل";
+              const studentPath = (profileRes.data as { study_path?: string | null } | null)?.study_path || "";
+              const honorific = honorificFor(studentPath, studentName);
+              const studentAge = (profileRes.data as { age?: number | null } | null)?.age;
+              const ageRule = studentAge ? `سن الطالب: ${studentAge} سنة — راعي إنه طالب ثانوي.` : "";
 
 
               // لغة المنهج والديانة من ملف الطالب — اللغة للشرح والمصطلحات، والديانة لمادة الدين بس
@@ -379,7 +384,8 @@ export const Route = createFileRoute("/api/ai-stream")({
                 .join("\n");
 
               const SYSTEM_PROMPT = `أنت "أبو العريف" — المساعد الدراسي في منصة "منصتك".
-اسم الطالب الذي تحدثه: "${studentName}". ناديه باسمه "${studentName}" أو خاطبه بضمير المخاطب، وممنوع مناداته "يا طالب".
+اسم الطالب الذي تحدثه: "${studentName}". ناديه «${honorific}»${honorific === studentName ? "" : ` أو باسمه "${studentName}"`}، وممنوع مناداته "يا طالب".
+${ageRule}
 
 أسلوب الرد (التزم بيه حرفياً):
 1. اللغة: اتبع «لغة الشرح» المكتوبة تحت حرفياً — عربي للطالب العربي، وبلغة المنهج لطالب اللغات. الأسلوب محترم وودود ومختصر زي أفضل مساعد دراسي.

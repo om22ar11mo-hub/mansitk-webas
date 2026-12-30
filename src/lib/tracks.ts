@@ -68,3 +68,14 @@ export function sectionsForType(track?: string | null): string[] {
   const paths = TRACKS.find((t) => t.name === track)?.paths.map((p) => p.name);
   return [common, ...(paths ?? TRACKS.flatMap((t) => t.paths.map((p) => p.name)))];
 }
+
+/**
+ * اللقب اللي بننادي بيه الطالب حسب مساره: مسار الطب وعلوم الحياة «دكتور»،
+ * مسار الهندسة وعلوم الحاسب «مهندس»، وأي مسار تاني بنناديه باسمه.
+ */
+export function honorificFor(path?: string | null, name?: string | null) {
+  const p = path ?? "";
+  if (p.includes("الطب")) return "دكتور";
+  if (p.includes("الهندسة")) return "مهندس";
+  return name?.trim() || "يا بطل";
+}

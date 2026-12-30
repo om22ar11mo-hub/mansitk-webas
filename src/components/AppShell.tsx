@@ -138,7 +138,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           !profile.study_path ||
           !profile.elective ||
           !profile.governorate ||
-          !profile.city) && (
+          !profile.city ||
+          !(profile as { religion?: string | null }).religion ||
+          !(profile as { age?: number | null }).age) && (
           <Suspense fallback={null}>
             <TrackSetupModal />
           </Suspense>
