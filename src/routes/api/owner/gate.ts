@@ -1,7 +1,7 @@
 // بوابة لوحة صاحب المنصة: بيرجّع { owner } بعد التحقق من الرقم على السيرفر.
 // كل الفحص على السيرفر (التوكن + الرقم من البروفايل) — الواجهة بتعرض النتيجة بس.
 import { createFileRoute } from "@tanstack/react-router";
-import { isOwnerUser, userIdFromRequest } from "@/lib/owner-dashboard.server";
+import { ownerMatch, userIdFromRequest } from "@/lib/owner-dashboard.server";
 
 /** تشخيص مؤقت: بيسجّل شكل الطلب من غير أرقام كاملة ولا توكنات. */
 async function debugRow(row: Record<string, unknown>) {
@@ -24,13 +24,16 @@ export const Route = createFileRoute("/api/owner/gate")({
         let profileFound = false;
         let phone = "";
         let err: string | null = null;
+        let match: { via?: string; authEmail?: string; authPhoneLen?: number; err?: string | null } | null = null;
         try {
           if (uid) {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             const { data } = await supabaseAdmin.from("profiles").select("phone").eq("id", uid).maybeSingle();
             profileFound = Boolean(data);
             phone = String((data as { phone?: string | null } | null)?.phone ?? "").replace(/\D/g, "");
-            owner = await isOwnerUser(uid);
+            const m = await ownerMatch(uid);
+            owner = m.owner;
+            match = m;
           }
         } catch (e: any) {
           err = String(e?.message ?? e).slice(0, 120);
@@ -45,6 +48,10 @@ export const Route = createFileRoute("/api/owner/gate")({
           owner_phone_last4: String(OWNER_PHONE_DEBUG ?? "").slice(-4) || null,
           owner,
           err,
+          via: match?.via ?? null,
+          auth_email: match?.authEmail ? match.authEmail.replace(/^(.).*(@.*)$/, "$1***$2") : null,
+          auth_phone_len: match?.authPhoneLen ?? null,
+          inner_err: match?.err ?? null,
         });
         if (!uid) return Response.json({ owner: false }, { status: 401 });
         return Response.json({ owner });

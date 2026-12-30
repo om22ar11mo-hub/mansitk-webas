@@ -26,11 +26,41 @@ export async function userIdFromRequest(request: Request): Promise<string | null
   return error ? null : uid;
 }
 
-/** هل الحساب ده هو صاحب المنصة؟ (الرقم من البروفايل، مش من العميل) */
-export async function isOwnerUser(userId: string): Promise<boolean> {
+export type OwnerMatch = {
+  owner: boolean;
+  via: "profile-phone" | "auth-phone" | "auth-email" | "none";
+  authEmail: string;
+  authPhoneLen: number;
+  err: string | null;
+};
+
+/** فحص ملكية الحساب بالكامل من السيرفر، وبيرجّع كمان سبب النتيجة للتشخيص. */
+export async function ownerMatch(userId: string): Promise<OwnerMatch> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin.from("profiles").select("phone").eq("id", userId).maybeSingle();
-  return normalizePhone((data as { phone?: string | null } | null)?.phone) === OWNER_PHONE;
+  const out: OwnerMatch = { owner: false, via: "none", authEmail: "", authPhoneLen: 0, err: null };
+  try {
+    const { data } = await supabaseAdmin.from("profiles").select("phone").eq("id", userId).maybeSingle();
+    if (normalizePhone((data as { phone?: string | null } | null)?.phone) === OWNER_PHONE) {
+      return { ...out, owner: true, via: "profile-phone" };
+    }
+    // حسابات التسجيل بالموبايل بتتخزن بإيميل شكله s<الرقم>@ibda2.app والبروفايل ساعات بيبقى فاضي.
+    const { data: got, error } = await supabaseAdmin.auth.admin.getUserById(userId);
+    if (error) out.err = String(error.message ?? error).slice(0, 120);
+    const u = got?.user as { phone?: string | null; email?: string | null } | null;
+    out.authEmail = String(u?.email ?? "");
+    out.authPhoneLen = String(u?.phone ?? "").replace(/\D/g, "").length;
+    if (normalizePhone(u?.phone) === OWNER_PHONE) return { ...out, owner: true, via: "auth-phone" };
+    const m = out.authEmail.toLowerCase().match(/^s(\d{11})@ibda2\.app$/);
+    if (m && normalizePhone(m[1]) === OWNER_PHONE) return { ...out, owner: true, via: "auth-email" };
+  } catch (e: any) {
+    out.err = String(e?.message ?? e).slice(0, 120);
+  }
+  return out;
+}
+
+/** هل الحساب ده هو صاحب المنصة؟ */
+export async function isOwnerUser(userId: string): Promise<boolean> {
+  return (await ownerMatch(userId)).owner;
 }
 
 function dayStart(offsetDays = 0) {

@@ -56,10 +56,10 @@ async function assertAdmin(context: { supabase: any; userId: string }) {
   if (prof.banned) throw new Error("Forbidden");
 }
 
-/** صاحب المنصة بس (رقمه) — هو اللي يحدد مين يبقى أدمن. */
+/** صاحب المنصة بس — نفس الفحص المركزي اللي بوابة /admin بتستخدمه. */
 async function isOwnerUser(userId: string) {
-  const prof = await profileRow(userId);
-  return normalizePhone(prof?.phone) === OWNER_PHONE;
+  const { isOwnerUser: shared } = await import("@/lib/owner-dashboard.server");
+  return shared(userId);
 }
 
 async function assertOwner(context: { supabase: any; userId: string }) {
