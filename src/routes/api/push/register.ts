@@ -33,9 +33,15 @@ export const Route = createFileRoute("/api/push/register")({
             global: { headers: { Authorization: `Bearer ${token}` } },
             auth: { persistSession: false, autoRefreshToken: false },
           });
-          const { data: claims, error: claimErr } = await supabase.auth.getClaims(token);
-          const userId = (claims?.claims as { sub?: string } | undefined)?.sub ?? null;
-          if (claimErr || !userId) return json({ error: "غير مصرح" }, 401);
+          let userId: string | null = null;
+          try {
+            const { data: claims, error: claimErr } = await supabase.auth.getClaims(token);
+            userId = (claims?.claims as { sub?: string } | undefined)?.sub ?? null;
+            if (claimErr) userId = null;
+          } catch {
+            userId = null; // توكن مش صالح أصلاً
+          }
+          if (!userId) return json({ error: "غير مصرح" }, 401);
 
           let body: { token?: string; platform?: string } = {};
           try {

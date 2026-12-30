@@ -26,8 +26,13 @@ export const Route = createFileRoute("/api/push/notify")({
             global: { headers: { Authorization: `Bearer ${token}` } },
             auth: { persistSession: false, autoRefreshToken: false },
           });
-          const { data: claims } = await supabase.auth.getClaims(token);
-          const userId = (claims?.claims as { sub?: string } | undefined)?.sub ?? null;
+          let userId: string | null = null;
+          try {
+            const { data: claims } = await supabase.auth.getClaims(token);
+            userId = (claims?.claims as { sub?: string } | undefined)?.sub ?? null;
+          } catch {
+            userId = null;
+          }
           if (!userId) return json({ error: "غير مصرح" }, 401);
 
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
