@@ -12,6 +12,7 @@ import { PRESET_AVATARS } from "@/lib/avatars";
 import { logActivity } from "@/lib/activity";
 import { PasswordInput } from "@/components/PasswordInput";
 import { InstallButton } from "@/components/InstallPwa";
+import { DhikrSetting } from "@/components/DhikrSetting";
 import { NotificationsSetup } from "@/components/NotificationsSetup";
 import { SavedDownloads } from "@/components/SavedDownloads";
 import { Lock } from "lucide-react";
@@ -272,6 +273,10 @@ function Account() {
         <span className="block text-sm font-extrabold">📝 بياناتي الدراسية</span>
 
       </button>
+
+      {((profile as { religion?: string | null } | null)?.religion ?? "") === "مسلم" && (
+        <DhikrSetting />
+      )}
 
       <NotificationsSetup />
 

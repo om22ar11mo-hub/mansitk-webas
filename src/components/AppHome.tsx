@@ -12,6 +12,7 @@ import { useUnreadDMs } from "@/hooks/use-direct-messages";
 import { LazyAvatar } from "@/components/LazyAvatar";
 import { PublicHome } from "@/components/PublicPages";
 import { CompanionCard } from "@/components/CompanionCard";
+import { DhikrBar } from "@/components/DhikrBar";
 
 import { useDesignTheme } from "@/lib/design-theme";
 
@@ -122,8 +123,10 @@ export default function Home() {
       {design === "g4" ? (
         <div className="g4 -mx-4 md:-mx-6 lg:-mx-8">
         <div className="mx-auto max-w-5xl px-4 pb-8 pt-6 md:px-6 lg:px-8">
+          <DhikrBar />
+
           <form
-            className="relative"
+            className="relative mt-4"
             onSubmit={(e) => {
               e.preventDefault();
               if (q.trim()) void navigate({ to: "/search", search: { q: q.trim() } });
