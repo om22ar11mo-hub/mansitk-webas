@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -33,6 +33,8 @@ export function TrackSetupModal() {
   const [city, setCity] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  // وضع التعديل: بيتفتح من «حسابي» حتى لو البيانات مكتملة
+  const [force, setForce] = useState(false);
 
   const p = profile as
     | (typeof profile & {
@@ -42,13 +44,41 @@ export function TrackSetupModal() {
       })
     | null;
 
-  const needsAge = !p?.age;
-  const needsReligion = !p?.religion;
-  const needsGrade = !p?.grade;
-  const needsStudy = !p?.track || !p?.study_path || !p?.elective;
-  const needsLang = p?.track !== "الأزهر" && !p?.curriculum_lang;
-  const needsPlace = !p?.governorate || !p?.city;
-  const needs = needsAge || needsReligion || needsGrade || needsStudy || needsLang || needsPlace;
+  const missingAge = !p?.age;
+  const missingReligion = !p?.religion;
+  const missingGrade = !p?.grade;
+  const missingStudy = !p?.track || !p?.study_path || !p?.elective;
+  const missingLang = p?.track !== "الأزهر" && !p?.curriculum_lang;
+  const missingPlace = !p?.governorate || !p?.city;
+  const missing = missingAge || missingReligion || missingGrade || missingStudy || missingLang || missingPlace;
+
+  // في وضع التعديل بنعرض كل الحقول بتعبئة القيم الحالية
+  const needsAge = force || missingAge;
+  const needsReligion = force || missingReligion;
+  const needsGrade = force || missingGrade;
+  const needsStudy = force || missingStudy;
+  const needsLang = force || missingLang;
+  const needsPlace = force || missingPlace;
+  const needs = force || missing;
+
+  // فتح الشاشة يدويًا من «حسابي» + تعبئة القيم الموجودة
+  useEffect(() => {
+    const open = () => {
+      setSaved(false);
+      setForce(true);
+      setAge(p?.age ? String(p.age) : "");
+      setReligion(p?.religion ?? "");
+      setGrade(p?.grade ?? "");
+      setTrack(p?.track ?? "");
+      setStudyPath(p?.study_path ?? "");
+      setElective(p?.elective ?? "");
+      setCurriculumLang(p?.curriculum_lang ?? "");
+      setGovernorate(p?.governorate ?? "");
+      setCity(p?.city ?? "");
+    };
+    window.addEventListener("mansitk:open-profile-setup", open);
+    return () => window.removeEventListener("mansitk:open-profile-setup", open);
+  }, [p?.age, p?.religion, p?.grade, p?.track, p?.study_path, p?.elective, p?.curriculum_lang, p?.governorate, p?.city]);
 
   if (saved || loading || !user || !profile || !needs) return null;
 
@@ -85,15 +115,29 @@ export function TrackSetupModal() {
     }
 
     setBusy(true);
-    const patch = {
-      ...(needsAge ? { age: Number(age) } : {}),
-      ...(needsReligion ? { religion } : {}),
-      ...(needsGrade ? { grade } : {}),
-      ...(needsStudy ? { track, study_path: studyPath, elective } : {}),
-      ...(needsLang ? { curriculum_lang: curriculumLang } : {}),
-      ...(!needsLang && p?.track === "الأزهر" ? { curriculum_lang: "عربي" } : {}),
-      ...(needsPlace ? { governorate, city } : {}),
-    };
+    // في وضع التعديل بنحفظ كل الحقول (كلها معروضة ومتعبّية).
+    // في الوضع العادي بنحفظ الحقول الناقصة بس — عشان ما نمسحش اللي متسجل.
+    const patch = force
+      ? {
+          age: Number(age),
+          religion,
+          grade,
+          track,
+          study_path: studyPath,
+          elective,
+          curriculum_lang: track === "الأزهر" ? "عربي" : curriculumLang,
+          governorate,
+          city,
+        }
+      : {
+          ...(missingAge ? { age: Number(age) } : {}),
+          ...(missingReligion ? { religion } : {}),
+          ...(missingGrade ? { grade } : {}),
+          ...(missingStudy ? { track, study_path: studyPath, elective } : {}),
+          ...(missingLang ? { curriculum_lang: curriculumLang } : {}),
+          ...(!missingLang && p?.track === "الأزهر" ? { curriculum_lang: "عربي" } : {}),
+          ...(missingPlace ? { governorate, city } : {}),
+        };
     const { error } = await supabase
       .from("profiles")
       .update(patch as never)
@@ -130,6 +174,8 @@ export function TrackSetupModal() {
         <p className="text-sm text-muted-foreground">
           محتاجين البيانات دي مرة واحدة بس عشان نظبط المحتوى والمساعد يناديك صح.
         </p>
+
+        {force && <p className="text-[11px] font-bold text-primary">بتعدّل بياناتك — عدّل اللي تحبه واضغط حفظ.</p>}
 
         {needsAge && (
           <input

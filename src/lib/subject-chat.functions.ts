@@ -3,7 +3,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { FeatureUnavailable, askAI, systemPrompt, type StudentProfile, type Turn } from "@/lib/ai/provider.server";
+import { FeatureUnavailable, askAI, matePrompt, systemPrompt, type StudentProfile, type Turn } from "@/lib/ai/provider.server";
+
+const MATE = "الزميل";
+const MAX_WARNINGS = 3;
 
 const JOB = [
   "أنت مساعد مادة في منصة تعليمية مصرية لطلاب الثانوي.",
@@ -22,6 +25,7 @@ export const askSubject = createServerFn({ method: "POST" })
         text: z.string().trim().max(4000).optional().default(""),
         audioBase64: z.string().max(8_000_000).optional(),
         audioMime: z.string().max(60).optional(),
+        ask: z.boolean().optional().default(false),
       })
       .parse(d),
   )
@@ -29,6 +33,31 @@ export const askSubject = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const text = data.text.trim();
     const hasAudio = Boolean(data.audioBase64);
+    const isMate = data.subject === MATE;
+
+    // تحذيرات الألفاظ: ٣ تحذيرات بتوقف دردشة المساعدين بس — الحساب بيفضل شغال.
+    const { count: warnings } = await supabase
+      .from("ai_warnings")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId);
+    if ((warnings ?? 0) >= MAX_WARNINGS) {
+      return { unavailable: false, reply: null, warning: "دردشة المساعدين اتوقفت بعد ٣ تحذيرات. كلّم الإدارة." };
+    }
+
+    if (isMate && data.ask) {
+      // الزميل بيسأل مرة كل ١٢ ساعة بالكتير
+      const { data: last } = await supabase
+        .from("subject_chat_messages")
+        .select("created_at")
+        .eq("user_id", userId)
+        .eq("subject", MATE)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (last?.created_at && Date.now() - new Date(last.created_at).getTime() < 12 * 3600_000) {
+        return { unavailable: false, reply: null, note: "الزميل سأل قريب — كمّل شرحك وهو هيرد." };
+      }
+    }
 
     // كلام الطالب بيتسجل دايمًا، حتى لو المساعد مش متاح.
     await supabase.from("subject_chat_messages").insert({
@@ -78,11 +107,30 @@ export const askSubject = createServerFn({ method: "POST" })
     };
 
     try {
-      const reply = await askAI("subject", systemPrompt(profile, `${JOB}\nالمادة الحالية: ${data.subject}.`), [
-        ...turns,
-        last,
-      ]);
+      let system = systemPrompt(profile, `${JOB}\nالمادة الحالية: ${data.subject}.`);
+      if (isMate) {
+        const { data: mine } = await supabase
+          .from("subject_chats")
+          .select("subject")
+          .eq("user_id", userId);
+        system = matePrompt(profile, ((mine ?? []) as { subject: string }[]).map((m) => m.subject));
+      }
+      const askTurn: Turn = isMate && data.ask ? { role: "user", text: "اسألني سؤال جديد" } : last;
+      const reply = await askAI(isMate ? "companion" : "subject", system, [...turns, askTurn]);
       const clean = reply.trim();
+      // الموديل بيعلّم الشتيمة بـ[[إساءة]] — بنحولها لتحذير بدل ما تتحفظ كرد
+      if (clean.includes("[[إساءة]]")) {
+        await supabase.from("ai_warnings").insert({ user_id: userId, subject: data.subject } as never);
+        const n = (warnings ?? 0) + 1;
+        return {
+          unavailable: false,
+          reply: null,
+          warning:
+            n >= MAX_WARNINGS
+              ? "دي المرة التالتة — دردشة المساعدين اتوقفت. كلّم الإدارة."
+              : `تحذير ${n} من ${MAX_WARNINGS}: خلّي كلامك محترم.`,
+        };
+      }
       if (clean) {
         await supabase.from("subject_chat_messages").insert({
           user_id: userId,

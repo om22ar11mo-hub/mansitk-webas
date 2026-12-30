@@ -264,6 +264,17 @@ function Account() {
         <InstallButton variant="card" />
       </div>
 
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new Event("mansitk:open-profile-setup"))}
+        className="mt-5 w-full rounded-2xl bg-card p-4 text-start shadow-card"
+      >
+        <span className="block text-sm font-extrabold">📝 بياناتي الدراسية</span>
+        <span className="mt-1 block text-[11px] text-muted-foreground">
+          السن، الديانة، السنة، المسار، ومادة التخصص — تقدر تعدّلها من هنا.
+        </span>
+      </button>
+
       <NotificationsSetup />
 
       {isAdmin ? (

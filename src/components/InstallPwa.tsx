@@ -233,7 +233,7 @@ export function InstallButton({
   variant = "header",
   className,
 }: {
-  variant?: "header" | "card";
+  variant?: "header" | "card" | "g4";
   className?: string;
 }) {
   const { installed, platform, inApp, canInstall, install } = usePwaInstall();
@@ -278,7 +278,17 @@ export function InstallButton({
 
   return (
     <>
-      {variant === "header" ? (
+      {variant === "g4" ? (
+        <button
+          type="button"
+          onClick={onClick}
+          disabled={busy}
+          aria-label="ثبّت التطبيق"
+          className="g4-hbtn"
+        >
+          {busy ? <Loader2 className="size-5 animate-spin text-[#1d5557]" /> : <Download className="size-5 text-[#1d5557]" />}
+        </button>
+      ) : variant === "header" ? (
         <button
           type="button"
           onClick={onClick}

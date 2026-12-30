@@ -20,6 +20,8 @@ export const Route = createFileRoute("/_authenticated/subjects")({
   component: SubjectsPage,
 });
 
+const MATE = "الزميل";
+
 type Chat = { subject: string; created_at: string };
 type Msg = { id: string; subject: string; role: string; text: string; created_at: string };
 
@@ -149,9 +151,9 @@ function SubjectsPage() {
     if (open === subject) setOpen(null);
   }
 
-  async function send(payload: { text?: string; audioBase64?: string; audioMime?: string }) {
+  async function send(payload: { text?: string; audioBase64?: string; audioMime?: string; ask?: boolean }) {
     if (!user || !open || busy) return;
-    const label = payload.text?.trim() || (payload.audioBase64 ? "🎙️ شرح بالصوت" : "");
+    const label = payload.text?.trim() || (payload.audioBase64 ? "🎙️ شرح بالصوت" : payload.ask ? "اسألني سؤال" : "");
     if (!label) return;
     setBusy(true);
     const optimistic: Msg = {
@@ -169,9 +171,23 @@ function SubjectsPage() {
           subject: open,
           text: payload.text?.trim() ?? "",
           ...(payload.audioBase64 ? { audioBase64: payload.audioBase64, audioMime: payload.audioMime } : {}),
+          ...(payload.ask ? { ask: true } : {}),
         },
       });
-      if (res.unavailable) {
+      if (res.warning) {
+        setMessages((m) => [
+          ...m,
+          {
+            id: `w-${Date.now()}`,
+            subject: open,
+            role: "warning",
+            text: res.warning as string,
+            created_at: new Date().toISOString(),
+          },
+        ]);
+      } else if (res.note) {
+        toast.message(res.note);
+      } else if (res.unavailable) {
         setMessages((m) => [
           ...m,
           {
@@ -253,7 +269,7 @@ function SubjectsPage() {
             <h1 className="text-base font-extrabold">{open}</h1>
             <span className="w-16" />
           </div>
-          <div className="space-y-2 rounded-3xl bg-card p-3 shadow-card">
+          <div className="space-y-2.5 rounded-3xl bg-[#f3ece0] p-3 shadow-card">
             {messages.length === 0 && (
               <p className="py-10 text-center text-sm text-muted-foreground">
                 اشرح بأسلوبك اللي فهمته في {open} — بالكتابة أو بالمايك — وأنا أسمعك وأصحح.
@@ -275,21 +291,47 @@ function SubjectsPage() {
                   </button>
                 );
               }
+              if (m.role === "warning") {
+                return (
+                  <p key={m.id} className="mx-auto rounded-2xl bg-destructive/10 px-3 py-2 text-center text-[12px] font-bold text-destructive">
+                    {m.text}
+                  </p>
+                );
+              }
+              const mine = m.role === "user";
               return (
-                <div
-                  key={m.id}
-                  className={
-                    m.role === "user"
-                      ? "ms-auto max-w-[85%] rounded-2xl rounded-br-md bg-primary px-3 py-2 text-sm text-primary-foreground"
-                      : "me-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-bl-md bg-muted px-3 py-2 text-sm"
-                  }
-                >
-                  {m.text}
+                <div key={m.id} className={`flex items-end gap-2 ${mine ? "justify-start" : "justify-end"}`}>
+                  {!mine && (
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#e8ddc9] text-[13px]">🧑‍🏫</span>
+                  )}
+                  <div
+                    className={
+                      mine
+                        ? "max-w-[80%] rounded-2xl rounded-bl-md bg-primary px-3.5 py-2 text-[13.5px] leading-relaxed text-primary-foreground shadow-[0_1px_2px_rgba(0,0,0,.08)]"
+                        : "max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-white px-3.5 py-2 text-[13.5px] leading-relaxed text-[#2a2018] shadow-[0_1px_2px_rgba(0,0,0,.08)]"
+                    }
+                  >
+                    {m.text}
+                    <span className={`mt-1 block text-[9.5px] ${mine ? "text-primary-foreground/70" : "text-[#8b7a68]"}`}>
+                      {new Date(m.created_at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  </div>
                 </div>
               );
             })}
             <div ref={endRef} />
           </div>
+
+          {open === MATE && (
+            <button
+              type="button"
+              onClick={() => void send({ ask: true })}
+              disabled={busy}
+              className="mt-3 w-full rounded-2xl border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-xs font-bold text-primary disabled:opacity-50"
+            >
+              اسألني سؤال على اللي شرحته
+            </button>
+          )}
 
           {otherSubject && (
             <button
@@ -357,6 +399,18 @@ function SubjectsPage() {
             <Plus className="size-4" /> أضف مادة
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setOpen(MATE)}
+          className="mb-2 flex w-full items-center gap-3 rounded-2xl bg-primary p-3 text-start text-primary-foreground shadow-card"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-lg">🙋</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-extrabold">الزميل</span>
+            <span className="block text-[11px] opacity-90">بيسألك على اللي شرحته ويصحح لك</span>
+          </span>
+        </button>
 
         {chats.length === 0 ? (
           <div className="rounded-3xl bg-card p-8 text-center shadow-card">

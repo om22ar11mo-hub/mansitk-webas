@@ -179,6 +179,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <span className="g4-hdot">{unreadCount > 9 ? "9+" : unreadCount}</span>
                 )}
               </Link>
+              <InstallButton variant="g4" />
               <button
                 type="button"
                 data-assistant-toggle

@@ -11,6 +11,7 @@ import { Search, FileText, Bell, BookOpen } from "lucide-react";
 import { useUnreadDMs } from "@/hooks/use-direct-messages";
 import { LazyAvatar } from "@/components/LazyAvatar";
 import { PublicHome } from "@/components/PublicPages";
+import { CompanionCard } from "@/components/CompanionCard";
 
 import { useDesignTheme } from "@/lib/design-theme";
 
@@ -22,6 +23,8 @@ const BIG = [
   { to: "/study", label: "مساعد الدراسة", icon: "🎯" },
   { to: "/teachers", label: "المدرسين", icon: "👨‍🏫" },
 ] as const;
+
+const MATERIAL_SUGGESTIONS = ["الفيزياء", "الكيمياء", "الأحياء", "الرياضيات"] as const;
 
 const MINI = [
   { to: "/notes", label: "ملاحظاتي", icon: "📝" },
@@ -67,6 +70,21 @@ export default function Home() {
         .limit(6);
       if (error) throw error;
       return data;
+    },
+  });
+
+  // مواد الطالب اللي ضافها في «شات المواد»
+  const { data: mySubjects } = useQuery({
+    queryKey: ["subject-chats", user?.id],
+    enabled: Boolean(user),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("subject_chats")
+        .select("subject")
+        .eq("user_id", user!.id)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data as { subject: string }[]) ?? [];
     },
   });
 
@@ -176,6 +194,49 @@ export default function Home() {
                 <span className="text-center text-[11.5px] font-bold leading-tight text-[#4a3626]">
                   {t.label}
                 </span>
+              </Link>
+            ))}
+          </div>
+
+          <CompanionCard />
+
+          {/* شات المواد: نفس شكل شبكة الرئيسية — ٤ مربعات للمواد، وتحتها ٤ دوائر سريعة */}
+          <div className="mb-2.5 mt-6 flex items-center justify-between">
+            <h2 className="g4-title">شات المواد 📚</h2>
+            <Link to="/subjects" className="text-[12.5px] font-bold text-[#a63d22]">
+              كل المواد
+            </Link>
+          </div>
+          <p className="g4-small mb-2.5">اشرح لي اللي فهمته — بالمايك أو بالكتابة — وأنا أسمعك وأصحح.</p>
+          <div className="grid grid-cols-2 gap-[11px] lg:grid-cols-4">
+            {MATERIAL_SUGGESTIONS.slice(0, 4).map((m, i) => {
+              const mine = (mySubjects ?? [])[i]?.subject;
+              const label = mine ?? m;
+              return (
+                <Link
+                  key={label}
+                  to="/subjects"
+                  className="g4-card flex min-h-[104px] flex-col items-center justify-center gap-1.5 p-3 text-center"
+                >
+                  <span className="text-[30px] leading-none">{mine ? "💬" : "➕"}</span>
+                  <span className="line-clamp-2 text-[14px] font-extrabold text-[#2a2018]">{label}</span>
+                  <span className="text-[10.5px] font-bold text-[#8b7a68]">{mine ? "افتح الشات" : "ضيفها وابدأ"}</span>
+                </Link>
+              );
+            })}
+          </div>
+          <div className="mt-4 grid grid-cols-4 gap-2">
+            {[
+              { icon: "🎙️", label: "اشرح بالمايك" },
+              { icon: "➕", label: "أضف مادة" },
+              { icon: "✍️", label: "صحّح لي" },
+              { icon: "🎯", label: "اختبرني" },
+            ].map((t) => (
+              <Link key={t.label} to="/subjects" className="flex flex-col items-center gap-1.5">
+                <span className="grid size-14 place-items-center rounded-full bg-[#fbf4e8] text-[26px] leading-none shadow-[0_4px_10px_rgba(42,32,24,.12)]">
+                  {t.icon}
+                </span>
+                <span className="text-center text-[11.5px] font-bold leading-tight text-[#4a3626]">{t.label}</span>
               </Link>
             ))}
           </div>

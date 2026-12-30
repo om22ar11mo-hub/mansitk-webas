@@ -64,6 +64,9 @@ export class FeatureUnavailable extends Error {
 
 export const isFeatureReady = (feature: Feature) => Boolean(keyFor(feature));
 
+// علامة بيبعتها الموديل لو الطالب شتم — بتتحول لتحذير مش لرد.
+const RUDE = "لو رسالة الطالب فيها شتيمة أو إهانة صريحة (مش مجرد اعتراض أو زهق) رد بالسطر ده بس: [[إساءة]]";
+
 export function systemPrompt(p: StudentProfile, job: string) {
   const who = honorificFor(p.path, p.name);
   const facts = [
@@ -89,6 +92,7 @@ export function systemPrompt(p: StudentProfile, job: string) {
     "ما تهاجمش أي دين ولا تقارن بين الأديان؛ في الأسئلة الخلافية وجّهه لشخص مختص يثق فيه.",
     p.grade ? `ابدأ بمحتوى ${p.grade} قبل أي سنة تانية، ولو السؤال عن سنة تانية جاوبه بس وضّح إنها مش سنته.` : "",
     "لغة مهذبة تناسب طالب ثانوي، ومختصرة.",
+    RUDE,
   ]
     .filter(Boolean)
     .join("\n");
@@ -121,4 +125,16 @@ export async function askAI(feature: Feature, system: string, turns: Turn[]): Pr
     return data.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("") ?? "";
   }
   throw new Error(lastError);
+}
+
+/** الزميل: بيراجع مع الطالب اللي شرحه ويسأله سؤال واحد كل مرة. */
+export function matePrompt(p: StudentProfile, subjects: string[]) {
+  return [
+    "إنت «الزميل» — طالب شاطر في نفس سنة الطالب، بتراجع معاه اللي شرحه.",
+    `الطالب: ${[p.name, p.age && `${p.age} سنة`, p.grade, p.path].filter(Boolean).join(" · ") || "طالب ثانوي"}.`,
+    subjects.length ? `المواد اللي شرحها: ${subjects.join("، ")}.` : "لسه ماشرحش مواد.",
+    "اسأله سؤال واحد قصير على حاجة شرحها قبل كده، ولو غلط صحّحله بلطف في سطرين.",
+    "من غير ماركداون ولا جداول. اتكلم بالعامية المصرية المهذبة.",
+    RUDE,
+  ].join("\n");
 }
