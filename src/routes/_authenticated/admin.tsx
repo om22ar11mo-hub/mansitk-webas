@@ -599,6 +599,26 @@ function AdminInner() {
         () => undefined,
         () => undefined,
       );
+
+    // إشعار التطبيق باسم الكتاب — لو فشل، رفع الكتاب بيكمّل عادي
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      const tk = sess?.session?.access_token;
+      if (tk) {
+        await fetch("/api/push/notify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${tk}` },
+          body: JSON.stringify({
+            title: `تم نزول ${kind} جديد 📚`,
+            body: title.slice(0, 160),
+            kind: "book",
+            url: "/library",
+          }),
+        });
+      }
+    } catch {
+      /* الإشعار اختياري */
+    }
   }
 
   // ---- توليد معاينات الملفات القديمة (٣ صفحات لكل ملف) ----
