@@ -14,7 +14,18 @@ const TABS = [
  * شريط سفلي عائم بحواف دائرية وخط تحت العنصر النشط.
  * ضغطة عادية = تنقل. ضغط مطول + سحب = تنقل للتاب اللي جنبه بحركة ناعمة مع الصباع.
  */
-export function BottomNavG4({ pathname, onNavigate }: { pathname: string; onNavigate?: (to: string) => void }) {
+export function BottomNavG4({
+  pathname,
+  onNavigate,
+  onDrag,
+  onDragEnd,
+}: {
+  pathname: string;
+  onNavigate?: (to: string) => void;
+  /** تحريك المحتوى مع الصباع (الشريط نفسه مايتحركش) */
+  onDrag?: (dx: number) => void;
+  onDragEnd?: (dx: number) => void;
+}) {
   const [drag, setDrag] = useState<{ from: number; dx: number } | null>(null);
   const holdTimer = useRef<number | null>(null);
   const start = useRef({ x: 0, index: -1, active: false });
@@ -40,6 +51,7 @@ export function BottomNavG4({ pathname, onNavigate }: { pathname: string; onNavi
     if (!start.current.active) return;
     const dx = e.touches[0].clientX - start.current.x;
     setDrag({ from: start.current.index, dx });
+    onDrag?.(dx); // المحتوى هو اللي بيتحرك
   }
 
   function onTouchEnd() {
@@ -52,24 +64,17 @@ export function BottomNavG4({ pathname, onNavigate }: { pathname: string; onNavi
     if (!active) return; // ضغطة عادية → اللينك بيتصرف لوحده
     // في العربية: السحب لليسار يودّي للتاب اللي بعده
     const target = dx < -40 ? from + 1 : dx > 40 ? from - 1 : -1;
+    if (onDragEnd) onDragEnd(dx);
     if (target >= 0 && target < TABS.length) onNavigate?.(TABS[target].to);
   }
 
-  const shift = drag ? Math.max(-70, Math.min(70, drag.dx * 0.35)) : 0;
-
   return (
     <nav aria-label="التنقل الرئيسي" className="g4-bottomnav fixed inset-x-0 bottom-0 z-30 lg:hidden">
-      <ul
-        className="g4-navpill"
-        style={{
-          transform: shift ? `translateX(${shift}px)` : undefined,
-          transition: drag ? "none" : "transform 220ms cubic-bezier(.22,.61,.36,1)",
-        }}
-      >
+      <ul className="g4-navpill">
         {TABS.map((t, i) => {
           const active = pathname === t.to;
           const Icon = t.icon;
-          const near = drag ? Math.max(0, 1 - Math.abs((drag.from + (drag.dx < 0 ? 1 : -1)) - i)) : 0;
+          const near = drag ? Math.max(0, 1 - Math.abs(drag.from + (drag.dx < 0 ? 1 : -1) - i)) : 0;
           return (
             <li key={t.to} className="flex min-w-0 flex-1">
               <Link

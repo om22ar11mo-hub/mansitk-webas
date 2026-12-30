@@ -13,6 +13,28 @@ type PromptEvent = Event & { prompt: () => Promise<void>; userChoice?: Promise<{
 
 const INSTALLED_KEY = "mansitk_pwa_installed_v1";
 
+// بنمسك beforeinstallprompt من أول لحظة (قبل ما أي كومبوننت يتركب) عشان الزرار
+// يلاقيه جاهز وينادي prompt() على طول في نفس الضغطة.
+let deferredPrompt: PromptEvent | null = null;
+const promptListeners = new Set<(e: PromptEvent | null) => void>();
+
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e as PromptEvent;
+    promptListeners.forEach((fn) => fn(deferredPrompt));
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    try {
+      localStorage.setItem(INSTALLED_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+    promptListeners.forEach((fn) => fn(null));
+  });
+}
+
 export const isStandalone = () =>
   typeof window !== "undefined" &&
   (window.matchMedia?.("(display-mode: standalone)").matches ||
@@ -62,11 +84,13 @@ export function usePwaInstall() {
     }
     setInstalled(already);
 
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setPrompt(e as PromptEvent);
-    };
-    const onInstalled = () => {
+    // لو الحدث اتطلق قبل ما الكومبوننت يتركب، بنلاقيه محفوظ هنا
+    if (deferredPrompt) setPrompt(deferredPrompt);
+    const onPrompt = (e: PromptEvent | null) => {
+      if (e) {
+        setPrompt(e);
+        return;
+      }
       try {
         localStorage.setItem(INSTALLED_KEY, "1");
       } catch {
@@ -75,11 +99,9 @@ export function usePwaInstall() {
       setInstalled(true);
       setPrompt(null);
     };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
+    promptListeners.add(onPrompt);
     return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
+      promptListeners.delete(onPrompt);
     };
   }, []);
 

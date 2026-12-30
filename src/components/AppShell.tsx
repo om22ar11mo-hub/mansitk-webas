@@ -88,6 +88,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     el.style.transition = "none";
     el.style.transform = `translate3d(${dx * 0.85}px,0,0)`;
   };
+  // الشريط السفلي: الضغط المطول بيحرّك المحتوى (مش الشريط)
+  const onNavDrag = (dx: number) => {
+    const el = swipeEl.current;
+    if (!el) return;
+    el.style.transition = "none";
+    el.style.transform = `translate3d(${dx * 0.85}px,0,0)`;
+  };
+  const onNavDragEnd = (dx: number) => {
+    swipe.current = { x: 0, y: 0, lock: "h", dx };
+    onSwipeEnd();
+  };
+
   const onSwipeEnd = () => {
     if (design !== "g4") return;
     const el = swipeEl.current;
@@ -316,7 +328,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* شريط التنقل السفلي متناسق ومرن دون تداخل */}
       {design === "g4" ? (
-        <BottomNavG4 pathname={location.pathname} onNavigate={(to) => void router.navigate({ to })} />
+        <BottomNavG4
+          pathname={location.pathname}
+          onNavigate={(to) => void router.navigate({ to })}
+          onDrag={onNavDrag}
+          onDragEnd={onNavDragEnd}
+        />
       ) : (
       <nav
         aria-label="التنقل الرئيسي"
