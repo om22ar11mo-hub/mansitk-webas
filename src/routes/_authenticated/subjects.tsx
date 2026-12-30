@@ -194,7 +194,7 @@ function SubjectsPage() {
             id: `sys-${Date.now()}`,
             subject: open,
             role: "assistant",
-            text: "مساعد المادة مش متاح دلوقتي — المفاتيح لسه بتتركب. كلامك اتحفظ وهتلاقيه هنا لما يشتغل.",
+            text: "جرّب تاني بعد شوية.",
             created_at: new Date().toISOString(),
           },
         ]);
@@ -272,7 +272,7 @@ function SubjectsPage() {
           <div className="space-y-2.5 rounded-3xl bg-[#f3ece0] p-3 shadow-card">
             {messages.length === 0 && (
               <p className="py-10 text-center text-sm text-muted-foreground">
-                اشرح بأسلوبك اللي فهمته في {open} — بالكتابة أو بالمايك — وأنا أسمعك وأصحح.
+                ابدأ باللي فهمته.
               </p>
             )}
             {messages.map((m) => {
@@ -302,7 +302,9 @@ function SubjectsPage() {
               return (
                 <div key={m.id} className={`flex items-end gap-2 ${mine ? "justify-start" : "justify-end"}`}>
                   {!mine && (
-                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#e8ddc9] text-[13px]">🧑‍🏫</span>
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#e8ddc9] text-[10px] font-bold text-[#1d5557]">
+                      م
+                    </span>
                   )}
                   <div
                     className={
@@ -374,7 +376,7 @@ function SubjectsPage() {
           <div>
             <h1 className="text-lg font-extrabold">دردشة المواد</h1>
             <p className="text-xs text-muted-foreground">
-              {grade ? `${grade} · ` : ""}ضيف مادة واشرح فيها اللي فهمته.
+              {grade ? `${grade} · ` : ""}موادك هنا.
             </p>
           </div>
           <button
@@ -392,10 +394,7 @@ function SubjectsPage() {
         {chats.length === 0 ? (
           <div className="rounded-3xl bg-card p-8 text-center shadow-card">
             <p className="text-4xl">📚</p>
-            <p className="mt-3 text-sm font-bold">لسه مضفتش أي مادة</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              زي ما بتضيف صاحب: دوس «أضف مادة» واختار المادة، وبعدها اشرح لي فيها بالمايك وأنا أصحح لك.
-            </p>
+            <p className="mt-3 text-sm font-bold">ضيف أول مادة</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -424,7 +423,7 @@ function SubjectsPage() {
         <p className="mt-6 text-center text-[11px] text-muted-foreground">
           عايز تسأل في مادة تانية؟ ضيفها من «أضف مادة» وكمّل سؤالك جواها.{" "}
           <Link to="/chat" className="text-primary">
-            غرفة الدردشة العامة
+            الدردشة العامة
           </Link>
         </p>
       </div>

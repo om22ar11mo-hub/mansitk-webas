@@ -79,7 +79,7 @@ function MatePage() {
           {
             id: `sys-${Date.now()}`,
             role: "assistant",
-            text: "الزميل مش متاح دلوقتي — المفاتيح لسه بتتركب. كلامك اتحفظ وهتلاقيه هنا لما يشتغل.",
+            text: "جرّب تاني بعد شوية.",
             created_at: new Date().toISOString(),
           },
         ]);
@@ -135,7 +135,7 @@ function MatePage() {
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#fbf4e8] text-lg">🙋</span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-extrabold">الزميل</p>
-            <p className="text-[11px] text-white/85">صاحبك في المراجعة — اشرح له، ولو وقفت قول «مش فاهم» وهو هيكمل معاك.</p>
+            <p className="text-[11px] text-white/85">زميلك في المراجعة.</p>
           </div>
           <Link to="/subjects" className="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-bold">
             شات المواد
@@ -145,7 +145,7 @@ function MatePage() {
         <div className="space-y-2.5 rounded-3xl bg-[#f3ece0] p-3 shadow-card">
           {messages.length === 0 && (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              ابدأ وقوله: «أنا فهمت إن…» — وهو هيراجع معاك.
+              ابدأ باللي فهمته.
             </p>
           )}
           {messages.map((m) => {

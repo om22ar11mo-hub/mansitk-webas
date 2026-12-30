@@ -172,7 +172,7 @@ export function TrackSetupModal() {
       <div className="max-h-[92vh] w-full max-w-sm space-y-3 overflow-y-auto rounded-3xl bg-card p-5 shadow-card">
         <h2 className="text-lg font-extrabold">📝 أكمل بياناتك</h2>
         <p className="text-sm text-muted-foreground">
-          محتاجين البيانات دي مرة واحدة بس عشان نظبط المحتوى والمساعد يناديك صح.
+          بياناتك الدراسية — مرة واحدة.
         </p>
 
         {force && <p className="text-[11px] font-bold text-primary">بتعدّل بياناتك — عدّل اللي تحبه واضغط حفظ.</p>}

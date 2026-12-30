@@ -88,7 +88,7 @@ export function SavedElsewhereNotice() {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-extrabold">عندك {books.length} كتاب محفوظ على جهاز تاني</p>
           <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-            اختار اللي تحبه ينزل على الجهاز ده، والباقي اعمله تجاهل.
+            نزّل اللي تحبه، والباقي تجاهل.
           </p>
         </div>
         <button type="button" onClick={dismiss} aria-label="إغلاق" className="p-1 text-muted-foreground">

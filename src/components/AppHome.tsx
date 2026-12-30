@@ -207,7 +207,7 @@ export default function Home() {
               كل المواد
             </Link>
           </div>
-          <p className="g4-small mb-2.5">اشرح لي اللي فهمته — بالمايك أو بالكتابة — وأنا أسمعك وأصحح.</p>
+          <p className="g4-small mb-2.5">اسأل أو اشرح — وأنا معاك.</p>
           <div className="grid grid-cols-2 gap-[11px] lg:grid-cols-4">
             {MATERIAL_SUGGESTIONS.slice(0, 4).map((m, i) => {
               const mine = (mySubjects ?? [])[i]?.subject;
