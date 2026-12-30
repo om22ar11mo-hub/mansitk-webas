@@ -50,6 +50,7 @@ import { Route as AuthenticatedSignRouteImport } from './routes/_authenticated/s
 import { Route as AuthenticatedSignLiveRouteImport } from './routes/_authenticated/sign-live'
 import { Route as AuthenticatedSignReviewRouteImport } from './routes/_authenticated/sign-review'
 import { Route as AuthenticatedStudyRouteImport } from './routes/_authenticated/study'
+import { Route as AuthenticatedSubjectsRouteImport } from './routes/_authenticated/subjects'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as AuthenticatedWeaknessesRouteImport } from './routes/_authenticated/weaknesses'
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
@@ -288,6 +289,11 @@ const AuthenticatedStudyRoute = AuthenticatedStudyRouteImport.update({
   path: '/study',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSubjectsRoute = AuthenticatedSubjectsRouteImport.update({
+  id: '/subjects',
+  path: '/subjects',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
   id: '/support',
   path: '/support',
@@ -485,6 +491,7 @@ export interface FileRoutesByFullPath {
   '/sign-live': typeof AuthenticatedSignLiveRoute
   '/sign-review': typeof AuthenticatedSignReviewRoute
   '/study': typeof AuthenticatedStudyRoute
+  '/subjects': typeof AuthenticatedSubjectsRoute
   '/support': typeof AuthenticatedSupportRoute
   '/weaknesses': typeof AuthenticatedWeaknessesRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
@@ -557,6 +564,7 @@ export interface FileRoutesByTo {
   '/sign-live': typeof AuthenticatedSignLiveRoute
   '/sign-review': typeof AuthenticatedSignReviewRoute
   '/study': typeof AuthenticatedStudyRoute
+  '/subjects': typeof AuthenticatedSubjectsRoute
   '/support': typeof AuthenticatedSupportRoute
   '/weaknesses': typeof AuthenticatedWeaknessesRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
@@ -631,6 +639,7 @@ export interface FileRoutesById {
   '/_authenticated/sign-live': typeof AuthenticatedSignLiveRoute
   '/_authenticated/sign-review': typeof AuthenticatedSignReviewRoute
   '/_authenticated/study': typeof AuthenticatedStudyRoute
+  '/_authenticated/subjects': typeof AuthenticatedSubjectsRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/_authenticated/weaknesses': typeof AuthenticatedWeaknessesRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
@@ -705,6 +714,7 @@ export interface FileRouteTypes {
     | '/sign-live'
     | '/sign-review'
     | '/study'
+    | '/subjects'
     | '/support'
     | '/weaknesses'
     | '/api/ai-stream'
@@ -777,6 +787,7 @@ export interface FileRouteTypes {
     | '/sign-live'
     | '/sign-review'
     | '/study'
+    | '/subjects'
     | '/support'
     | '/weaknesses'
     | '/api/ai-stream'
@@ -850,6 +861,7 @@ export interface FileRouteTypes {
     | '/_authenticated/sign-live'
     | '/_authenticated/sign-review'
     | '/_authenticated/study'
+    | '/_authenticated/subjects'
     | '/_authenticated/support'
     | '/_authenticated/weaknesses'
     | '/api/ai-stream'
@@ -1219,6 +1231,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStudyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/subjects': {
+      id: '/_authenticated/subjects'
+      path: '/subjects'
+      fullPath: '/subjects'
+      preLoaderRoute: typeof AuthenticatedSubjectsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/support': {
       id: '/_authenticated/support'
       path: '/support'
@@ -1452,6 +1471,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSignLiveRoute: typeof AuthenticatedSignLiveRoute
   AuthenticatedSignReviewRoute: typeof AuthenticatedSignReviewRoute
   AuthenticatedStudyRoute: typeof AuthenticatedStudyRoute
+  AuthenticatedSubjectsRoute: typeof AuthenticatedSubjectsRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
   AuthenticatedWeaknessesRoute: typeof AuthenticatedWeaknessesRoute
   AuthenticatedCoursesCourseIdRoute: typeof AuthenticatedCoursesCourseIdRoute
@@ -1481,6 +1501,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSignLiveRoute: AuthenticatedSignLiveRoute,
   AuthenticatedSignReviewRoute: AuthenticatedSignReviewRoute,
   AuthenticatedStudyRoute: AuthenticatedStudyRoute,
+  AuthenticatedSubjectsRoute: AuthenticatedSubjectsRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
   AuthenticatedWeaknessesRoute: AuthenticatedWeaknessesRoute,
   AuthenticatedCoursesCourseIdRoute: AuthenticatedCoursesCourseIdRoute,

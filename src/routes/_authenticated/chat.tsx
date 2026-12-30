@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Send, Trash2, Ban } from "lucide-react";
 import { toast } from "sonner";
@@ -223,6 +223,12 @@ function Chat() {
 
   return (
     <AppShell>
+      <div className="mb-2 flex gap-2">
+        <span className="rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground">الدردشة العامة</span>
+        <Link to="/subjects" className="rounded-full border border-border px-3 py-1 text-[11px] font-bold">
+          📚 دردشة المواد
+        </Link>
+      </div>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-lg font-extrabold">💬 غرفة الدردشة العامة</h2>
         <div className="flex items-center gap-2">

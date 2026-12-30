@@ -16,106 +16,110 @@ import {
 } from "@/components/ui/select";
 
 /**
- * Blocking one-time setup shown to any signed-in student whose profile is
- * missing the study system / path / elective (accounts created before these
- * fields existed). Saves the answers to the profile.
+ * شاشة واحدة لإكمال بيانات الطالب: السن، الديانة، السنة، المسار، مادة التخصص
+ * (وكمان لغة الدراسة والمحافظة/المدينة لو ناقصين). اللي متسجل عنده مش بيتسأل
+ * عليه تاني، وأول ما يدوس «حفظ ومتابعة» بتقفل الشاشة ويكمّل على طول.
  */
 export function TrackSetupModal() {
   const { user, profile, loading, refreshProfile } = useAuth();
+  const [age, setAge] = useState("");
+  const [religion, setReligion] = useState("");
   const [grade, setGrade] = useState("");
   const [track, setTrack] = useState("");
   const [studyPath, setStudyPath] = useState("");
   const [elective, setElective] = useState("");
+  const [curriculumLang, setCurriculumLang] = useState("");
   const [governorate, setGovernorate] = useState("");
   const [city, setCity] = useState("");
-  const [curriculumLang, setCurriculumLang] = useState("");
-  const [religion, setReligion] = useState("");
-  const [age, setAge] = useState("");
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
 
-  // الأزهر عربي دايمًا، فمش بنسأل عن اللغة فيه. البكالوريا والثانوية العامة فيهم مدارس لغات.
-  const trackName = profile?.track ?? "";
-  const needsLangAnswer = trackName !== "الأزهر";
+  const p = profile as
+    | (typeof profile & {
+        religion?: string | null;
+        age?: number | null;
+        curriculum_lang?: string | null;
+      })
+    | null;
 
-  const needs =
-    !loading &&
-    !!user &&
-    !!profile &&
-    (!profile.track ||
-      !profile.study_path ||
-      !profile.elective ||
-      !profile.governorate ||
-      !profile.city ||
-      (needsLangAnswer && !(profile as { curriculum_lang?: string | null }).curriculum_lang) ||
-      !(profile as { religion?: string | null }).religion ||
-      !(profile as { age?: number | null }).age);
-  if (!needs) return null;
+  const needsAge = !p?.age;
+  const needsReligion = !p?.religion;
+  const needsGrade = !p?.grade;
+  const needsStudy = !p?.track || !p?.study_path || !p?.elective;
+  const needsLang = p?.track !== "الأزهر" && !p?.curriculum_lang;
+  const needsPlace = !p?.governorate || !p?.city;
+  const needs = needsAge || needsReligion || needsGrade || needsStudy || needsLang || needsPlace;
 
-  const needsGrade = !profile?.grade;
-  const needsStudy = !profile?.track || !profile?.study_path || !profile?.elective;
-  const needsPlace = !profile?.governorate || !profile?.city;
-  // لغة المنهج والديانة: بيتسألوا مرة واحدة زي باقي البيانات
-  const needsLang =
-    needsLangAnswer && !(profile as { curriculum_lang?: string | null } | null)?.curriculum_lang;
-  // الديانة والسن إجباريين مع السنة والمسار
-  const needsReligion = !(profile as { religion?: string | null } | null)?.religion;
-  const needsAge = !(profile as { age?: number | null } | null)?.age;
+  if (saved || loading || !user || !profile || !needs) return null;
+
+  // السنة المتاحة للاختيار: المسجلة عنده، أو اللي بيختارها دلوقتي
+  const gradeForTracks = p?.grade || grade;
 
   async function save() {
-    if (needsStudy && (!track || !studyPath || !elective)) {
-      toast.error("اختر كل البيانات الدراسية المطلوبة");
-      return;
-    }
-    if (needsPlace && (!governorate || !city)) {
-      toast.error("اختر المحافظة والمدينة");
-      return;
-    }
-    if (needsGrade && !grade) {
-      toast.error("اختر السنة الدراسية");
-      return;
-    }
-    if (needsLang && !curriculumLang) {
-      toast.error("اختر لغة الدراسة");
-      return;
-    }
-    if (needsReligion && !religion) {
-      toast.error("اختر الديانة عشان نكمل");
-      return;
-    }
     if (needsAge) {
       const years = Number(age);
       if (!age || !Number.isFinite(years) || years < 10 || years > 30) {
-        toast.error("اكتب سنك بالأرقام (١٠ إلى ٣٠)");
+        toast.error("اكتب سنك بالأرقام (من ١٠ لـ٣٠)");
         return;
       }
     }
+    if (needsReligion && !religion) {
+      toast.error("اختار الديانة");
+      return;
+    }
+    if (needsGrade && !grade) {
+      toast.error("اختار السنة الدراسية");
+      return;
+    }
+    if (needsStudy && (!track || !studyPath || !elective)) {
+      toast.error("اختار المسار ومادة التخصص");
+      return;
+    }
+    if (needsLang && !curriculumLang) {
+      toast.error("اختار لغة الدراسة");
+      return;
+    }
+    if (needsPlace && (!governorate || !city)) {
+      toast.error("اختار المحافظة والمدينة");
+      return;
+    }
 
     setBusy(true);
+    const patch = {
+      ...(needsAge ? { age: Number(age) } : {}),
+      ...(needsReligion ? { religion } : {}),
+      ...(needsGrade ? { grade } : {}),
+      ...(needsStudy ? { track, study_path: studyPath, elective } : {}),
+      ...(needsLang ? { curriculum_lang: curriculumLang } : {}),
+      ...(!needsLang && p?.track === "الأزهر" ? { curriculum_lang: "عربي" } : {}),
+      ...(needsPlace ? { governorate, city } : {}),
+    };
     const { error } = await supabase
       .from("profiles")
-      .update({
-        ...(needsStudy ? { track, study_path: studyPath, elective } : {}),
-        ...(needsPlace ? { governorate, city } : {}),
-        ...(needsGrade ? { grade } : {}),
-        ...(needsLang && curriculumLang ? { curriculum_lang: curriculumLang } : {}),
-        ...(needsLangAnswer ? {} : { curriculum_lang: "عربي" }),
-        ...(needsReligion && religion ? { religion } : {}),
-        ...(needsAge ? { age: Number(age) } : {}),
-      } as never)
+      .update(patch as never)
       .eq("id", user!.id);
-    setBusy(false);
     if (error) {
-      toast.error("تعذّر الحفظ، حاول مرة أخرى");
+      setBusy(false);
+      console.warn("profile save failed", error);
+      toast.error(`تعذّر الحفظ: ${error.message}`);
       return;
     }
     void logActivity(
       user!.id,
       "حدّث بياناته",
-      [needsStudy ? `${track} • ${studyPath} • ${elective}` : null, needsPlace ? `${governorate} — ${city}` : null]
+      [
+        needsAge ? `السن: ${age}` : null,
+        needsReligion ? religion : null,
+        needsStudy ? `${track} • ${studyPath} • ${elective}` : null,
+        needsPlace ? `${governorate} — ${city}` : null,
+      ]
         .filter(Boolean)
         .join(" | "),
     );
     await refreshProfile();
+    setBusy(false);
+    // الشاشة بتقفل على طول بعد الحفظ، مش بتستنى إعادة التحميل
+    setSaved(true);
     toast.success("تم حفظ بياناتك ✅");
   }
 
@@ -124,8 +128,36 @@ export function TrackSetupModal() {
       <div className="max-h-[92vh] w-full max-w-sm space-y-3 overflow-y-auto rounded-3xl bg-card p-5 shadow-card">
         <h2 className="text-lg font-extrabold">📝 أكمل بياناتك</h2>
         <p className="text-sm text-muted-foreground">
-          محتاجين نعرف سنك وسنتك ونظامك الدراسي ومسارك ولغة دراستك وديانتك عشان نظبط لك المحتوى والمساعد يناديك صح. البيانات دي إجبارية.
+          محتاجين البيانات دي مرة واحدة بس عشان نظبط المحتوى والمساعد يناديك صح.
         </p>
+
+        {needsAge && (
+          <input
+            type="number"
+            inputMode="numeric"
+            min={10}
+            max={30}
+            value={age}
+            onChange={(e) => setAge(e.target.value)}
+            placeholder="السن (بالسنين)"
+            className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+          />
+        )}
+
+        {needsReligion && (
+          <Select value={religion} onValueChange={setReligion}>
+            <SelectTrigger>
+              <SelectValue placeholder="الديانة" />
+            </SelectTrigger>
+            <SelectContent className="z-[80]">
+              {["مسلم", "مسيحي"].map((r) => (
+                <SelectItem key={r} value={r}>
+                  {r}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
 
         {needsGrade && (
           <Select value={grade} onValueChange={setGrade}>
@@ -142,44 +174,6 @@ export function TrackSetupModal() {
           </Select>
         )}
 
-        {needsPlace && (
-          <>
-            <Select
-              value={governorate}
-              onValueChange={(v) => {
-                setGovernorate(v);
-                setCity("");
-              }}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="المحافظة" />
-              </SelectTrigger>
-              <SelectContent className="z-[80]">
-                {GOVERNORATE_NAMES.map((g) => (
-                  <SelectItem key={g} value={g}>
-                    {g}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {governorate && (
-              <Select value={city} onValueChange={setCity}>
-                <SelectTrigger>
-                  <SelectValue placeholder="المدينة / المركز" />
-                </SelectTrigger>
-                <SelectContent className="z-[80]">
-                  {citiesOf(governorate).map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </>
-        )}
-
         {needsStudy && (
           <>
             <Select
@@ -191,10 +185,10 @@ export function TrackSetupModal() {
               }}
             >
               <SelectTrigger>
-                <SelectValue placeholder="النظام الدراسي (عام / أزهر / بكالوريا)" />
+                <SelectValue placeholder="النظام الدراسي (بكالوريا / أزهر…)" />
               </SelectTrigger>
               <SelectContent className="z-[80]">
-                {tracksForGrade(grade).map((t) => (
+                {tracksForGrade(gradeForTracks).map((t) => (
                   <SelectItem key={t.name} value={t.name}>
                     {t.name}
                   </SelectItem>
@@ -211,12 +205,12 @@ export function TrackSetupModal() {
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="المسار / الشعبة" />
+                  <SelectValue placeholder="المسار" />
                 </SelectTrigger>
                 <SelectContent className="z-[80]">
-                  {pathsOf(track).map((p) => (
-                    <SelectItem key={p.name} value={p.name}>
-                      {p.name}
+                  {pathsOf(track).map((x) => (
+                    <SelectItem key={x.name} value={x.name}>
+                      {x.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -226,7 +220,7 @@ export function TrackSetupModal() {
             {studyPath && (
               <Select value={elective} onValueChange={setElective}>
                 <SelectTrigger>
-                  <SelectValue placeholder="المادة التخصصية" />
+                  <SelectValue placeholder="مادة التخصص" />
                 </SelectTrigger>
                 <SelectContent className="z-[80]">
                   {electivesOf(track, studyPath).map((s) => (
@@ -255,46 +249,45 @@ export function TrackSetupModal() {
           </Select>
         )}
 
-        {needsReligion && (
+        {needsPlace && (
           <>
-            <Select value={religion} onValueChange={setReligion}>
+            <Select
+              value={governorate}
+              onValueChange={(v) => {
+                setGovernorate(v);
+                setCity("");
+              }}
+            >
               <SelectTrigger>
-                <SelectValue placeholder="الديانة" />
+                <SelectValue placeholder="المحافظة" />
               </SelectTrigger>
               <SelectContent className="z-[80]">
-                {["مسلم", "مسيحي"].map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {r}
+                {GOVERNORATE_NAMES.map((g) => (
+                  <SelectItem key={g} value={g}>
+                    {g}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              اختيارك للديانة بيحدد محتوى مادة الدين اللي يظهر لك، ومش بيظهر لأي حد تاني.
-            </p>
+            {governorate && (
+              <Select value={city} onValueChange={setCity}>
+                <SelectTrigger>
+                  <SelectValue placeholder="المدينة" />
+                </SelectTrigger>
+                <SelectContent className="z-[80]">
+                  {citiesOf(governorate).map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </>
         )}
 
-        {needsAge && (
-          <div className="space-y-1">
-            <input
-              type="number"
-              inputMode="numeric"
-              min={10}
-              max={30}
-              value={age}
-              onChange={(e) => setAge(e.target.value)}
-              placeholder="سنك (بالسنين)"
-              className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
-            />
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              السن بيساعد المساعد يشرح بالأسلوب المناسب ليك.
-            </p>
-          </div>
-        )}
-
         <Button className="w-full" disabled={busy} onClick={() => void save()}>
-          حفظ ومتابعة
+          {busy ? "بيحفظ…" : "حفظ ومتابعة"}
         </Button>
       </div>
     </div>
