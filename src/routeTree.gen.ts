@@ -86,10 +86,13 @@ import { Route as AuthenticatedTeachersTeacherIdRouteImport } from './routes/_au
 import { Route as AuthenticatedVideosVideoIdRouteImport } from './routes/_authenticated/videos.$videoId'
 import { Route as ApiAppAiRouteImport } from './routes/api/app/ai'
 import { Route as ApiAppBookFileTicketRouteImport } from './routes/api/app/book-file-ticket'
+import { Route as ApiAppHelloRouteImport } from './routes/api/app/hello'
 import { Route as ApiAppPasswordResetRouteImport } from './routes/api/app/password-reset'
 import { Route as ApiAppResearchRouteImport } from './routes/api/app/research'
 import { Route as ApiAppSignupRouteImport } from './routes/api/app/signup'
 import { Route as ApiBookFileSlugRouteImport } from './routes/api/book-file.$slug'
+import { Route as ApiOwnerDashboardRouteImport } from './routes/api/owner/dashboard'
+import { Route as ApiOwnerGateRouteImport } from './routes/api/owner/gate'
 import { Route as LibrarySubjectGradeRouteImport } from './routes/library_.$subject.$grade'
 
 const IndexRoute = IndexRouteImport.update({
@@ -484,6 +487,11 @@ const ApiAppBookFileTicketRoute = ApiAppBookFileTicketRouteImport.update({
   path: '/api/app/book-file-ticket',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAppHelloRoute = ApiAppHelloRouteImport.update({
+  id: '/api/app/hello',
+  path: '/api/app/hello',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAppPasswordResetRoute = ApiAppPasswordResetRouteImport.update({
   id: '/api/app/password-reset',
   path: '/api/app/password-reset',
@@ -502,6 +510,16 @@ const ApiAppSignupRoute = ApiAppSignupRouteImport.update({
 const ApiBookFileSlugRoute = ApiBookFileSlugRouteImport.update({
   id: '/api/book-file/$slug',
   path: '/api/book-file/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOwnerDashboardRoute = ApiOwnerDashboardRouteImport.update({
+  id: '/api/owner/dashboard',
+  path: '/api/owner/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOwnerGateRoute = ApiOwnerGateRouteImport.update({
+  id: '/api/owner/gate',
+  path: '/api/owner/gate',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LibrarySubjectGradeRoute = LibrarySubjectGradeRouteImport.update({
@@ -587,10 +605,13 @@ export interface FileRoutesByFullPath {
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/hello': typeof ApiAppHelloRoute
   '/api/app/password-reset': typeof ApiAppPasswordResetRoute
   '/api/app/research': typeof ApiAppResearchRoute
   '/api/app/signup': typeof ApiAppSignupRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
+  '/api/owner/dashboard': typeof ApiOwnerDashboardRoute
+  '/api/owner/gate': typeof ApiOwnerGateRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
 export interface FileRoutesByTo {
@@ -670,10 +691,13 @@ export interface FileRoutesByTo {
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/hello': typeof ApiAppHelloRoute
   '/api/app/password-reset': typeof ApiAppPasswordResetRoute
   '/api/app/research': typeof ApiAppResearchRoute
   '/api/app/signup': typeof ApiAppSignupRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
+  '/api/owner/dashboard': typeof ApiOwnerDashboardRoute
+  '/api/owner/gate': typeof ApiOwnerGateRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
 export interface FileRoutesById {
@@ -755,10 +779,13 @@ export interface FileRoutesById {
   '/_authenticated/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/hello': typeof ApiAppHelloRoute
   '/api/app/password-reset': typeof ApiAppPasswordResetRoute
   '/api/app/research': typeof ApiAppResearchRoute
   '/api/app/signup': typeof ApiAppSignupRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
+  '/api/owner/dashboard': typeof ApiOwnerDashboardRoute
+  '/api/owner/gate': typeof ApiOwnerGateRoute
   '/library_/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
 export interface FileRouteTypes {
@@ -840,10 +867,13 @@ export interface FileRouteTypes {
     | '/videos/$videoId'
     | '/api/app/ai'
     | '/api/app/book-file-ticket'
+    | '/api/app/hello'
     | '/api/app/password-reset'
     | '/api/app/research'
     | '/api/app/signup'
     | '/api/book-file/$slug'
+    | '/api/owner/dashboard'
+    | '/api/owner/gate'
     | '/library/$subject/$grade'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -923,10 +953,13 @@ export interface FileRouteTypes {
     | '/videos/$videoId'
     | '/api/app/ai'
     | '/api/app/book-file-ticket'
+    | '/api/app/hello'
     | '/api/app/password-reset'
     | '/api/app/research'
     | '/api/app/signup'
     | '/api/book-file/$slug'
+    | '/api/owner/dashboard'
+    | '/api/owner/gate'
     | '/library/$subject/$grade'
   id:
     | '__root__'
@@ -1007,10 +1040,13 @@ export interface FileRouteTypes {
     | '/_authenticated/videos/$videoId'
     | '/api/app/ai'
     | '/api/app/book-file-ticket'
+    | '/api/app/hello'
     | '/api/app/password-reset'
     | '/api/app/research'
     | '/api/app/signup'
     | '/api/book-file/$slug'
+    | '/api/owner/dashboard'
+    | '/api/owner/gate'
     | '/library_/$subject/$grade'
   fileRoutesById: FileRoutesById
 }
@@ -1063,10 +1099,13 @@ export interface RootRouteChildren {
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiAppAiRoute: typeof ApiAppAiRoute
   ApiAppBookFileTicketRoute: typeof ApiAppBookFileTicketRoute
+  ApiAppHelloRoute: typeof ApiAppHelloRoute
   ApiAppPasswordResetRoute: typeof ApiAppPasswordResetRoute
   ApiAppResearchRoute: typeof ApiAppResearchRoute
   ApiAppSignupRoute: typeof ApiAppSignupRoute
   ApiBookFileSlugRoute: typeof ApiBookFileSlugRoute
+  ApiOwnerDashboardRoute: typeof ApiOwnerDashboardRoute
+  ApiOwnerGateRoute: typeof ApiOwnerGateRoute
   LibrarySubjectGradeRoute: typeof LibrarySubjectGradeRoute
 }
 
@@ -1611,6 +1650,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAppBookFileTicketRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/app/hello': {
+      id: '/api/app/hello'
+      path: '/api/app/hello'
+      fullPath: '/api/app/hello'
+      preLoaderRoute: typeof ApiAppHelloRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/app/password-reset': {
       id: '/api/app/password-reset'
       path: '/api/app/password-reset'
@@ -1637,6 +1683,20 @@ declare module '@tanstack/react-router' {
       path: '/api/book-file/$slug'
       fullPath: '/api/book-file/$slug'
       preLoaderRoute: typeof ApiBookFileSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/owner/dashboard': {
+      id: '/api/owner/dashboard'
+      path: '/api/owner/dashboard'
+      fullPath: '/api/owner/dashboard'
+      preLoaderRoute: typeof ApiOwnerDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/owner/gate': {
+      id: '/api/owner/gate'
+      path: '/api/owner/gate'
+      fullPath: '/api/owner/gate'
+      preLoaderRoute: typeof ApiOwnerGateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/library_/$subject/$grade': {
@@ -1766,10 +1826,13 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiAppAiRoute: ApiAppAiRoute,
   ApiAppBookFileTicketRoute: ApiAppBookFileTicketRoute,
+  ApiAppHelloRoute: ApiAppHelloRoute,
   ApiAppPasswordResetRoute: ApiAppPasswordResetRoute,
   ApiAppResearchRoute: ApiAppResearchRoute,
   ApiAppSignupRoute: ApiAppSignupRoute,
   ApiBookFileSlugRoute: ApiBookFileSlugRoute,
+  ApiOwnerDashboardRoute: ApiOwnerDashboardRoute,
+  ApiOwnerGateRoute: ApiOwnerGateRoute,
   LibrarySubjectGradeRoute: LibrarySubjectGradeRoute,
 }
 export const routeTree = rootRouteImport

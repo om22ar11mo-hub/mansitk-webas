@@ -84,6 +84,20 @@ export const Route = createFileRoute("/api/verify-email")({
         const email = String(body.email || "").trim().toLowerCase();
         if (!EMAIL_RE.test(email)) return json({ error: "اكتب إيميل صح" }, 400);
 
+        // لو نفس الإيميل متوثّق خلاص، مفيش كود جديد — التأكيد بيتطلب
+        // بس لما الإيميل يتغيّر.
+        const { data: prof } = await supabaseAdmin
+          .from("profiles")
+          .select("notify_email, notify_email_verified_at")
+          .eq("id", user.id)
+          .maybeSingle();
+        if (
+          prof?.notify_email_verified_at &&
+          String(prof.notify_email ?? "").toLowerCase() === email
+        ) {
+          return json({ ok: true, already: true });
+        }
+
         // حد أقصى ٣ أكواد في الساعة
         const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
         const { count } = await supabaseAdmin

@@ -57,6 +57,7 @@ import { TRACKS, trackLabel, tracksForGrade, sectionsForType } from "@/lib/track
 import { AdminQuizzes, AdminDirectMessages, AdminProgress, AdminAiUsage, AdminAiAssistantBox } from "@/components/AdminExtras";
 import { AdminReviews, BooksStats } from "@/components/AdminReviews";
 import { AdminStudentExtra } from "@/components/AdminStudentExtra";
+import { OwnerOverview } from "@/components/OwnerOverview";
 import { AdminBookEvents } from "@/components/AdminBookEvents";
 import {
   adminSendResetLink,
@@ -109,7 +110,57 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: Admin,
 });
 
+/** صفحة 404 العادية — بتظهر لأي حد مش صاحب المنصة. */
+function NotFoundPage() {
+  return (
+    <div className="flex min-h-[70vh] items-center justify-center px-4">
+      <div className="max-w-md text-center">
+        <h1 className="text-7xl font-bold text-foreground">404</h1>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">الصفحة دي مش موجودة</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          الرابط غلط أو الصفحة اتنقلت. ارجع للرئيسية وكمّل مذاكرتك.
+        </p>
+        <a
+          href="/"
+          className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+        >
+          الرئيسية
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function Admin() {
+  // بوابة صاحب المنصة: السيرفر هو اللي بيتأكد من الرقم (/api/owner/gate)،
+  // وأي حد تاني بيشوف صفحة 404 عادية — مش «ممنوع».
+  const [ownerOk, setOwnerOk] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data?.session?.access_token;
+        const res = await fetch("/api/owner/gate", {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const j = (await res.json().catch(() => ({}))) as { owner?: boolean };
+        if (alive) setOwnerOk(Boolean(j.owner));
+      } catch {
+        if (alive) setOwnerOk(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (ownerOk === null) return <div className="min-h-[40vh]" />;
+  if (!ownerOk) return <NotFoundPage />;
+  return <AdminInner />;
+}
+
+function AdminInner() {
   const { isAdmin, loading, user, profile } = useAuth();
   const subjectOptions = useQuery({
     queryKey: ["admin", "subjects-for-videos"],
@@ -941,6 +992,7 @@ function Admin() {
   return (
     <AppShell>
       <h2 className="mb-3 text-lg font-extrabold">🛡️ لوحة التحكم</h2>
+      <OwnerOverview />
 
       <div className="mb-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
         {[

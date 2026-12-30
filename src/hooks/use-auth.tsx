@@ -1,3 +1,4 @@
+import { SUPER_ADMIN_PHONE } from "@/lib/consts";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -99,7 +100,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // الإشراف: الدور من الداتابيز + الحساب لازم يكون مسجّل برقم موبايل
       // (نفس شرط السيرفر في admin.functions.ts).
       const hasAdminRole = Boolean(roles?.some((r) => r.role === "admin"));
-      setIsAdmin(hasAdminRole && /^01\d{9}$/.test(String(nextProfile?.phone ?? "").replace(/\D/g, "")));
+      const phoneDigits = String(nextProfile?.phone ?? "").replace(/\D/g, "");
+      // صاحب المنصة (رقمه في الإعدادات) بيدخل لوحة الإدارة مهما كان، عشان
+      // أي مشكلة في قراءة الدور أو الكاش متقفلوش اللوحة على صاحبها.
+      const isOwnerPhone = phoneDigits === SUPER_ADMIN_PHONE;
+      setIsAdmin((hasAdminRole || isOwnerPhone) && /^01\d{9}$/.test(phoneDigits));
       loadedFor.current = userId;
     })();
     inFlight.current = { userId, promise };

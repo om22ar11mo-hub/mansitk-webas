@@ -2,6 +2,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { SUPER_ADMIN_PHONE } from "@/lib/consts";
 import { useAuth } from "@/hooks/use-auth";
 import { DesignThemeCard } from "@/components/DesignThemeCard";
 import { AppShell } from "@/components/AppShell";
@@ -259,7 +260,7 @@ function Account() {
 
       <NotificationsSetup />
 
-      {isAdmin && (
+      {(isAdmin || String(profile?.phone ?? "").replace(/\D/g, "") === SUPER_ADMIN_PHONE) && (
         <Button asChild className="mt-5 w-full">
           <Link to="/admin">🛡️ لوحة الإدارة</Link>
         </Button>
@@ -282,7 +283,7 @@ function Account() {
 
 /** إيميل الاستعادة: الطالب يوثّقه بكود، وبعدها لينك تغيير الباسورد يتبعت عليه أوتوماتيك. */
 function EmailCard() {
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [stage, setStage] = useState<"idle" | "code">("idle");
@@ -303,15 +304,29 @@ function EmailCard() {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ action, email: email.trim(), code: code.trim() }),
       });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        already?: boolean;
+      };
       if (!res.ok || !data.ok) {
         setMsg(data.error || "حصلت مشكلة — جرّب تاني");
         return;
       }
       if (action === "start") {
+        // الإيميل ده متوثّق قبل كده؟ مفيش داعي نبعت كود تاني
+        if (data.already) {
+          await refreshProfile();
+          setStage("idle");
+          setMsg("الإيميل ده متوثّق بالفعل ✅");
+          return;
+        }
         setStage("code");
         setMsg("بعتنا كود على الإيميل ده — اكتبه تحت");
       } else {
+        // الأهم: نحدّث البروفايل فورًا عشان الحالة تتسجل في الواجهة
+        // وميرجعش يطلب كود تاني.
+        await refreshProfile();
         setMsg("تم التوثيق ✅ لينك تغيير الباسورد هيتبعت على الإيميل ده");
         setStage("idle");
         setCode("");
