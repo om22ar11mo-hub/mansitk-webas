@@ -1833,6 +1833,26 @@ function AdminInner() {
                     image_url: imageUrl,
                   });
                   if (error) throw new Error(error.message);
+                  // إشعار التطبيق — مش بيوقف النشر لو فشل
+                  void (async () => {
+                    try {
+                      const { data: sess } = await supabase.auth.getSession();
+                      const tk = sess?.session?.access_token;
+                      if (!tk) return;
+                      await fetch("/api/push/notify", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", Authorization: `Bearer ${tk}` },
+                        body: JSON.stringify({
+                          title: "إعلان جديد على منصتك 📢",
+                          body: aTitle.trim().slice(0, 160),
+                          kind: "announcement",
+                          url: "/announcements",
+                        }),
+                      });
+                    } catch {
+                      /* الإشعار اختياري */
+                    }
+                  })();
                   setATitle("");
                   setAContent("");
                   setAImage(null);
