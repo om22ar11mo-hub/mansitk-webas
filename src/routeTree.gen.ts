@@ -39,6 +39,7 @@ import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/c
 import { Route as AuthenticatedExamRouteImport } from './routes/_authenticated/exam'
 import { Route as AuthenticatedHadithRouteImport } from './routes/_authenticated/hadith'
 import { Route as AuthenticatedLearnSignRouteImport } from './routes/_authenticated/learn-sign'
+import { Route as AuthenticatedMateRouteImport } from './routes/_authenticated/mate'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
 import { Route as AuthenticatedOfflineRouteImport } from './routes/_authenticated/offline'
@@ -232,6 +233,11 @@ const AuthenticatedHadithRoute = AuthenticatedHadithRouteImport.update({
 const AuthenticatedLearnSignRoute = AuthenticatedLearnSignRouteImport.update({
   id: '/learn-sign',
   path: '/learn-sign',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMateRoute = AuthenticatedMateRouteImport.update({
+  id: '/mate',
+  path: '/mate',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
@@ -480,6 +486,7 @@ export interface FileRoutesByFullPath {
   '/exam': typeof AuthenticatedExamRoute
   '/hadith': typeof AuthenticatedHadithRoute
   '/learn-sign': typeof AuthenticatedLearnSignRoute
+  '/mate': typeof AuthenticatedMateRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/offline': typeof AuthenticatedOfflineRoute
@@ -553,6 +560,7 @@ export interface FileRoutesByTo {
   '/exam': typeof AuthenticatedExamRoute
   '/hadith': typeof AuthenticatedHadithRoute
   '/learn-sign': typeof AuthenticatedLearnSignRoute
+  '/mate': typeof AuthenticatedMateRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/offline': typeof AuthenticatedOfflineRoute
@@ -628,6 +636,7 @@ export interface FileRoutesById {
   '/_authenticated/exam': typeof AuthenticatedExamRoute
   '/_authenticated/hadith': typeof AuthenticatedHadithRoute
   '/_authenticated/learn-sign': typeof AuthenticatedLearnSignRoute
+  '/_authenticated/mate': typeof AuthenticatedMateRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
   '/_authenticated/offline': typeof AuthenticatedOfflineRoute
@@ -703,6 +712,7 @@ export interface FileRouteTypes {
     | '/exam'
     | '/hadith'
     | '/learn-sign'
+    | '/mate'
     | '/messages'
     | '/notes'
     | '/offline'
@@ -776,6 +786,7 @@ export interface FileRouteTypes {
     | '/exam'
     | '/hadith'
     | '/learn-sign'
+    | '/mate'
     | '/messages'
     | '/notes'
     | '/offline'
@@ -850,6 +861,7 @@ export interface FileRouteTypes {
     | '/_authenticated/exam'
     | '/_authenticated/hadith'
     | '/_authenticated/learn-sign'
+    | '/_authenticated/mate'
     | '/_authenticated/messages'
     | '/_authenticated/notes'
     | '/_authenticated/offline'
@@ -1152,6 +1164,13 @@ declare module '@tanstack/react-router' {
       path: '/learn-sign'
       fullPath: '/learn-sign'
       preLoaderRoute: typeof AuthenticatedLearnSignRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mate': {
+      id: '/_authenticated/mate'
+      path: '/mate'
+      fullPath: '/mate'
+      preLoaderRoute: typeof AuthenticatedMateRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/messages': {
@@ -1460,6 +1479,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedExamRoute: typeof AuthenticatedExamRoute
   AuthenticatedHadithRoute: typeof AuthenticatedHadithRoute
   AuthenticatedLearnSignRoute: typeof AuthenticatedLearnSignRoute
+  AuthenticatedMateRoute: typeof AuthenticatedMateRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedNotesRoute: typeof AuthenticatedNotesRoute
   AuthenticatedOfflineRoute: typeof AuthenticatedOfflineRoute
@@ -1490,6 +1510,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedExamRoute: AuthenticatedExamRoute,
   AuthenticatedHadithRoute: AuthenticatedHadithRoute,
   AuthenticatedLearnSignRoute: AuthenticatedLearnSignRoute,
+  AuthenticatedMateRoute: AuthenticatedMateRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedNotesRoute: AuthenticatedNotesRoute,
   AuthenticatedOfflineRoute: AuthenticatedOfflineRoute,

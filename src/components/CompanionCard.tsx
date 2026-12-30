@@ -29,7 +29,7 @@ export function CompanionCard() {
 
   return (
     <Link
-      to="/subjects"
+      to="/mate"
       className="mt-4 flex items-center gap-3 rounded-3xl bg-[#1d5557] p-4 text-white shadow-card"
     >
       <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#fbf4e8] text-2xl">🙋</span>

@@ -19,7 +19,13 @@ export function BottomNavG4({ pathname }: { pathname: string }) {
           const Icon = t.icon;
           return (
             <li key={t.to} className="flex min-w-0 flex-1">
-              <Link to={t.to} aria-current={active ? "page" : undefined} className={active ? "g4-navitem g4-navitem--on" : "g4-navitem"}>
+              <Link
+                to={t.to}
+                aria-current={active ? "page" : undefined}
+                draggable={false}
+                onContextMenu={(e) => e.preventDefault()}
+                className={active ? "g4-navitem g4-navitem--on" : "g4-navitem"}
+              >
                 <Icon className="size-6" strokeWidth={active ? 2.6 : 2.1} aria-hidden />
                 <span className="g4-navlabel">{t.label}</span>
               </Link>

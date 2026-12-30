@@ -322,17 +322,6 @@ function SubjectsPage() {
             <div ref={endRef} />
           </div>
 
-          {open === MATE && (
-            <button
-              type="button"
-              onClick={() => void send({ ask: true })}
-              disabled={busy}
-              className="mt-3 w-full rounded-2xl border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-xs font-bold text-primary disabled:opacity-50"
-            >
-              اسألني سؤال على اللي شرحته
-            </button>
-          )}
-
           {otherSubject && (
             <button
               type="button"
@@ -399,18 +388,6 @@ function SubjectsPage() {
             <Plus className="size-4" /> أضف مادة
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setOpen(MATE)}
-          className="mb-2 flex w-full items-center gap-3 rounded-2xl bg-primary p-3 text-start text-primary-foreground shadow-card"
-        >
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-lg">🙋</span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-extrabold">الزميل</span>
-            <span className="block text-[11px] opacity-90">بيسألك على اللي شرحته ويصحح لك</span>
-          </span>
-        </button>
 
         {chats.length === 0 ? (
           <div className="rounded-3xl bg-card p-8 text-center shadow-card">

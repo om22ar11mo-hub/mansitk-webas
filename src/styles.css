@@ -458,20 +458,14 @@ html[data-design="g4"] .g4-title { font-size: 24px; }
   padding: 0 8px max(8px, env(safe-area-inset-bottom));
   pointer-events: none;
 }
-/* الموجتين اللي في الأركان */
-.g4-bottomnav::before,
-.g4-bottomnav::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  width: 110px;
-  height: 78px;
-  background: var(--primary);
-  opacity: 0.85;
-  z-index: -1;
+/* شيلنا الموجتين البرتقالي من حوالين الشريط — الشريط بقى لوحده */
+.g4-navitem {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
-.g4-bottomnav::before { left: 0; border-radius: 0 100% 0 0 / 0 100% 0 0; }
-.g4-bottomnav::after { right: 0; border-radius: 100% 0 0 0 / 100% 0 0 0; }
+.g4-navitem a,
+.g4-navitem { touch-action: manipulation; }
 .g4-navpill {
   display: flex;
   max-width: 48rem;

@@ -62,6 +62,56 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   usePresenceTracker();
 
+  // سحب بين التابات زي تليجرام: الصفحة بتتحرك مع الصباع وبعدين بتنقل للتاب اللي جنبه
+  const swipeEl = useRef<HTMLDivElement | null>(null);
+  const swipe = useRef({ x: 0, y: 0, lock: "" as "" | "h" | "v", dx: 0 });
+  const SWIPE_ORDER = ["/", "/library", "/reviews", "/chat", "/account"];
+
+  const onSwipeStart = (e: React.TouchEvent) => {
+    if (design !== "g4") return;
+    const t = e.touches[0];
+    swipe.current = { x: t.clientX, y: t.clientY, lock: "", dx: 0 };
+  };
+  const onSwipeMove = (e: React.TouchEvent) => {
+    if (design !== "g4") return;
+    const el = swipeEl.current;
+    if (!el) return;
+    const t = e.touches[0];
+    const dx = t.clientX - swipe.current.x;
+    const dy = t.clientY - swipe.current.y;
+    if (!swipe.current.lock) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      swipe.current.lock = Math.abs(dx) > Math.abs(dy) * 1.3 ? "h" : "v";
+    }
+    if (swipe.current.lock !== "h") return;
+    swipe.current.dx = dx;
+    el.style.transition = "none";
+    el.style.transform = `translate3d(${dx * 0.85}px,0,0)`;
+  };
+  const onSwipeEnd = () => {
+    if (design !== "g4") return;
+    const el = swipeEl.current;
+    if (!el) return;
+    const dx = swipe.current.dx;
+    swipe.current = { x: 0, y: 0, lock: "", dx: 0 };
+    const idx = SWIPE_ORDER.indexOf(location.pathname);
+    // في الواجهة العربية: السحب لليسار يودّي للتاب اللي بعده
+    const nextIdx = dx < 0 ? idx + 1 : idx - 1;
+    const go = idx >= 0 && Math.abs(dx) > 64 && nextIdx >= 0 && nextIdx < SWIPE_ORDER.length;
+    el.style.transition = "transform 240ms cubic-bezier(.22,.61,.36,1)";
+    if (go) {
+      el.style.transform = `translate3d(${dx < 0 ? -1 : 1}px * 0,0,0)`;
+      el.style.transform = `translate3d(${dx < 0 ? -window.innerWidth : window.innerWidth}px,0,0)`;
+      window.setTimeout(() => {
+        el.style.transition = "none";
+        el.style.transform = "translate3d(0,0,0)";
+        void router.navigate({ to: SWIPE_ORDER[nextIdx] });
+      }, 170);
+    } else {
+      el.style.transform = "translate3d(0,0,0)";
+    }
+  };
+
   return (
     <div className="min-h-screen min-w-0 overflow-x-clip bg-background pb-[calc(5rem+env(safe-area-inset-bottom))] lg:flex lg:pb-0">
       {/* سايدبار الديسكتوب — الموبايل والتابلت بيفضلوا بشريط التنقل تحت */}
@@ -245,10 +295,19 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
       {!isPublicBookPage && <PwaTip />}
 
-      <main className="mx-auto w-full max-w-3xl px-4 py-4 md:max-w-5xl md:px-6 lg:max-w-6xl lg:px-8 lg:py-6">
-        {!isPublicBookPage && design === "g4" && <InAppBanner inline />}
-        {children}
-      </main>
+      <div
+        ref={swipeEl}
+        onTouchStart={onSwipeStart}
+        onTouchMove={onSwipeMove}
+        onTouchEnd={onSwipeEnd}
+        style={{ touchAction: "pan-y" }}
+        className="will-change-transform"
+      >
+        <main className="mx-auto w-full max-w-3xl px-4 py-4 md:max-w-5xl md:px-6 lg:max-w-6xl lg:px-8 lg:py-6">
+          {!isPublicBookPage && design === "g4" && <InAppBanner inline />}
+          {children}
+        </main>
+      </div>
 
       {/* تنبيه «عندك كتب على جهاز تاني» — بيظهر على الجهاز الجديد بس */}
       <SavedElsewhereNotice />
