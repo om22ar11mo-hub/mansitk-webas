@@ -564,8 +564,8 @@ html[data-design="g4"] .mtk-fab {
   place-items: center;
   pointer-events: none;
   transition:
-    transform 1.05s cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 0.6s ease 0.3s;
+    opacity 1.05s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 1.05s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .auth-mark-svg {
   width: min(210px, 52vw);
@@ -615,41 +615,35 @@ html[data-design="g4"] .mtk-fab {
 .mtk-d1 { animation: mtk-draw1 3.6s ease-in-out infinite; }
 .mtk-d2 { animation: mtk-draw2 3.6s ease-in-out infinite; }
 .mtk-d3 { animation: mtk-draw3 3.6s ease-in-out infinite; }
-/* اللون بيمشي مع الخط: القص بيرتفع مع القلم بدل ما اللون يظهر بعده */
+/* بعد ما الرسم بالخط يخلص، اللون بيتشخبط جوه الأشكال بحركة رايحة جاية */
 .mtk-f1,
-.mtk-f2 { clip-path: inset(100% 0 0 0); }
-.mtk-f1 { animation: mtk-reveal1 3.6s ease-in-out infinite; }
-.mtk-f2 { animation: mtk-reveal2 3.6s ease-in-out infinite; }
+.mtk-f2 { clip-path: inset(0 100% 0 0); }
+.mtk-f1 { animation: mtk-scribble1 3.6s ease-in-out infinite; }
+.mtk-f2 { animation: mtk-scribble2 3.6s ease-in-out infinite; }
 @keyframes mtk-draw1 { 0%, 8% { stroke-dashoffset: 1 } 32%, 92% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 1 } }
 @keyframes mtk-draw2 { 0%, 26% { stroke-dashoffset: 1 } 50%, 92% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 1 } }
 @keyframes mtk-draw3 { 0%, 44% { stroke-dashoffset: 1 } 68%, 92% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 1 } }
-@keyframes mtk-reveal1 { 0%, 46% { clip-path: inset(100% 0 0 0) } 70%, 92% { clip-path: inset(0 0 0 0) } 100% { clip-path: inset(100% 0 0 0) } }
-@keyframes mtk-reveal2 { 0%, 64% { clip-path: inset(100% 0 0 0) } 80%, 92% { clip-path: inset(0 0 0 0) } 100% { clip-path: inset(100% 0 0 0) } }
+@keyframes mtk-draw4 { 0%, 58% { stroke-dashoffset: 1 } 76%, 92% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 1 } }
+@keyframes mtk-scribble1 {
+  0%, 52% { clip-path: inset(0 100% 0 0) }
+  60% { clip-path: inset(0 46% 0 0) }
+  66% { clip-path: inset(0 58% 0 0) }
+  74% { clip-path: inset(0 18% 0 0) }
+  80% { clip-path: inset(0 24% 0 0) }
+  88%, 92% { clip-path: inset(0 0 0 0) }
+  100% { clip-path: inset(0 100% 0 0) }
+}
+@keyframes mtk-scribble2 {
+  0%, 66% { clip-path: inset(0 100% 0 0) }
+  73% { clip-path: inset(0 52% 0 0) }
+  78% { clip-path: inset(0 60% 0 0) }
+  85% { clip-path: inset(0 16% 0 0) }
+  89% { clip-path: inset(0 20% 0 0) }
+  93%, 96% { clip-path: inset(0 0 0 0) }
+  100% { clip-path: inset(0 100% 0 0) }
+}
 @media (prefers-reduced-motion: reduce) {
-  .mtk-d1, .mtk-d2, .mtk-d3 { animation: none; stroke-dashoffset: 0 }
+  .mtk-d1, .mtk-d2, .mtk-d3, .mtk-d4 { animation: none; stroke-dashoffset: 0 }
   .mtk-f1, .mtk-f2 { animation: none; clip-path: none }
   .auth-mark, .auth-sheet, .auth-wordmark { transition: none }
-}
-
-/* زرارين واضحين في صفحة الدخول بدل التابات */
-.auth-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  padding: 4px;
-  border-radius: 16px;
-  background: #f3e9d7;
-}
-.auth-switch button {
-  border-radius: 12px;
-  padding: 12px 10px;
-  font-size: 15px;
-  font-weight: 800;
-  color: #1d5557;
-  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
-}
-.auth-switch button[data-state="active"] {
-  background: #a63d22;
-  color: #fffaf1;
-  box-shadow: 0 8px 18px -10px rgba(166, 61, 34, 0.9);
 }

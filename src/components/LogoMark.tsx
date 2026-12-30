@@ -15,10 +15,8 @@ const MARK = [
     width: 15,
     fillOpacity: 0.22,
   },
-  { d: "M 514 526 C 580 520 640 470 656 398 C 578 386 522 438 514 526 Z" },
+  { d: "M 514 526 C 580 520 640 470 656 398 C 578 386 522 438 514 526 Z", width: 15 },
 ];
-
-const GREEN = "#3E7A4E";
 
 export function LogoMark({
   className = "size-8",
@@ -38,7 +36,7 @@ export function LogoMark({
       <g transform="translate(47.40,-254.00) scale(1.0217)" strokeLinecap="round" strokeLinejoin="round">
         {MARK.map((p, i) => {
           const isLeaf = i >= 2;
-          const stroke = isLeaf ? (colored ? accent : ink) : i === 1 && colored ? GREEN : ink;
+          const stroke = ink;
           const hasStroke = p.width != null;
           return (
             <path

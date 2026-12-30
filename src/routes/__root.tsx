@@ -240,19 +240,21 @@ const BOOT_CSS = `
 #mtk-boot.mtk-boot--done,.mtk-booted #mtk-boot{opacity:0;visibility:hidden;pointer-events:none}
 #mtk-boot .mtk-mark{width:156px;height:auto;max-width:64vw}
 /* الشتلة بتترسم خط خط، ولو التحميل لسه شغال بتبدأ من الأول تاني */
-#mtk-boot .mtk-d1,#mtk-boot .mtk-d2,#mtk-boot .mtk-d3{stroke-dasharray:1;stroke-dashoffset:1}
+#mtk-boot .mtk-d1,#mtk-boot .mtk-d2,#mtk-boot .mtk-d3,#mtk-boot .mtk-d4{stroke-dasharray:1;stroke-dashoffset:1}
 #mtk-boot .mtk-d1{animation:mtk-draw1 3.6s ease-in-out infinite}
 #mtk-boot .mtk-d2{animation:mtk-draw2 3.6s ease-in-out infinite}
 #mtk-boot .mtk-d3{animation:mtk-draw3 3.6s ease-in-out infinite}
-#mtk-boot .mtk-f1,#mtk-boot .mtk-f2{clip-path:inset(100% 0 0 0)}
-#mtk-boot .mtk-f1{animation:mtk-reveal1 3.6s ease-in-out infinite}
-#mtk-boot .mtk-f2{animation:mtk-reveal2 3.6s ease-in-out infinite}
+#mtk-boot .mtk-d4{animation:mtk-draw4 3.6s ease-in-out infinite}
+#mtk-boot .mtk-f1,#mtk-boot .mtk-f2{clip-path:inset(0 100% 0 0)}
+#mtk-boot .mtk-f1{animation:mtk-scribble1 3.6s ease-in-out infinite}
+#mtk-boot .mtk-f2{animation:mtk-scribble2 3.6s ease-in-out infinite}
 @keyframes mtk-draw1{0%,8%{stroke-dashoffset:1}32%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
 @keyframes mtk-draw2{0%,26%{stroke-dashoffset:1}50%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
 @keyframes mtk-draw3{0%,44%{stroke-dashoffset:1}68%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
-@keyframes mtk-reveal1{0%,46%{clip-path:inset(100% 0 0 0)}70%,92%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(100% 0 0 0)}}
-@keyframes mtk-reveal2{0%,64%{clip-path:inset(100% 0 0 0)}80%,92%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(100% 0 0 0)}}
-@media (prefers-reduced-motion:reduce){#mtk-boot .mtk-d1,#mtk-boot .mtk-d2,#mtk-boot .mtk-d3{animation:none;stroke-dashoffset:0}#mtk-boot .mtk-f1,#mtk-boot .mtk-f2{animation:none;clip-path:none}}
+@keyframes mtk-draw4{0%,58%{stroke-dashoffset:1}76%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
+@keyframes mtk-scribble1{0%,52%{clip-path:inset(0 100% 0 0)}60%{clip-path:inset(0 46% 0 0)}66%{clip-path:inset(0 58% 0 0)}74%{clip-path:inset(0 18% 0 0)}80%{clip-path:inset(0 24% 0 0)}88%,92%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 100% 0 0)}}
+@keyframes mtk-scribble2{0%,66%{clip-path:inset(0 100% 0 0)}73%{clip-path:inset(0 52% 0 0)}78%{clip-path:inset(0 60% 0 0)}85%{clip-path:inset(0 16% 0 0)}89%{clip-path:inset(0 20% 0 0)}93%,96%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 100% 0 0)}}
+@media (prefers-reduced-motion:reduce){#mtk-boot .mtk-d1,#mtk-boot .mtk-d2,#mtk-boot .mtk-d3,#mtk-boot .mtk-d4{animation:none;stroke-dashoffset:0}#mtk-boot .mtk-f1,#mtk-boot .mtk-f2{animation:none;clip-path:none}}
 `;
 
 const JSON_LD = `{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.mansitk.workers.dev/#org","name":"منصتك","alternateName":["منصة منصتك","منصتك التعليمية"],"url":"https://www.mansitk.workers.dev/","logo":"https://www.mansitk.workers.dev/icons/icon-512.png","description":"منصة تعليمية مصرية للبكالوريا والثانوية العامة: مذكرات وكتب PDF، فيديوهات شرح، ومساعد ذكي."},{"@type":"WebSite","@id":"https://www.mansitk.workers.dev/#site","name":"منصتك","url":"https://www.mansitk.workers.dev/","inLanguage":"ar","publisher":{"@id":"https://www.mansitk.workers.dev/#org"},"description":"مكتبة مذكرات وكتب PDF وفيديوهات شرح لطلاب البكالوريا والثانوية العامة.","potentialAction":{"@type":"SearchAction","target":"https://www.mansitk.workers.dev/search?q={search_term_string}","query-input":"required name=search_term_string"}}]}`;
