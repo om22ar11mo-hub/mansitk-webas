@@ -23,6 +23,9 @@ export const DEVELOPERS = [
 
 export const SUPER_ADMIN_EMAIL = (import.meta.env.VITE_SUPER_ADMIN_EMAIL ?? "om22ar11mo@gmail.com").toLowerCase();
 
+/** رقم صاحب المنصة — الإشراف بيتحدد بالأرقام، وده الرقم اللي مينفعش يتشال. */
+export const SUPER_ADMIN_PHONE = (import.meta.env.VITE_SUPER_ADMIN_PHONE ?? "01552003888").replace(/\D/g, "");
+
 /** رقم واتساب الإدارة لاستقبال طلبات الاستعادة والتواصل السريع (عمر عبدالحكيم). */
 export const SUPPORT_WHATSAPP = "201009610022";
 export const SUPPORT_WHATSAPP_NAME = "عمر عبدالحكيم";

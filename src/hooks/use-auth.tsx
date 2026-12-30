@@ -96,7 +96,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const nextProfile = (prof as Profile | null) ?? null;
       setProfile(nextProfile);
       writeProfileCache(nextProfile);
-      setIsAdmin(Boolean(roles?.some((r) => r.role === "admin")));
+      // الإشراف: الدور من الداتابيز + الحساب لازم يكون مسجّل برقم موبايل
+      // (نفس شرط السيرفر في admin.functions.ts).
+      const hasAdminRole = Boolean(roles?.some((r) => r.role === "admin"));
+      setIsAdmin(hasAdminRole && /^01\d{9}$/.test(String(nextProfile?.phone ?? "").replace(/\D/g, "")));
       loadedFor.current = userId;
     })();
     inFlight.current = { userId, promise };

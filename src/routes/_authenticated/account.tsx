@@ -9,11 +9,9 @@ import { Button } from "@/components/ui/button";
 import { DEVELOPERS } from "@/lib/consts";
 import { PRESET_AVATARS } from "@/lib/avatars";
 import { logActivity } from "@/lib/activity";
-import { PasswordInput } from "@/components/PasswordInput";
 import { InstallButton } from "@/components/InstallPwa";
 import { NotificationsSetup } from "@/components/NotificationsSetup";
 import { SavedDownloads } from "@/components/SavedDownloads";
-import { Lock } from "lucide-react";
 import { trackLabel } from "@/lib/tracks";
 
 
@@ -34,11 +32,6 @@ function Account() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
-
-  // moderators login (hidden until requested)
-  const [showAdmin, setShowAdmin] = useState(false);
-  const [adminEmail, setAdminEmail] = useState("");
-  const [adminPass, setAdminPass] = useState("");
 
   async function changeName() {
     if (!name.trim() || !user) return;
@@ -77,23 +70,6 @@ function Account() {
     await saveAvatarUrl(signed?.signedUrl ?? "");
     setBusy(false);
   }
-
-  async function adminLogin(e: React.FormEvent) {
-    e.preventDefault();
-    if (!adminEmail.trim() || !adminPass) return toast.error("البريد وكلمة المرور مطلوبان");
-    setBusy(true);
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: adminEmail.trim().toLowerCase(),
-      password: adminPass,
-    });
-    setBusy(false);
-    if (error || !data.user) return toast.error("بيانات الدخول غير صحيحة");
-    setAdminPass("");
-    await logActivity(data.user.id, "دخول مشرف", adminEmail.trim().toLowerCase());
-    toast.success("مرحباً بك أيها المشرف 🛡️");
-    router.navigate({ to: "/admin" });
-  }
-
 
   return (
     <AppShell>
@@ -196,33 +172,10 @@ function Account() {
 
       <NotificationsSetup />
 
-      {isAdmin ? (
+      {isAdmin && (
         <Button asChild className="mt-5 w-full">
-          <Link to="/admin">🛡️ لوحة الإدارة (للمشرفين فقط)</Link>
+          <Link to="/admin">🛡️ لوحة الإدارة</Link>
         </Button>
-      ) : (
-        <div className="mt-5">
-          <Button variant="secondary" className="w-full" onClick={() => setShowAdmin((v) => !v)}>
-            <Lock className="ml-1 size-4" /> دخول المشرفين فقط
-          </Button>
-          {showAdmin && (
-            <form onSubmit={adminLogin} className="mt-3 space-y-3 rounded-2xl bg-card p-4 shadow-card">
-              <p className="text-center text-sm text-muted-foreground">🔒 منطقة محمية</p>
-              <Input
-                type="email"
-                dir="ltr"
-                placeholder="البريد الإلكتروني"
-                value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
-              />
-              <PasswordInput value={adminPass} onChange={setAdminPass} />
-
-              <Button type="submit" disabled={busy} className="w-full">
-                🔓 دخول
-              </Button>
-            </form>
-          )}
-        </div>
       )}
 
       <Button

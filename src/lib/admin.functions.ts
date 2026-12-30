@@ -2,12 +2,45 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const addAdminSchema = z.object({
-  email: z.string().trim().email().max(255),
-  password: z.string().min(6).max(72),
-  name: z.string().trim().min(1).max(100),
+const addAdminByPhoneSchema = z.object({
+  phone: z.string().trim().regex(/^0\d{10}$/),
+  name: z.string().trim().max(100).optional(),
+  password: z.string().min(6).max(72).optional(),
 });
 
+const setAdminAccessSchema = z.object({
+  userId: z.string().uuid(),
+  isAdmin: z.boolean(),
+  password: z.string().min(6).max(72).optional(),
+});
+
+/** رقم صاحب المنصة — الحساب الوحيد اللي مينفعش يتشال منه الإشراف. */
+const OWNER_PHONE = String(process.env["SUPER_ADMIN_PHONE"] ?? "01552003888").replace(/\D/g, "");
+
+const PHONE_RE = /^01\d{9}$/;
+
+/** رقم موبايل بصيغة موحّدة (01xxxxxxxxx) — أو "" لو مش رقم. */
+function normalizePhone(phone: string | null | undefined) {
+  const digits = String(phone ?? "").replace(/\D/g, "");
+  const local = digits.startsWith("20") ? `0${digits.slice(2)}` : digits;
+  return PHONE_RE.test(local) ? local : "";
+}
+
+async function profileRow(userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("profiles")
+    .select("phone, name, banned")
+    .eq("id", userId)
+    .maybeSingle();
+  return (data ?? null) as { phone: string | null; name: string | null; banned: boolean | null } | null;
+}
+
+/**
+ * بوابة الإشراف: الدور بيتقرأ من الداتابيز (user_roles) على السيرفر — مش من
+ * العميل — وكمان الحساب لازم يكون مسجّل برقم موبايل ومش معلّق.
+ * يعني مفيش حساب إيميل بس (من غير رقم) يقدر يخش لوحة الإدارة.
+ */
 async function assertAdmin(context: { supabase: any; userId: string }) {
   const { data, error } = await context.supabase
     .from("user_roles")
@@ -16,62 +49,123 @@ async function assertAdmin(context: { supabase: any; userId: string }) {
     .eq("role", "admin")
     .maybeSingle();
   if (error || !data) throw new Error("Forbidden");
+  const prof = await profileRow(context.userId);
+  if (!prof || !normalizePhone(prof.phone)) {
+    throw new Error("Forbidden — الإشراف للحسابات المسجّلة برقم موبايل بس");
+  }
+  if (prof.banned) throw new Error("Forbidden");
 }
 
-// حساب المالك الأساسي — الحساب اللي بيدير كل الأدمنز. مينفعش يتغيّر باسورده
-// أو صلاحياته من أدمن تاني.
-const SUPER_ADMIN_EMAIL = (process.env["SUPER_ADMIN_EMAIL"] ?? "om22ar11mo@gmail.com").toLowerCase();
-
-async function isSuperAdminUser(userId: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
-  return (data?.user?.email ?? "").toLowerCase() === SUPER_ADMIN_EMAIL;
+/** صاحب المنصة بس (رقمه) — هو اللي يحدد مين يبقى أدمن. */
+async function isOwnerUser(userId: string) {
+  const prof = await profileRow(userId);
+  return normalizePhone(prof?.phone) === OWNER_PHONE;
 }
 
-async function assertSuperAdmin(context: { supabase: any; userId: string }) {
+async function assertOwner(context: { supabase: any; userId: string }) {
   await assertAdmin(context);
-  if (!(await isSuperAdminUser(context.userId))) throw new Error("Forbidden — super admin only");
+  if (!(await isOwnerUser(context.userId))) throw new Error("Forbidden — owner only");
 }
 
-/** Grants admin role to an existing account, or creates the account then grants it. */
-export const addAdmin = createServerFn({ method: "POST" })
+/**
+ * يدّي دور الإشراف لحساب بالرقم — أو يعمل الحساب الأول لو مش موجود.
+ * الباسورد اختياري: لو الحساب موجود وسايبه فاضي، باسورده القديم بيفضل زي ما هو.
+ */
+export const addAdminByPhone = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => addAdminSchema.parse(data))
+  .inputValidator((data: unknown) => addAdminByPhoneSchema.parse(data))
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context);
+    await assertOwner(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const email = data.email.toLowerCase();
-    let userId: string | null = null;
+    const phone = normalizePhone(data.phone);
+    if (!phone) throw new Error("اكتب رقم موبايل صح (11 رقم يبدأ بـ 01)");
 
-    const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    const existing = list?.users?.find((u) => u.email?.toLowerCase() === email);
-    if (existing) {
-      userId = existing.id;
-    } else {
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("id, name")
+      .eq("phone", phone)
+      .maybeSingle();
+
+    let userId = (profile as { id: string } | null)?.id ?? null;
+
+    if (!userId) {
+      if (!data.password) throw new Error("الحساب مش موجود — اكتب باسورد عشان نعمله حساب جديد");
+      const email = `s${phone}@ibda2.app`;
       const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
         email,
         password: data.password,
         email_confirm: true,
-        user_metadata: { name: data.name },
+        user_metadata: { name: data.name ?? "", phone },
       });
       if (createErr || !created.user) throw new Error(createErr?.message ?? "تعذّر إنشاء الحساب");
       userId = created.user.id;
+      await supabaseAdmin
+        .from("profiles")
+        .upsert({ id: userId, name: data.name ?? "", phone }, { onConflict: "id" });
+    } else {
+      if (data.password) {
+        const { error: pwErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+          password: data.password,
+        });
+        if (pwErr) throw new Error(pwErr.message);
+      }
+      if (data.name?.trim()) {
+        await supabaseAdmin.from("profiles").update({ name: data.name.trim() }).eq("id", userId);
+      }
     }
-
-    await supabaseAdmin
-      .from("profiles")
-      .upsert({ id: userId, name: data.name }, { onConflict: "id" });
 
     const { error: roleErr } = await supabaseAdmin
       .from("user_roles")
       .upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id,role" });
     if (roleErr) throw new Error(roleErr.message);
 
-    return { ok: true, userId };
+    return { ok: true, userId, phone };
   });
 
-/** Lists all admins (id, name, email) for the moderators panel. */
+/**
+ * «الحساب ده يخش أدمن؟» — نعم/لأ لحساب موجود، مع اختيار باسورد أو من غير باسورد.
+ */
+export const setAdminAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => setAdminAccessSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    await assertOwner(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    if (data.userId === context.userId && !data.isAdmin) {
+      throw new Error("مينفعش تشيل الإشراف من نفسك");
+    }
+    if (!data.isAdmin && (await isOwnerUser(data.userId))) throw new Error("SUPER_ADMIN_PROTECTED");
+
+    if (data.isAdmin) {
+      const prof = await profileRow(data.userId);
+      if (!prof || !normalizePhone(prof.phone)) {
+        throw new Error("الحساب ده مش مسجّل برقم موبايل — الإشراف بالأرقام بس");
+      }
+      if (data.password) {
+        const { error: pwErr } = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
+          password: data.password,
+        });
+        if (pwErr) throw new Error(pwErr.message);
+      }
+      const { error: roleErr } = await supabaseAdmin
+        .from("user_roles")
+        .upsert({ user_id: data.userId, role: "admin" }, { onConflict: "user_id,role" });
+      if (roleErr) throw new Error(roleErr.message);
+      return { ok: true, isAdmin: true };
+    }
+
+    const { error } = await supabaseAdmin
+      .from("user_roles")
+      .delete()
+      .eq("user_id", data.userId)
+      .eq("role", "admin");
+    if (error) throw new Error(error.message);
+    return { ok: true, isAdmin: false };
+  });
+
+/** Lists all admins (id, name, phone, email) for the moderators panel. */
 export const listAdmins = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -89,12 +183,17 @@ export const listAdmins = createServerFn({ method: "POST" })
     const { data: profiles } = await supabaseAdmin.from("profiles").select("id, name").in("id", ids);
 
     return ids
-      .map((id) => ({
-        id,
-        name: profiles?.find((p) => p.id === id)?.name || "مشرف",
-        email: list?.users?.find((u) => u.id === id)?.email ?? "",
-      }))
-      .sort((a, b) => Number(b.email.toLowerCase() === SUPER_ADMIN_EMAIL) - Number(a.email.toLowerCase() === SUPER_ADMIN_EMAIL));
+      .map((id) => {
+        const phone = normalizePhone(profiles?.find((p) => p.id === id)?.phone);
+        return {
+          id,
+          name: profiles?.find((p) => p.id === id)?.name || "مشرف",
+          phone,
+          email: list?.users?.find((u) => u.id === id)?.email ?? "",
+          isOwner: phone === OWNER_PHONE,
+        };
+      })
+      .sort((a, b) => Number(b.isOwner) - Number(a.isOwner));
   });
 
 /** Removes the admin role from a user (cannot remove yourself). */
@@ -102,9 +201,9 @@ export const removeAdmin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ userId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context);
+    await assertOwner(context);
     if (data.userId === context.userId) throw new Error("لا يمكنك إزالة نفسك");
-    if (await isSuperAdminUser(data.userId)) throw new Error("SUPER_ADMIN_PROTECTED");
+    if (await isOwnerUser(data.userId)) throw new Error("SUPER_ADMIN_PROTECTED");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("user_roles")
@@ -150,6 +249,7 @@ export const listStudentAccounts = createServerFn({ method: "POST" })
         email: u?.email ?? "",
         last_sign_in_at: u?.last_sign_in_at ?? null,
         isAdmin: adminIds.has(p.id),
+        isOwner: normalizePhone(p.phone) === OWNER_PHONE,
       };
     });
   });
@@ -162,8 +262,8 @@ export const setUserPassword = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    // باسورد الـsuper admin مينفعش يتغيّر إلا منه هو شخصيًا.
-    if (await isSuperAdminUser(data.userId)) {
+    // باسورد صاحب المنصة مينفعش يتغيّر من أدمن تاني.
+    if (await isOwnerUser(data.userId)) {
       if (data.userId !== context.userId) throw new Error("SUPER_ADMIN_PROTECTED");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -182,7 +282,7 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     if (data.userId === context.userId) throw new Error("لا يمكنك حذف حسابك");
-    if (await isSuperAdminUser(data.userId)) throw new Error("SUPER_ADMIN_PROTECTED");
+    if (await isOwnerUser(data.userId)) throw new Error("SUPER_ADMIN_PROTECTED");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId);
     await supabaseAdmin.from("profiles").delete().eq("id", data.userId);

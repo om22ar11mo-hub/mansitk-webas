@@ -20,7 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  addAdmin,
+  addAdminByPhone,
+  setAdminAccess,
   listAdmins,
   removeAdmin,
   listStudentAccounts,
@@ -30,7 +31,7 @@ import {
   clearChat,
 } from "@/lib/admin.functions";
 import { logActivity } from "@/lib/activity";
-import { GRADES, SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL, bookTypesForGrade } from "@/lib/consts";
+import { GRADES, SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PHONE, bookTypesForGrade } from "@/lib/consts";
 import { passwordError } from "@/lib/password";
 import { uploadWithProgress, safeFileName } from "@/lib/upload";
 import { buildPreviewPdf } from "@/lib/book-preview";
@@ -124,7 +125,8 @@ function Admin() {
   // ---- server functions
   const callListAdmins = useServerFn(listAdmins);
   const callDeletePlatformFile = useServerFn(deletePlatformFile);
-  const callAddAdmin = useServerFn(addAdmin);
+  const callAddAdminByPhone = useServerFn(addAdminByPhone);
+  const callSetAdminAccess = useServerFn(setAdminAccess);
   const callRemoveAdmin = useServerFn(removeAdmin);
   const callListStudents = useServerFn(listStudentAccounts);
   const callSetPassword = useServerFn(setUserPassword);
@@ -225,7 +227,8 @@ function Admin() {
     queryFn: () => callAdminActivity({ data: undefined }),
   });
 
-  const isSuperAdmin = (user?.email ?? "").toLowerCase() === SUPER_ADMIN_EMAIL;
+  // صاحب المنصة بس (رقمه) اللي بيحدد مين يبقى أدمن
+  const isSuperAdmin = String(profile?.phone ?? "").replace(/\D/g, "") === SUPER_ADMIN_PHONE;
   const callClearChat = useServerFn(clearChat);
 
   const bannedWords = useQuery({
@@ -624,6 +627,9 @@ function Admin() {
   const [reply, setReply] = useState<Record<string, string>>({});
   const [openStudent, setOpenStudent] = useState<string | null>(null);
   const [newPass, setNewPass] = useState<Record<string, string>>({});
+  // «الحساب ده يخش أدمن؟» — نعم/لأ + باسورد اختياري (أو من غير باسورد)
+  const [adminNoPass, setAdminNoPass] = useState(true);
+  const [adminPass, setAdminPass] = useState<Record<string, string>>({});
 
   // ---- moderators
   const admins = useQuery({
@@ -631,9 +637,10 @@ function Admin() {
     enabled: isAdmin,
     queryFn: () => callListAdmins({ data: undefined }),
   });
-  const [mEmail, setMEmail] = useState("");
+  const [mPhone, setMPhone] = useState("");
   const [mName, setMName] = useState("");
   const [mPass, setMPass] = useState("");
+  const [mNoPass, setMNoPass] = useState(true);
 
   // ---- student search
   const [studentQuery, setStudentQuery] = useState("");
@@ -1240,6 +1247,7 @@ function Admin() {
                     <div>
                       <p className="font-bold">
                         {s.name} {s.banned && <span className="text-xs text-destructive">(معلَّق)</span>}
+                        {s.isAdmin && <span className="mr-1 text-xs text-primary">(أدمن)</span>}
                       </p>
                       <p className="text-xs text-muted-foreground" dir="ltr">
                         {s.phone}
@@ -1353,6 +1361,95 @@ function Admin() {
                         </Button>
                       </div>
                     </div>
+
+                    {isSuperAdmin && (
+                      <div className="space-y-2 rounded-lg bg-card p-2">
+                        <p className="font-bold">🛡️ الحساب ده يخش أدمن؟</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          لو «نعم» الحساب ده هيشوف لوحة الإدارة ويقدر يعدّل. الإشراف للحسابات المسجّلة برقم موبايل بس.
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            size="sm"
+                            variant={s.isAdmin ? "default" : "secondary"}
+                            disabled={busy || !s.phone}
+                            onClick={async () => {
+                              const pw = (adminPass[s.id] ?? "").trim();
+                              if (!adminNoPass && s.isAdmin) {
+                                const pwErr = passwordError(pw);
+                                if (pwErr) return toast.error(pwErr);
+                              }
+                              if (!adminNoPass && !s.isAdmin) {
+                                const pwErr = passwordError(pw);
+                                if (pwErr) return toast.error(pwErr);
+                              }
+                              setBusy(true);
+                              try {
+                                await callSetAdminAccess({
+                                  data: {
+                                    userId: s.id,
+                                    isAdmin: true,
+                                    password: adminNoPass ? undefined : pw,
+                                  },
+                                });
+                                await logActivity(user?.id, "تفعيل الإشراف", `${s.name} — ${s.phone}`);
+                                toast.success("تمام، الحساب ده بقى أدمن ✅");
+                                students.refetch();
+                                admins.refetch();
+                              } catch (err) {
+                                toast.error(errorText(err, "تعذّر التعديل"), { duration: 8000 });
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                          >
+                            نعم
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={!s.isAdmin ? "default" : "secondary"}
+                            disabled={busy || !s.isAdmin}
+                            onClick={async () => {
+                              setBusy(true);
+                              try {
+                                await callSetAdminAccess({ data: { userId: s.id, isAdmin: false } });
+                                await logActivity(user?.id, "إلغاء الإشراف", `${s.name} — ${s.phone}`);
+                                toast.success("تم إلغاء الإشراف");
+                                students.refetch();
+                                admins.refetch();
+                              } catch (err) {
+                                toast.error(errorText(err, "تعذّر التعديل"), { duration: 8000 });
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                          >
+                            لأ
+                          </Button>
+                        </div>
+                        {!s.isAdmin && (
+                          <>
+                            <label className="flex items-center gap-2 text-xs font-semibold">
+                              <input
+                                type="checkbox"
+                                checked={adminNoPass}
+                                onChange={(e) => setAdminNoPass(e.target.checked)}
+                                className="size-4 accent-primary"
+                              />
+                              من غير باسورد — باسورده الحالي يفضل زي ما هو
+                            </label>
+                            {!adminNoPass && (
+                              <PasswordInput
+                                value={adminPass[s.id] ?? ""}
+                                onChange={(v) => setAdminPass((p) => ({ ...p, [s.id]: v }))}
+                                placeholder="باسورد الأدمن"
+                                showRules
+                              />
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
 
                     <p className="font-bold">📊 نشاط الطالب</p>
                     {(studentActivity.data ?? []).length === 0 ? (
@@ -2024,43 +2121,58 @@ function Admin() {
 
         {/* MODERATORS */}
         <TabsContent value="mods" className="space-y-4">
+          {isSuperAdmin && (
           <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
-            <h3 className="font-extrabold">🛡️ إضافة مشرف جديد</h3>
+            <h3 className="font-extrabold">🛡️ إضافة مشرف بالرقم</h3>
             <p className="text-xs text-muted-foreground">
-              لو الحساب موجود بالفعل هيتحوّل لمشرف، ولو مش موجود هيتعمل له حساب جديد بالبيانات دي.
+              الإشراف بالأرقام بس: اكتب رقم الموبايل. لو الحساب موجود هيتحوّل لمشرف، ولو مش موجود هنعمله حساب جديد.
             </p>
-            <Input placeholder="اسم المشرف" value={mName} onChange={(e) => setMName(e.target.value)} />
+            <Input placeholder="اسم المشرف (اختياري)" value={mName} onChange={(e) => setMName(e.target.value)} />
             <Input
-              type="email"
               dir="ltr"
-              placeholder="البريد الإلكتروني"
-              value={mEmail}
-              onChange={(e) => setMEmail(e.target.value)}
+              inputMode="numeric"
+              placeholder="01xxxxxxxxx"
+              value={mPhone}
+              onChange={(e) => setMPhone(e.target.value.replace(/\D/g, "").slice(0, 11))}
             />
-            <PasswordInput
-              value={mPass}
-              onChange={setMPass}
-              placeholder="كلمة المرور"
-              showRules
-            />
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input
+                type="checkbox"
+                checked={mNoPass}
+                onChange={(e) => setMNoPass(e.target.checked)}
+                className="size-4 accent-primary"
+              />
+              من غير باسورد — لو الحساب موجود، باسورده الحالي يفضل زي ما هو
+            </label>
+            {!mNoPass && (
+              <PasswordInput value={mPass} onChange={setMPass} placeholder="باسورد الأدمن" showRules />
+            )}
             <Button
               className="w-full"
               disabled={busy}
               onClick={async () => {
-                if (!mName.trim() || !mEmail.trim()) return toast.error("كل الحقول مطلوبة");
-                const pwErr = passwordError(mPass);
-                if (pwErr) return toast.error(pwErr);
+                if (!/^01\d{9}$/.test(mPhone)) return toast.error("اكتب رقم موبايل صح (11 رقم يبدأ بـ 01)");
+                if (!mNoPass) {
+                  const pwErr = passwordError(mPass);
+                  if (pwErr) return toast.error(pwErr);
+                }
 
                 setBusy(true);
                 try {
-                  await callAddAdmin({
-                    data: { name: mName.trim(), email: mEmail.trim(), password: mPass },
+                  await callAddAdminByPhone({
+                    data: {
+                      phone: mPhone,
+                      name: mName.trim() || undefined,
+                      password: mNoPass ? undefined : mPass,
+                    },
                   });
+                  await logActivity(user?.id, "إضافة مشرف", mPhone);
                   setMName("");
-                  setMEmail("");
+                  setMPhone("");
                   setMPass("");
                   toast.success("تمت إضافة المشرف ✅");
                   admins.refetch();
+                  students.refetch();
                 } catch (e) {
                   toast.error(errorText(e, "تعذّرت إضافة المشرف"), { duration: 8000 });
                 } finally {
@@ -2071,10 +2183,11 @@ function Admin() {
               إضافة مشرف
             </Button>
           </div>
+          )}
 
           <div className="space-y-2">
             {(admins.data ?? []).map((a) => {
-              const isBoss = a.email.toLowerCase() === SUPER_ADMIN_EMAIL;
+              const isBoss = a.isOwner;
               if (isBoss)
                 return (
                   <div key={a.id} className="relative overflow-hidden rounded-2xl border-2 border-primary bg-gradient-to-l from-primary/25 via-card to-card p-4 shadow-card">
@@ -2098,10 +2211,10 @@ function Admin() {
                 <div>
                   <p className="font-bold">{a.name}</p>
                   <p className="text-xs text-muted-foreground" dir="ltr">
-                    {a.email}
+                    {a.phone || "من غير رقم"}
                   </p>
                 </div>
-                {a.id !== user?.id && (
+                {isSuperAdmin && a.id !== user?.id && (
                   <Button
                     size="sm"
                     variant="destructive"
