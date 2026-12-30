@@ -548,3 +548,81 @@ html[data-design="g4"] main {
 html[data-design="g4"] .mtk-fab {
   bottom: calc(104px + env(safe-area-inset-bottom));
 }
+
+/* ===== شاشة الافتتاح (صفحة الدخول) ===== */
+.auth-page {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  background: #faf3e6;
+}
+.auth-mark {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: transform 1.05s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.auth-mark-svg {
+  width: min(210px, 52vw);
+  height: auto;
+}
+.auth-page[data-intro="form"] .auth-mark {
+  transform: translate(-30vw, -33vh) scale(0.34);
+}
+.auth-sheet {
+  position: relative;
+  z-index: 10;
+  transform: translateY(100%);
+  opacity: 0;
+  transition:
+    transform 1s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.6s ease;
+}
+.auth-page[data-intro="form"] .auth-sheet {
+  transform: translateY(0);
+  opacity: 1;
+}
+.auth-wordmark {
+  font-family: "Rakkas", "Lalezar", "Cairo", sans-serif;
+  font-size: 40px;
+  line-height: 1;
+  color: #1d5557;
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 0.55s ease 0.3s,
+    transform 0.55s ease 0.3s;
+}
+.auth-page[data-intro="form"] .auth-wordmark {
+  opacity: 1;
+  transform: none;
+}
+
+/* رسم الشتلة خط خط — مشترك بين شاشة التحميل وصفحة الدخول */
+.mtk-d1,
+.mtk-d2,
+.mtk-d3 {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.mtk-d1 { animation: mtk-draw1 3.6s ease-in-out infinite; }
+.mtk-d2 { animation: mtk-draw2 3.6s ease-in-out infinite; }
+.mtk-d3 {
+  fill-opacity: 0;
+  animation: mtk-draw3 3.6s ease-in-out infinite, mtk-fill3 3.6s ease-in-out infinite;
+}
+.mtk-d4 { opacity: 0; animation: mtk-fade4 3.6s ease-in-out infinite; }
+@keyframes mtk-draw1 { 0%, 8% { stroke-dashoffset: 1 } 32%, 92% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 1 } }
+@keyframes mtk-draw2 { 0%, 26% { stroke-dashoffset: 1 } 50%, 92% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 1 } }
+@keyframes mtk-draw3 { 0%, 44% { stroke-dashoffset: 1 } 68%, 92% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 1 } }
+@keyframes mtk-fill3 { 0%, 56% { fill-opacity: 0 } 70%, 92% { fill-opacity: 0.22 } 100% { fill-opacity: 0 } }
+@keyframes mtk-fade4 { 0%, 64% { opacity: 0 } 76%, 92% { opacity: 1 } 100% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) {
+  .mtk-d1, .mtk-d2, .mtk-d3 { animation: none; stroke-dashoffset: 0 }
+  .mtk-d3 { fill-opacity: 0.22 }
+  .mtk-d4 { animation: none; opacity: 1 }
+  .auth-mark, .auth-sheet, .auth-wordmark { transition: none }
+}

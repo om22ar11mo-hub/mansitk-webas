@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PasswordInput } from "@/components/PasswordInput";
 import { InstallButton } from "@/components/InstallPwa";
+import { LogoMark } from "@/components/LogoMark";
 import { passwordError } from "@/lib/password";
 import { createResetRequest, requestResetByEmail } from "@/lib/password-reset.functions";
 
@@ -80,6 +81,16 @@ function AuthPage() {
   const { user, loading } = useAuth();
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState(mode === "signup" ? "signup" : "login");
+
+  // شاشة الافتتاح: الشتلة بتترسم الأول، وبعدها الفورم بيطلع من تحت
+  const [intro, setIntro] = useState<"draw" | "form">("draw");
+  useEffect(() => {
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const t = setTimeout(() => setIntro("form"), reduce ? 0 : 2900);
+    return () => clearTimeout(t);
+  }, []);
 
   // student login
   const [loginPhone, setLoginPhone] = useState("");
@@ -521,10 +532,16 @@ function AuthPage() {
   const [reqSent, setReqSent] = useState(false);
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-header-gradient px-4 py-6 text-center shadow-card">
-        <h1 className="text-2xl font-extrabold text-primary-foreground">منصتك</h1>
-        <div className="mt-3 flex justify-center">
+    <div className="auth-page" data-intro={intro}>
+      {/* شاشة الافتتاح: الشتلة بتترسم في النص، وبعدها فورم الدخول بيطلع من تحت */}
+      <div className="auth-mark" aria-hidden="true">
+        <LogoMark animate className="auth-mark-svg" />
+      </div>
+
+      <div className="auth-sheet">
+      <header className="px-4 pb-1 pt-7 text-center">
+        <p className="auth-wordmark">منصتك</p>
+        <div className="mt-2 flex justify-center">
           <InstallButton variant="header" />
         </div>
       </header>
@@ -819,6 +836,7 @@ function AuthPage() {
           </span>
         </span>
       </a>
+      </div>
     </div>
   );
 }
