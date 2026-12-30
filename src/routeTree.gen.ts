@@ -81,6 +81,7 @@ import { Route as AuthenticatedReadBookIdRouteImport } from './routes/_authentic
 import { Route as AuthenticatedStudySubjectRouteImport } from './routes/_authenticated/study_.subject'
 import { Route as AuthenticatedTeachersTeacherIdRouteImport } from './routes/_authenticated/teachers.$teacherId'
 import { Route as AuthenticatedVideosVideoIdRouteImport } from './routes/_authenticated/videos.$videoId'
+import { Route as ApiAppBookFileTicketRouteImport } from './routes/api/app/book-file-ticket'
 import { Route as ApiBookFileSlugRouteImport } from './routes/api/book-file.$slug'
 import { Route as LibrarySubjectGradeRouteImport } from './routes/library_.$subject.$grade'
 
@@ -451,6 +452,11 @@ const AuthenticatedVideosVideoIdRoute =
     path: '/videos/$videoId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiAppBookFileTicketRoute = ApiAppBookFileTicketRouteImport.update({
+  id: '/api/app/book-file-ticket',
+  path: '/api/app/book-file-ticket',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiBookFileSlugRoute = ApiBookFileSlugRouteImport.update({
   id: '/api/book-file/$slug',
   path: '/api/book-file/$slug',
@@ -534,6 +540,7 @@ export interface FileRoutesByFullPath {
   '/study/subject': typeof AuthenticatedStudySubjectRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
+  '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
@@ -609,6 +616,7 @@ export interface FileRoutesByTo {
   '/study/subject': typeof AuthenticatedStudySubjectRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
+  '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
@@ -686,6 +694,7 @@ export interface FileRoutesById {
   '/_authenticated/study_/subject': typeof AuthenticatedStudySubjectRoute
   '/_authenticated/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/_authenticated/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
+  '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/library_/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
@@ -763,6 +772,7 @@ export interface FileRouteTypes {
     | '/study/subject'
     | '/teachers/$teacherId'
     | '/videos/$videoId'
+    | '/api/app/book-file-ticket'
     | '/api/book-file/$slug'
     | '/library/$subject/$grade'
   fileRoutesByTo: FileRoutesByTo
@@ -838,6 +848,7 @@ export interface FileRouteTypes {
     | '/study/subject'
     | '/teachers/$teacherId'
     | '/videos/$videoId'
+    | '/api/app/book-file-ticket'
     | '/api/book-file/$slug'
     | '/library/$subject/$grade'
   id:
@@ -914,6 +925,7 @@ export interface FileRouteTypes {
     | '/_authenticated/study_/subject'
     | '/_authenticated/teachers/$teacherId'
     | '/_authenticated/videos/$videoId'
+    | '/api/app/book-file-ticket'
     | '/api/book-file/$slug'
     | '/library_/$subject/$grade'
   fileRoutesById: FileRoutesById
@@ -962,6 +974,7 @@ export interface RootRouteChildren {
   BSlugRoute: typeof BSlugRoute
   TeacherSlugRoute: typeof TeacherSlugRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiAppBookFileTicketRoute: typeof ApiAppBookFileTicketRoute
   ApiBookFileSlugRoute: typeof ApiBookFileSlugRoute
   LibrarySubjectGradeRoute: typeof LibrarySubjectGradeRoute
 }
@@ -1472,6 +1485,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVideosVideoIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/app/book-file-ticket': {
+      id: '/api/app/book-file-ticket'
+      path: '/api/app/book-file-ticket'
+      fullPath: '/api/app/book-file-ticket'
+      preLoaderRoute: typeof ApiAppBookFileTicketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/book-file/$slug': {
       id: '/api/book-file/$slug'
       path: '/api/book-file/$slug'
@@ -1601,6 +1621,7 @@ const rootRouteChildren: RootRouteChildren = {
   BSlugRoute: BSlugRoute,
   TeacherSlugRoute: TeacherSlugRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiAppBookFileTicketRoute: ApiAppBookFileTicketRoute,
   ApiBookFileSlugRoute: ApiBookFileSlugRoute,
   LibrarySubjectGradeRoute: LibrarySubjectGradeRoute,
 }
