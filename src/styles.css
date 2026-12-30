@@ -563,15 +563,18 @@ html[data-design="g4"] .mtk-fab {
   display: grid;
   place-items: center;
   pointer-events: none;
-  transition: transform 1.05s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 1.05s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.6s ease 0.3s;
 }
 .auth-mark-svg {
   width: min(210px, 52vw);
   height: auto;
 }
 .auth-page[data-intro="form"] .auth-mark {
-  /* الشتلة تطلع لفوق وتقف جنب كلمة «منصتك» فوق الفورم */
-  transform: translate(-18vw, calc(-50vh + 46px)) scale(0.3);
+  /* الشتلة تطلع لفوق وتختفي وهي طالعة */
+  transform: translate(-6vw, calc(-50vh + 40px)) scale(0.42);
+  opacity: 0;
 }
 .auth-sheet {
   position: relative;
@@ -611,19 +614,42 @@ html[data-design="g4"] .mtk-fab {
 }
 .mtk-d1 { animation: mtk-draw1 3.6s ease-in-out infinite; }
 .mtk-d2 { animation: mtk-draw2 3.6s ease-in-out infinite; }
-.mtk-d3 {
-  fill-opacity: 0;
-  animation: mtk-draw3 3.6s ease-in-out infinite, mtk-fill3 3.6s ease-in-out infinite;
-}
-.mtk-d4 { opacity: 0; animation: mtk-fade4 3.6s ease-in-out infinite; }
+.mtk-d3 { animation: mtk-draw3 3.6s ease-in-out infinite; }
+/* اللون بيمشي مع الخط: القص بيرتفع مع القلم بدل ما اللون يظهر بعده */
+.mtk-f1,
+.mtk-f2 { clip-path: inset(100% 0 0 0); }
+.mtk-f1 { animation: mtk-reveal1 3.6s ease-in-out infinite; }
+.mtk-f2 { animation: mtk-reveal2 3.6s ease-in-out infinite; }
 @keyframes mtk-draw1 { 0%, 8% { stroke-dashoffset: 1 } 32%, 92% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 1 } }
 @keyframes mtk-draw2 { 0%, 26% { stroke-dashoffset: 1 } 50%, 92% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 1 } }
 @keyframes mtk-draw3 { 0%, 44% { stroke-dashoffset: 1 } 68%, 92% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 1 } }
-@keyframes mtk-fill3 { 0%, 56% { fill-opacity: 0 } 70%, 92% { fill-opacity: 0.22 } 100% { fill-opacity: 0 } }
-@keyframes mtk-fade4 { 0%, 64% { opacity: 0 } 76%, 92% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes mtk-reveal1 { 0%, 46% { clip-path: inset(100% 0 0 0) } 70%, 92% { clip-path: inset(0 0 0 0) } 100% { clip-path: inset(100% 0 0 0) } }
+@keyframes mtk-reveal2 { 0%, 64% { clip-path: inset(100% 0 0 0) } 80%, 92% { clip-path: inset(0 0 0 0) } 100% { clip-path: inset(100% 0 0 0) } }
 @media (prefers-reduced-motion: reduce) {
   .mtk-d1, .mtk-d2, .mtk-d3 { animation: none; stroke-dashoffset: 0 }
-  .mtk-d3 { fill-opacity: 0.22 }
-  .mtk-d4 { animation: none; opacity: 1 }
+  .mtk-f1, .mtk-f2 { animation: none; clip-path: none }
   .auth-mark, .auth-sheet, .auth-wordmark { transition: none }
+}
+
+/* زرارين واضحين في صفحة الدخول بدل التابات */
+.auth-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 16px;
+  background: #f3e9d7;
+}
+.auth-switch button {
+  border-radius: 12px;
+  padding: 12px 10px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #1d5557;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+.auth-switch button[data-state="active"] {
+  background: #a63d22;
+  color: #fffaf1;
+  box-shadow: 0 8px 18px -10px rgba(166, 61, 34, 0.9);
 }

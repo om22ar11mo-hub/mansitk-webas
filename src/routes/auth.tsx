@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAutoDraft, clearDraft } from "@/lib/form-draft";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -84,6 +84,26 @@ function AuthPage() {
 
   // شاشة الافتتاح: الشتلة بتترسم الأول، وبعدها الفورم بيطلع من تحت
   const [intro, setIntro] = useState<"draw" | "form">("draw");
+
+  // سحب يمين/شمال بيبدّل بين تسجيل الدخول وإنشاء حساب
+  const swipeX = useRef<number | null>(null);
+  const swipeY = useRef<number | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    swipeX.current = e.touches[0].clientX;
+    swipeY.current = e.touches[0].clientY;
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const x0 = swipeX.current;
+    const y0 = swipeY.current;
+    swipeX.current = null;
+    swipeY.current = null;
+    if (x0 == null || y0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    const dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    // في RTL: «تسجيل الدخول» على اليمين — السحب لليمين بيرجّعله
+    setTab(dx > 0 ? "login" : "signup");
+  };
   useEffect(() => {
     const reduce =
       typeof window !== "undefined" &&
@@ -535,7 +555,7 @@ function AuthPage() {
     <div className="auth-page" data-intro={intro}>
       {/* شاشة الافتتاح: الشتلة بتترسم في النص، وبعدها فورم الدخول بيطلع من تحت */}
       <div className="auth-mark" aria-hidden="true">
-        <LogoMark animate className="auth-mark-svg" />
+        <LogoMark animate colored className="auth-mark-svg" />
       </div>
 
       <div className="auth-sheet">
@@ -546,8 +566,11 @@ function AuthPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-md px-4 py-6">
-        <Tabs value={tab} onValueChange={setTab}>
+      <div className="mx-auto max-w-md px-4 py-6" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        <Tabs
+          value={tab}
+          onValueChange={setTab}
+        >
           {mode === "signup" && (
             <p className="mb-3 rounded-xl bg-surface px-3 py-2 text-center text-xs text-muted-foreground">
               لو عندك حساب،{" "}
@@ -560,9 +583,9 @@ function AuthPage() {
               </button>
             </p>
           )}
-          <TabsList className="grid w-full grid-cols-2 bg-surface">
-            <TabsTrigger value="login">دخول</TabsTrigger>
-            <TabsTrigger value="signup">حساب جديد</TabsTrigger>
+          <TabsList className="auth-switch w-full">
+            <TabsTrigger value="login">تسجيل الدخول</TabsTrigger>
+            <TabsTrigger value="signup">إنشاء حساب</TabsTrigger>
           </TabsList>
 
           <TabsContent value="login">

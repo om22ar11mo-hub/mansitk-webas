@@ -243,14 +243,16 @@ const BOOT_CSS = `
 #mtk-boot .mtk-d1,#mtk-boot .mtk-d2,#mtk-boot .mtk-d3{stroke-dasharray:1;stroke-dashoffset:1}
 #mtk-boot .mtk-d1{animation:mtk-draw1 3.6s ease-in-out infinite}
 #mtk-boot .mtk-d2{animation:mtk-draw2 3.6s ease-in-out infinite}
-#mtk-boot .mtk-d3{fill-opacity:0;animation:mtk-draw3 3.6s ease-in-out infinite,mtk-fill3 3.6s ease-in-out infinite}
-#mtk-boot .mtk-d4{opacity:0;animation:mtk-fade4 3.6s ease-in-out infinite}
+#mtk-boot .mtk-d3{animation:mtk-draw3 3.6s ease-in-out infinite}
+#mtk-boot .mtk-f1,#mtk-boot .mtk-f2{clip-path:inset(100% 0 0 0)}
+#mtk-boot .mtk-f1{animation:mtk-reveal1 3.6s ease-in-out infinite}
+#mtk-boot .mtk-f2{animation:mtk-reveal2 3.6s ease-in-out infinite}
 @keyframes mtk-draw1{0%,8%{stroke-dashoffset:1}32%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
 @keyframes mtk-draw2{0%,26%{stroke-dashoffset:1}50%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
 @keyframes mtk-draw3{0%,44%{stroke-dashoffset:1}68%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
-@keyframes mtk-fill3{0%,56%{fill-opacity:0}70%,92%{fill-opacity:.22}100%{fill-opacity:0}}
-@keyframes mtk-fade4{0%,64%{opacity:0}76%,92%{opacity:1}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){#mtk-boot .mtk-d1,#mtk-boot .mtk-d2,#mtk-boot .mtk-d3{animation:none;stroke-dashoffset:0}#mtk-boot .mtk-d3{fill-opacity:.22}#mtk-boot .mtk-d4{animation:none;opacity:1}}
+@keyframes mtk-reveal1{0%,46%{clip-path:inset(100% 0 0 0)}70%,92%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(100% 0 0 0)}}
+@keyframes mtk-reveal2{0%,64%{clip-path:inset(100% 0 0 0)}80%,92%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(100% 0 0 0)}}
+@media (prefers-reduced-motion:reduce){#mtk-boot .mtk-d1,#mtk-boot .mtk-d2,#mtk-boot .mtk-d3{animation:none;stroke-dashoffset:0}#mtk-boot .mtk-f1,#mtk-boot .mtk-f2{animation:none;clip-path:none}}
 `;
 
 const JSON_LD = `{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.mansitk.workers.dev/#org","name":"منصتك","alternateName":["منصة منصتك","منصتك التعليمية"],"url":"https://www.mansitk.workers.dev/","logo":"https://www.mansitk.workers.dev/icons/icon-512.png","description":"منصة تعليمية مصرية للبكالوريا والثانوية العامة: مذكرات وكتب PDF، فيديوهات شرح، ومساعد ذكي."},{"@type":"WebSite","@id":"https://www.mansitk.workers.dev/#site","name":"منصتك","url":"https://www.mansitk.workers.dev/","inLanguage":"ar","publisher":{"@id":"https://www.mansitk.workers.dev/#org"},"description":"مكتبة مذكرات وكتب PDF وفيديوهات شرح لطلاب البكالوريا والثانوية العامة.","potentialAction":{"@type":"SearchAction","target":"https://www.mansitk.workers.dev/search?q={search_term_string}","query-input":"required name=search_term_string"}}]}`;
@@ -270,7 +272,7 @@ window.addEventListener("load",function(){setTimeout(function(){if(!window.__mtk
 function BootSplash({ done }: { done: boolean }) {
   return (
     <div id="mtk-boot" className={done ? "mtk-boot--done" : undefined} aria-hidden={done}>
-      <LogoMark animate className="mtk-mark" />
+      <LogoMark animate colored className="mtk-mark" />
     </div>
   );
 }
