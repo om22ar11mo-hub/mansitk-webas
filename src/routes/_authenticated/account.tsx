@@ -34,6 +34,28 @@ export const Route = createFileRoute("/_authenticated/account")({
 
 function Account() {
   const { user, profile, isAdmin, refreshProfile, signOut } = useAuth();
+  // شبكة أمان: بنسأل السيرفر بنفسه (/api/owner/gate). لو رجّع owner:true
+  // الزرار يظهر مهما كانت قراءة user_roles في المتصفح.
+  const [serverOwner, setServerOwner] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data?.session?.access_token;
+        const res = await fetch("/api/owner/gate", {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const j = (await res.json().catch(() => ({}))) as { owner?: boolean };
+        if (alive) setServerOwner(Boolean(j.owner));
+      } catch {
+        if (alive) setServerOwner(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
   const router = useRouter();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -260,7 +282,7 @@ function Account() {
 
       <NotificationsSetup />
 
-      {(isAdmin || String(profile?.phone ?? "").replace(/\D/g, "") === SUPER_ADMIN_PHONE) && (
+      {(isAdmin || serverOwner === true || String(profile?.phone ?? "").replace(/\D/g, "") === SUPER_ADMIN_PHONE) && (
         <Button asChild className="mt-5 w-full">
           <Link to="/admin">🛡️ لوحة الإدارة</Link>
         </Button>
