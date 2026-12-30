@@ -322,12 +322,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <main className="mx-auto w-full max-w-3xl px-4 py-4 md:max-w-5xl md:px-6 lg:max-w-6xl lg:px-8 lg:py-6">
           {!isPublicBookPage && design === "g4" && <InAppBanner inline />}
+          {/* تنبيه «عندك كتب على جهاز تاني» — بقى جوه المحتوى مش عايم فوقه */}
+          <SavedElsewhereNotice />
           {children}
         </main>
       </div>
-
-      {/* تنبيه «عندك كتب على جهاز تاني» — بيظهر على الجهاز الجديد بس */}
-      <SavedElsewhereNotice />
 
       {design !== "g4" && <FloatingSpeedDial />}
 

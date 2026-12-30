@@ -356,6 +356,11 @@ function RouteFade({ children }: { children: ReactNode }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // لوحة الإدارة من غير أي حركة
+    if (pathname.startsWith("/admin")) {
+      el.classList.remove("mtk-route-in");
+      return;
+    }
     el.classList.remove("mtk-route-in");
     // إعادة تشغيل الأنيميشن من غير ما نعمل reflow كامل
     void el.offsetWidth;

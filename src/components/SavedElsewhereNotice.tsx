@@ -80,7 +80,7 @@ export function SavedElsewhereNotice() {
   }
 
   return (
-    <div className="fixed inset-x-3 bottom-24 z-[55] mx-auto max-w-md rounded-2xl bg-card p-4 shadow-card">
+    <div className="mx-auto w-full max-w-md rounded-2xl border border-border bg-card p-4">
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
           <HardDriveDownload className="size-5" />

@@ -1,3 +1,4 @@
+@import "./glass.css";
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
@@ -646,4 +647,60 @@ html[data-design="g4"] .mtk-fab {
   .mtk-d1, .mtk-d2, .mtk-d3, .mtk-d4 { animation: none; stroke-dashoffset: 0 }
   .mtk-f1, .mtk-f2 { animation: none; clip-path: none }
   .auth-mark, .auth-sheet, .auth-wordmark { transition: none }
+}
+
+/* لوحة الإدارة: مفيش حركة ولا مؤثرات — جداول واضحة ومحتوى مقروء */
+.admin-plain,
+.admin-plain * {
+  animation: none !important;
+  transition: none !important;
+}
+.admin-plain table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.admin-plain thead th {
+  text-align: right;
+  font-weight: 700;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.admin-plain tbody td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.admin-plain tbody tr:last-child td { border-bottom: 0; }
+
+/* ============================================================
+   الوضع الغامق للتصميم الجديد (g4) — نفس ألوان المنصة، بس غامق
+   بيشتغل مع مفتاح Light/Dark الزجاجي (كلاس .light على html)
+   ============================================================ */
+html[data-design="g4"].light {
+  --background: #14110e;
+  --foreground: #f3e9da;
+  --surface: #1c1814;
+  --surface-2: #241f19;
+  --card: #1e1a15;
+  --card-foreground: #f3e9da;
+  --popover: #1e1a15;
+  --popover-foreground: #f3e9da;
+  --secondary: #2a241d;
+  --secondary-foreground: #e8ddc9;
+  --muted: #241f19;
+  --muted-foreground: #b6a894;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.14);
+  --glass-fill: rgba(255, 255, 255, 0.07);
+  --glass-fill-strong: rgba(255, 255, 255, 0.12);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-ink: #f3e9da;
+  --glass-ink-soft: rgba(243, 233, 218, 0.7);
+  color-scheme: dark;
+}
+html[data-design="g4"].light body {
+  background-color: #14110e;
+  color: #f3e9da;
 }

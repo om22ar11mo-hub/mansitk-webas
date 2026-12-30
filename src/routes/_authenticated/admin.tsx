@@ -1007,6 +1007,7 @@ function AdminInner() {
 
   return (
     <AppShell>
+      <div className="admin-plain">
       <h2 className="mb-3 text-lg font-extrabold">🛡️ لوحة التحكم</h2>
       <OwnerOverview />
 
@@ -2759,6 +2760,7 @@ function AdminInner() {
         </TabsContent>
       </Tabs>
 
+      </div>
     </AppShell>
   );
 }

@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SUPER_ADMIN_PHONE } from "@/lib/consts";
 import { useAuth } from "@/hooks/use-auth";
 import { DesignThemeCard } from "@/components/DesignThemeCard";
+import { GlassThemeSwitch } from "@/components/GlassThemeSwitch";
 import { AppShell } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -119,6 +120,13 @@ function Account() {
 
   return (
     <AppShell>
+      <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-card p-3 shadow-card">
+        <div className="min-w-0">
+          <p className="text-sm font-extrabold">المظهر</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">فاتح أو غامق — بيتحفظ على جهازك.</p>
+        </div>
+        <GlassThemeSwitch />
+      </div>
       <div className="flex flex-col items-center rounded-2xl bg-card p-5 shadow-card">
         <span className="flex size-24 items-center justify-center overflow-hidden rounded-full border-4 border-primary/40 bg-primary/20 text-3xl font-extrabold text-primary">
           {profile?.avatar_url ? (
