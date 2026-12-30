@@ -73,6 +73,7 @@ import { Route as ApiStudyPlanRouteImport } from './routes/api/study-plan'
 import { Route as ApiStudyProgressRouteImport } from './routes/api/study-progress'
 import { Route as ApiStudyQuizRouteImport } from './routes/api/study-quiz'
 import { Route as ApiVerifyEmailRouteImport } from './routes/api/verify-email'
+import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppMansitkDotapkRouteImport } from './routes/app.mansitk[.]apk'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as TeacherSlugRouteImport } from './routes/teacher.$slug'
@@ -410,6 +411,11 @@ const ApiVerifyEmailRoute = ApiVerifyEmailRouteImport.update({
   path: '/api/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppIndexRoute = AppIndexRouteImport.update({
+  id: '/app/',
+  path: '/app/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppMansitkDotapkRoute = AppMansitkDotapkRouteImport.update({
   id: '/app/mansitk.apk',
   path: '/app/mansitk.apk',
@@ -553,6 +559,7 @@ export interface FileRoutesByFullPath {
   '/app/mansitk.apk': typeof AppMansitkDotapkRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
+  '/app/': typeof AppIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
@@ -632,6 +639,7 @@ export interface FileRoutesByTo {
   '/app/mansitk.apk': typeof AppMansitkDotapkRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
+  '/app': typeof AppIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
@@ -713,6 +721,7 @@ export interface FileRoutesById {
   '/app/mansitk.apk': typeof AppMansitkDotapkRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
+  '/app/': typeof AppIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/_authenticated/read/$bookId': typeof AuthenticatedReadBookIdRoute
@@ -794,6 +803,7 @@ export interface FileRouteTypes {
     | '/app/mansitk.apk'
     | '/b/$slug'
     | '/teacher/$slug'
+    | '/app/'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
@@ -873,6 +883,7 @@ export interface FileRouteTypes {
     | '/app/mansitk.apk'
     | '/b/$slug'
     | '/teacher/$slug'
+    | '/app'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
@@ -953,6 +964,7 @@ export interface FileRouteTypes {
     | '/app/mansitk.apk'
     | '/b/$slug'
     | '/teacher/$slug'
+    | '/app/'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/courses/$courseId'
     | '/_authenticated/read/$bookId'
@@ -1010,6 +1022,7 @@ export interface RootRouteChildren {
   AppMansitkDotapkRoute: typeof AppMansitkDotapkRoute
   BSlugRoute: typeof BSlugRoute
   TeacherSlugRoute: typeof TeacherSlugRoute
+  AppIndexRoute: typeof AppIndexRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiAppAiRoute: typeof ApiAppAiRoute
   ApiAppBookFileTicketRoute: typeof ApiAppBookFileTicketRoute
@@ -1468,6 +1481,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/': {
+      id: '/app/'
+      path: '/app'
+      fullPath: '/app/'
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/mansitk.apk': {
       id: '/app/mansitk.apk'
       path: '/app/mansitk.apk'
@@ -1681,6 +1701,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppMansitkDotapkRoute: AppMansitkDotapkRoute,
   BSlugRoute: BSlugRoute,
   TeacherSlugRoute: TeacherSlugRoute,
+  AppIndexRoute: AppIndexRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiAppAiRoute: ApiAppAiRoute,
   ApiAppBookFileTicketRoute: ApiAppBookFileTicketRoute,
