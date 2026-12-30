@@ -216,7 +216,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         }}
       >
           <div className="mx-auto flex max-w-3xl items-center justify-between md:max-w-5xl lg:max-w-6xl">
-            <p className="g4-wordmark">منصتك</p>
+            <img
+              src="/img/logo-mono-white-trim.png"
+              alt="منصتك"
+              className="h-9 w-auto select-none"
+              draggable={false}
+            />
             <div className="flex items-center gap-2">
               <Link to="/account" aria-label="حسابي" className="g4-hbtn">
                 {profile?.avatar_url ? (

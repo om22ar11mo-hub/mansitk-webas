@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="328 122 506 371" role="img" aria-label="منصتك">
+  <g transform="translate(47.40,-254.00) scale(1.0217)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 292 700 C 352 678 412 714 476 694 C 540 674 600 708 668 686 C 706 674 736 682 752 694" fill="none" stroke="#2B2622" stroke-width="15.0"/>
+    <path d="M 512 700 C 506 650 518 604 508 556 C 502 524 510 500 514 478" fill="none" stroke="#2B2622" stroke-width="18.0"/>
+    <path d="M 512 574 C 452 578 400 540 384 480 C 444 460 500 500 512 574 Z" fill="#C4553B" fill-opacity="0.22" stroke="#2B2622" stroke-width="15.0"/>
+    <path d="M 514 526 C 580 520 640 470 656 398 C 578 386 522 438 514 526 Z" fill="#C4553B"/>
+  </g>
+</svg>

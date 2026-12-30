@@ -13,6 +13,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { LogoMark } from "@/components/LogoMark";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/hooks/use-auth";
 import { Toaster } from "@/components/ui/sonner";
@@ -180,7 +181,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
           meta: [
       { charSet: "utf-8" },
-      { name: "theme-color", content: "#2f6bf5" },
+      { name: "theme-color", content: "#1d5557" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "منصتك" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
@@ -235,21 +236,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  * is resolved. Styles are inlined in <head> so they never wait on a stylesheet.
  */
 const BOOT_CSS = `
-#mtk-boot{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0e1729;color:#f4f6fb;font-family:Cairo,system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px;transition:opacity .28s ease}
+#mtk-boot{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#FAF3E6;padding:24px;transition:opacity .28s ease}
 #mtk-boot.mtk-boot--done,.mtk-booted #mtk-boot{opacity:0;visibility:hidden;pointer-events:none}
-#mtk-boot .mtk-logo{width:72px;height:72px;border-radius:22px;background:linear-gradient(135deg,#4f6ef7,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;color:#fff;box-shadow:0 12px 34px -12px rgba(79,110,247,.9)}
-#mtk-boot .mtk-name{font-size:22px;font-weight:800;letter-spacing:.5px}
-#mtk-boot .mtk-hint{font-size:13px;opacity:.65}
-#mtk-boot .mtk-bar{position:relative;width:132px;height:4px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
-#mtk-boot .mtk-bar span{position:absolute;inset-block:0;width:45%;border-radius:999px;background:linear-gradient(90deg,#4f6ef7,#22d3ee);animation:mtk-slide 1.1s ease-in-out infinite}
-@keyframes mtk-slide{0%{inset-inline-start:-45%}100%{inset-inline-start:100%}}
-#mtk-boot .mtk-cards{display:flex;flex-direction:column;gap:8px;width:min(320px,86vw);margin-top:10px}
-#mtk-boot .mtk-card{height:44px;border-radius:14px;background:rgba(255,255,255,.06);animation:mtk-pulse 1.4s ease-in-out infinite}
-#mtk-boot .mtk-card:nth-child(2){animation-delay:.18s}
-html.mtk-has-session .mtk-public{display:none}
-#mtk-boot .mtk-card:nth-child(3){animation-delay:.36s}
-@keyframes mtk-pulse{0%,100%{opacity:.45}50%{opacity:.9}}
-@media (prefers-reduced-motion:reduce){#mtk-boot .mtk-bar span,#mtk-boot .mtk-card{animation:none}}
+#mtk-boot .mtk-mark{width:156px;height:auto;max-width:64vw}
+/* الشتلة بتترسم خط خط، ولو التحميل لسه شغال بتبدأ من الأول تاني */
+#mtk-boot .mtk-d1,#mtk-boot .mtk-d2,#mtk-boot .mtk-d3{stroke-dasharray:1;stroke-dashoffset:1}
+#mtk-boot .mtk-d1{animation:mtk-draw1 3.6s ease-in-out infinite}
+#mtk-boot .mtk-d2{animation:mtk-draw2 3.6s ease-in-out infinite}
+#mtk-boot .mtk-d3{fill-opacity:0;animation:mtk-draw3 3.6s ease-in-out infinite,mtk-fill3 3.6s ease-in-out infinite}
+#mtk-boot .mtk-d4{opacity:0;animation:mtk-fade4 3.6s ease-in-out infinite}
+@keyframes mtk-draw1{0%,8%{stroke-dashoffset:1}32%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
+@keyframes mtk-draw2{0%,26%{stroke-dashoffset:1}50%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
+@keyframes mtk-draw3{0%,44%{stroke-dashoffset:1}68%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
+@keyframes mtk-fill3{0%,56%{fill-opacity:0}70%,92%{fill-opacity:.22}100%{fill-opacity:0}}
+@keyframes mtk-fade4{0%,64%{opacity:0}76%,92%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#mtk-boot .mtk-d1,#mtk-boot .mtk-d2,#mtk-boot .mtk-d3{animation:none;stroke-dashoffset:0}#mtk-boot .mtk-d3{fill-opacity:.22}#mtk-boot .mtk-d4{animation:none;opacity:1}}
 `;
 
 const JSON_LD = `{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.mansitk.workers.dev/#org","name":"منصتك","alternateName":["منصة منصتك","منصتك التعليمية"],"url":"https://www.mansitk.workers.dev/","logo":"https://www.mansitk.workers.dev/icons/icon-512.png","description":"منصة تعليمية مصرية للبكالوريا والثانوية العامة: مذكرات وكتب PDF، فيديوهات شرح، ومساعد ذكي."},{"@type":"WebSite","@id":"https://www.mansitk.workers.dev/#site","name":"منصتك","url":"https://www.mansitk.workers.dev/","inLanguage":"ar","publisher":{"@id":"https://www.mansitk.workers.dev/#org"},"description":"مكتبة مذكرات وكتب PDF وفيديوهات شرح لطلاب البكالوريا والثانوية العامة.","potentialAction":{"@type":"SearchAction","target":"https://www.mansitk.workers.dev/search?q={search_term_string}","query-input":"required name=search_term_string"}}]}`;
@@ -269,17 +270,7 @@ window.addEventListener("load",function(){setTimeout(function(){if(!window.__mtk
 function BootSplash({ done }: { done: boolean }) {
   return (
     <div id="mtk-boot" className={done ? "mtk-boot--done" : undefined} aria-hidden={done}>
-      <div className="mtk-logo">م</div>
-      <div className="mtk-name">منصتك</div>
-      <div className="mtk-hint">بنجهّز صفحتك…</div>
-      <div className="mtk-bar">
-        <span />
-      </div>
-      <div className="mtk-cards">
-        <div className="mtk-card" />
-        <div className="mtk-card" />
-        <div className="mtk-card" />
-      </div>
+      <LogoMark animate className="mtk-mark" />
     </div>
   );
 }
