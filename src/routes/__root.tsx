@@ -230,6 +230,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // Cairo is self-hosted (public/fonts) — no request to fonts.googleapis.com/gstatic.com.
       { rel: "preload", href: "/fonts/cairo-arabic.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
       { rel: "preload", href: "/fonts/cairo-latin.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
+      // خط العناوين (Lalezar) بيظهر فوق الطية في الرئيسية — نحمّله بدري
+      { rel: "preload", href: "/fonts/lalezar.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),

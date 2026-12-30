@@ -52,7 +52,15 @@ const TILES = [
 ] as const;
 
 
-export default function Home() {
+type HomeBook = {
+  id: string;
+  title: string;
+  subject: string | null;
+  pages: number | null;
+  created_at: string;
+};
+
+export default function Home({ initialBooks }: { initialBooks?: HomeBook[] } = {}) {
   const { user, loading } = useAuth();
   if (!loading && !user) return <PublicHome />;
   const { profile } = useAuth();
@@ -63,10 +71,13 @@ export default function Home() {
 
   const { data: books } = useQuery({
     queryKey: ["books", "latest"],
+    // بنبدأ بكتب الصفحة اللي جت من السيرفر (نفس الشكل) عشان الرئيسية تترسم فورًا
+    // وبعدها بنجيب أحدث نسخة في الخلفية.
+    initialData: initialBooks && initialBooks.length > 0 ? initialBooks.slice(0, 6) : undefined,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("books")
-        .select("id, title, subject, file_url, created_at, pages")
+        .select("id, title, subject, created_at, pages")
         .order("created_at", { ascending: false })
         .limit(6);
       if (error) throw error;
@@ -89,17 +100,6 @@ export default function Home() {
     },
   });
 
-  const { data: totalBooks } = useQuery({
-    queryKey: ["books", "count"],
-    queryFn: async () => {
-      const { count, error } = await supabase
-        .from("books")
-        .select("id", { count: "exact", head: true });
-      if (error) throw error;
-      return count ?? 0;
-    },
-  });
-
   const { data: teachers } = useQuery({
     queryKey: ["youtube_links"],
     queryFn: async () => {
@@ -107,7 +107,9 @@ export default function Home() {
         .from("youtube_links")
         // Only the columns this screen shows: `select *` shipped ~47KB of unused fields.
         .select("id, name, subject, icon_url, url")
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        // الصفحة بتعرض ٤ قنوات بس — مش محتاجين نجيب القايمة كلها
+        .limit(8);
       if (error) throw error;
       return data;
     },

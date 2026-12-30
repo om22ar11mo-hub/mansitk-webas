@@ -11,8 +11,11 @@ export const Route = createFileRoute("/_authenticated")({
     // first pixel of the app could render. Data stays protected by RLS, and the
     // subscription below sends the student to /auth the moment the session dies.
     const { data } = await supabase.auth.getSession();
-    // أوفلاين: بنعتمد على الجلسة المحفوظة، والمستخدم المسجّل مايتحولش لبوابة دخول
-    const session = data.session ?? (isOffline() ? readCachedSession() : null);
+    // الجلسة المحفوظة كافية للدخول: عند التحديث (refresh) سوبابيز ساعات بترجّع
+    // null لحظة تجديد التوكن، وكانت الحراسة بتطرده لبوابة الدخول — فالتحديث
+    // كان بيفتح صفحة تانية غير اللي هو عليها. الحماية الحقيقية في RLS.
+    const cached = readCachedSession();
+    const session = data.session ?? cached ?? (isOffline() ? cached : null);
     // الزائر بيتفرج على كل صفحات التصفح من غير ما نحوله لتسجيل الدخول.
     // الأفعال بس هي اللي بتطلب حساب، وبنشرحله قبل ما يروح لصفحة الدخول.
     if (!session?.user) {

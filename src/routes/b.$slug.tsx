@@ -200,21 +200,17 @@ function PublicBookPage() {
       const url = await ensureTicket();
       const fileUrl = `${url}&dl=1`;
       const fileName = `${book.title}.pdf`;
-      // بنجيب الملف كـblob الأول، وبعدها بننزّله من عندنا: كده الاسم مظبوط
-      // والتحميل مضمون على جهاز المستخدم مش يفتح جوه المتصفح.
-      const res = await fetch(fileUrl);
-      if (!res.ok) throw new Error("fetch failed");
-      const blob = await res.blob();
-      const objectUrl = URL.createObjectURL(blob);
+      // بنسلّم الرابط للمتصفح على طول بدل ما نحمّل الملف كـblob في الذاكرة:
+      // الملفات الكبيرة كانت بتفضل «بيتحمّل…» وممكن تفشل على الموبايل،
+      // وكده المتصفح بيعرض التقدّم بنفسه في مدير التنزيلات.
       const a = document.createElement("a");
-      a.href = objectUrl;
+      a.href = fileUrl;
       a.download = fileName;
       a.rel = "noreferrer";
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-      setSavedNote("الملف اتحفظ في مجلد التنزيلات على جهازك ✅");
+      setSavedNote("بدأ التحميل — هتلاقي الملف في مجلد التنزيلات ✅");
     } catch {
       toast.error("مقدرناش ننزّل الملف — جرّب تاني");
     } finally {

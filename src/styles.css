@@ -429,14 +429,14 @@ html[data-design="g4"] header.bg-header-gradient::after {
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/lalezar.ttf") format("truetype");
+  src: url("/fonts/lalezar.woff2") format("woff2");
 }
 @font-face {
   font-family: "Rakkas";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/rakkas.ttf") format("truetype");
+  src: url("/fonts/rakkas.woff2") format("woff2");
 }
 html[data-design="g4"] .g4-title,
 html[data-design="g4"] .g4 h1,

@@ -826,7 +826,7 @@ function AuthPage() {
         target="_blank"
         rel="noreferrer"
         aria-label="تواصل مع الدعم على واتساب"
-        className="support-fab group fixed bottom-4 left-4 z-40 flex items-center gap-2.5 rounded-full border border-emerald-400/30 bg-card/95 px-3.5 py-2 text-xs font-semibold text-foreground shadow-card backdrop-blur transition-all hover:border-emerald-400/60 hover:bg-emerald-500/10 active:scale-95 sm:bottom-6 sm:left-6"
+        className="group mx-auto mt-5 flex w-fit items-center gap-2.5 rounded-full border border-emerald-400/30 bg-card/95 px-3.5 py-2 text-xs font-semibold text-foreground shadow-card transition-all hover:border-emerald-400/60 hover:bg-emerald-500/10 active:scale-95"
       >
         <span className="flex size-7 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
           <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">

@@ -16,6 +16,7 @@ import { Route as BaccalaureateRouteImport } from './routes/baccalaureate'
 import { Route as GateRouteImport } from './routes/gate'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as LibraryRouteImport } from './routes/library'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ResearchRouteImport } from './routes/research'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -130,6 +131,11 @@ const HealthzRoute = HealthzRouteImport.update({
 const LibraryRoute = LibraryRouteImport.update({
   id: '/library',
   path: '/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const McpRoute = McpRouteImport.update({
@@ -553,6 +559,7 @@ export interface FileRoutesByFullPath {
   '/gate': typeof GateRoute
   '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
+  '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/research': typeof ResearchRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -642,6 +649,7 @@ export interface FileRoutesByTo {
   '/gate': typeof GateRoute
   '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
+  '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/research': typeof ResearchRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -733,6 +741,7 @@ export interface FileRoutesById {
   '/gate': typeof GateRoute
   '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
+  '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/research': typeof ResearchRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -824,6 +833,7 @@ export interface FileRouteTypes {
     | '/gate'
     | '/healthz'
     | '/library'
+    | '/login'
     | '/mcp'
     | '/research'
     | '/reset-password'
@@ -913,6 +923,7 @@ export interface FileRouteTypes {
     | '/gate'
     | '/healthz'
     | '/library'
+    | '/login'
     | '/mcp'
     | '/research'
     | '/reset-password'
@@ -1003,6 +1014,7 @@ export interface FileRouteTypes {
     | '/gate'
     | '/healthz'
     | '/library'
+    | '/login'
     | '/mcp'
     | '/research'
     | '/reset-password'
@@ -1094,6 +1106,7 @@ export interface RootRouteChildren {
   GateRoute: typeof GateRoute
   HealthzRoute: typeof HealthzRoute
   LibraryRoute: typeof LibraryRoute
+  LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
   ResearchRoute: typeof ResearchRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -1197,6 +1210,13 @@ declare module '@tanstack/react-router' {
       path: '/library'
       fullPath: '/library'
       preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mcp': {
@@ -1844,6 +1864,7 @@ const rootRouteChildren: RootRouteChildren = {
   GateRoute: GateRoute,
   HealthzRoute: HealthzRoute,
   LibraryRoute: LibraryRoute,
+  LoginRoute: LoginRoute,
   McpRoute: McpRoute,
   ResearchRoute: ResearchRoute,
   ResetPasswordRoute: ResetPasswordRoute,
