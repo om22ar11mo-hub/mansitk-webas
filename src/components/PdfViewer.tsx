@@ -7,6 +7,19 @@ import * as pdfjs from "pdfjs-dist";
 // وتتخزّن في الكاش معاه — مش أول ما الطالب يفتح الكتاب.
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
+// دقة الرسم: ٣× عرض الصفحة على الشاشة (حوالي ٢١٦ dpi) بدل ٢× (١٤٤ dpi).
+// لو المستخدم عمل زوم (بينش) بنعيد الرسم بدقة أعلى عشان البكسلات تفضل واضحة
+// بدل ما المتصفح يكبّر بكسلات قديمة.
+const BASE_RATIO = 3;
+const MAX_RATIO = 4.5;
+// سقف لبكسلات الصفحة الواحدة — الأجهزة الضعيفة بتفشل في الرسم لو زاد.
+const MAX_CANVAS_PIXELS = 9_000_000;
+
+function currentRatio() {
+  const zoom = window.visualViewport?.scale ?? 1;
+  return Math.min(BASE_RATIO * Math.max(1, Math.min(zoom, 1.5)), MAX_RATIO);
+}
+
 /**
  * عارض PDF داخل المنصة باستخدام pdf.js.
  * الصفحات بتتجهّز عند الوصول ليها فقط (Lazy) عشان الكتب الكبيرة تفتح بسرعة.
@@ -27,6 +40,11 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
     setProgress(0);
 
     let observer: IntersectionObserver | null = null;
+    let resizer: ResizeObserver | null = null;
+    let timer: number | undefined;
+    let ratio = currentRatio();
+    let lastWidth = container.clientWidth;
+    let schedule: () => void = () => {};
 
     (async () => {
       try {
@@ -48,10 +66,9 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
         setPages(maxPages ? Math.min(maxPages, pdf.numPages) : pdf.numPages);
         setStatus("ready");
 
-        const width = container.clientWidth || 360;
         const first = await pdf.getPage(1);
         const base = first.getViewport({ scale: 1 });
-        const ratio = base.height / base.width;
+        const aspect = base.height / base.width;
 
         // بنرندر صفحة واحدة في المرة: على الموبايل لو أطلقنا كذا صفحة مع بعض
         // الذاكرة بتتملي والرندر بيفشل من غير ما حد يعرف، فتظهر صفحات فاضية.
@@ -59,10 +76,14 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
 
         const renderPage = async (slot: HTMLDivElement, num: number) => {
           if (cancelled) return;
-          const tryOnce = async (dprCap: number) => {
+          const target = ratio;
+          const tryOnce = async (cap: number) => {
             const page = await pdf.getPage(num);
             const v1 = page.getViewport({ scale: 1 });
-            const scale = Math.min((width / v1.width) * Math.min(window.devicePixelRatio || 1, dprCap), dprCap);
+            const width = container.clientWidth || 360;
+            let scale = (width / v1.width) * Math.min(target, cap);
+            const pixels = v1.width * scale * v1.height * scale;
+            if (pixels > MAX_CANVAS_PIXELS) scale *= Math.sqrt(MAX_CANVAS_PIXELS / pixels);
             const viewport = page.getViewport({ scale });
             const canvas = document.createElement("canvas");
             canvas.width = Math.round(viewport.width);
@@ -81,7 +102,7 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
           for (let attempt = 0; attempt < 2 && !canvas && !cancelled; attempt++) {
             try {
               // المحاولة التانية بدقة أقل، عشان الأجهزة الضعيفة تنجح
-              canvas = await tryOnce(attempt === 0 ? 2 : 1.25);
+              canvas = await tryOnce(attempt === 0 ? target : 1.25);
             } catch (err) {
               console.warn("pdf page failed", num, attempt, err);
               if (attempt === 1) {
@@ -97,9 +118,10 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
                 retry.className = "rounded-lg bg-primary px-3 py-1.5 text-[11px] font-bold text-primary-foreground";
                 retry.onclick = () => {
                   slot.dataset["done"] = "";
+                  slot.dataset["ratio"] = "";
                   slot.className =
                     "mb-3 flex items-center justify-center rounded-xl border border-border bg-muted/40 text-xs text-muted-foreground";
-                  slot.style.aspectRatio = `1 / ${ratio.toFixed(3)}`;
+                  slot.style.aspectRatio = `1 / ${aspect.toFixed(3)}`;
                   slot.textContent = `صفحة ${num}`;
                   queue = queue.then(() => renderPage(slot, num));
                 };
@@ -114,6 +136,7 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
           slot.style.aspectRatio = "";
           slot.appendChild(canvas);
           slot.dataset["done"] = "1";
+          slot.dataset["ratio"] = target.toFixed(2);
         };
 
         observer = new IntersectionObserver(
@@ -136,11 +159,38 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
           slot.dataset["page"] = String(i);
           slot.className =
             "mb-3 flex items-center justify-center rounded-xl border border-border bg-muted/40 text-xs text-muted-foreground";
-          slot.style.aspectRatio = `1 / ${ratio.toFixed(3)}`;
+          slot.style.aspectRatio = `1 / ${aspect.toFixed(3)}`;
           slot.textContent = `صفحة ${i}`;
           container.appendChild(slot);
           observer.observe(slot);
         }
+
+        // إعادة الرسم لما تتغير دقة الشاشة: عرض الكونتينر، زوم المتصفح، أو لف الموبايل.
+        // من غيرها المتصفح بيكبّر بكسلات قديمة بدل ما الصفحة تبان أوضح.
+        const rerender = () => {
+          if (cancelled) return;
+          const next = currentRatio();
+          const widthChanged = Math.abs(container.clientWidth - lastWidth) >= 4;
+          const ratioChanged = Math.abs(next - ratio) >= 0.01;
+          lastWidth = container.clientWidth;
+          if (!widthChanged && !ratioChanged) return;
+          ratio = next;
+          const key = next.toFixed(2);
+          for (const slot of Array.from(container.querySelectorAll<HTMLDivElement>("[data-page]"))) {
+            if (!slot.dataset["ratio"] || slot.dataset["ratio"] === key) continue;
+            slot.dataset["done"] = "";
+            observer?.observe(slot);
+          }
+        };
+        schedule = () => {
+          window.clearTimeout(timer);
+          timer = window.setTimeout(rerender, 220);
+        };
+        resizer = new ResizeObserver(schedule);
+        resizer.observe(container);
+        window.addEventListener("resize", schedule);
+        window.addEventListener("orientationchange", schedule);
+        window.visualViewport?.addEventListener("resize", schedule);
       } catch (err) {
         console.warn("pdf view failed", err);
         if (!cancelled) {
@@ -152,7 +202,12 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
       observer?.disconnect();
+      resizer?.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("orientationchange", schedule);
+      window.visualViewport?.removeEventListener("resize", schedule);
     };
   }, [url, data]);
 
