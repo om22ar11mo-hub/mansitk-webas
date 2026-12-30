@@ -41,13 +41,9 @@ function Account() {
     let alive = true;
     (async () => {
       try {
-        const { data } = await supabase.auth.getSession();
-        const token = data?.session?.access_token;
-        const res = await fetch("/api/owner/gate", {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        const j = (await res.json().catch(() => ({}))) as { owner?: boolean };
-        if (alive) setServerOwner(Boolean(j.owner));
+        const { ownerGateFetch } = await import("@/lib/owner-gate-client");
+        const r = await ownerGateFetch("/api/owner/gate");
+        if (alive) setServerOwner(r.owner);
       } catch {
         if (alive) setServerOwner(false);
       }
