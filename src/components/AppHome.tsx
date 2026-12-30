@@ -123,10 +123,8 @@ export default function Home() {
       {design === "g4" ? (
         <div className="g4 -mx-4 md:-mx-6 lg:-mx-8">
         <div className="mx-auto max-w-5xl px-4 pb-8 pt-6 md:px-6 lg:px-8">
-          <DhikrBar />
-
           <form
-            className="relative mt-4"
+            className="relative"
             onSubmit={(e) => {
               e.preventDefault();
               if (q.trim()) void navigate({ to: "/search", search: { q: q.trim() } });
@@ -200,6 +198,8 @@ export default function Home() {
               </Link>
             ))}
           </div>
+
+          <DhikrBar />
 
           <CompanionCard />
 
