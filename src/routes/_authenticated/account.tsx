@@ -13,6 +13,7 @@ import { logActivity } from "@/lib/activity";
 import { PasswordInput } from "@/components/PasswordInput";
 import { InstallButton } from "@/components/InstallPwa";
 import { DhikrSetting } from "@/components/DhikrSetting";
+import { UpdateCheck } from "@/components/UpdateCheck";
 import { NotificationsSetup } from "@/components/NotificationsSetup";
 import { SavedDownloads } from "@/components/SavedDownloads";
 import { Lock } from "lucide-react";
@@ -277,6 +278,8 @@ function Account() {
       {((profile as { religion?: string | null } | null)?.religion ?? "") === "مسلم" && (
         <DhikrSetting />
       )}
+
+      <UpdateCheck />
 
       <NotificationsSetup />
 

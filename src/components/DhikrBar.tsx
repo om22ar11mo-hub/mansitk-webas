@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { BAQARAH_END, IKHLAS, dhikrForHour, duaForDay, isNight } from "@/lib/dhikr";
+import { PrayerCard } from "@/components/PrayerCard";
 
 /**
  * شريط ذكر هادي للطالب المسلم بس (الديانة = مسلم في ملفه).
@@ -46,7 +48,8 @@ export function DhikrBar() {
   }
 
   return (
-    <div className="mt-4 overflow-hidden rounded-2xl border border-[#e3d8c3] bg-[#fbf7ee]">
+    <div className="mt-4">
+    <div className="overflow-hidden rounded-2xl border border-[#e3d8c3] bg-[#fbf7ee]">
       <div className="flex items-start gap-2 px-3 py-2.5">
         <span className="mt-0.5 text-[15px]">🕌</span>
         <div className="min-w-0 flex-1">
@@ -72,6 +75,12 @@ export function DhikrBar() {
             >
               دعاء اليوم
             </button>
+            <Link
+              to="/adhkar"
+              className="rounded-full bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#1d5557] shadow-sm"
+            >
+              {now.getHours() < 15 ? "أذكار الصباح" : "أذكار المساء"}
+            </Link>
           </div>
         </div>
         <button
@@ -108,6 +117,8 @@ export function DhikrBar() {
           <p className="text-[10.5px] text-[#8b7a68]">الرسم العثماني — api.alquran.cloud</p>
         </div>
       )}
+    </div>
+    <PrayerCard />
     </div>
   );
 }
