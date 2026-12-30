@@ -31,6 +31,8 @@ import {
 const SECONDARY_GRADES = GRADES;
 // الشعب/المسارات جوه كل نظام دراسي (من lib/tracks.ts)
 const COMMON_SECTION = "كل المسارات";
+// قسم الأبحاث والمشروعات: مش مسار دراسي، وبيخص كل الطلبة — بيظهر مع أي مسار
+const RESEARCH_SECTION = "أبحاث ومشروعات البكالوريا";
 const SECTIONS = [COMMON_SECTION, ...TRACKS.flatMap((t) => t.paths.map((p) => p.name))];
 const TERMS = ["الترم الأول", "الترم الثاني", "العام الدراسي كامل"] as const;
 // نوع الملف: كتاب دراسي، ولا مواد مساعدة من الوزارة
@@ -175,7 +177,14 @@ export default function Library({ initialType }: { initialType?: string }) {
       if (bookType !== "all" && b.book_type !== bookType) return false;
       // الكتب المشتركة بين كل المسارات بتفضل ظاهرة مع أي مسار
       // نفس قاعدة الصف: الكتب اللي لسه من غير مسار بتفضل ظاهرة مع أي مسار
-      if (section !== "all" && b.section !== section && b.section !== COMMON_SECTION && b.section !== null) return false;
+      if (
+        section !== "all" &&
+        b.section !== section &&
+        b.section !== COMMON_SECTION &&
+        b.section !== RESEARCH_SECTION &&
+        b.section !== null
+      )
+        return false;
       if (term !== "all" && b.term !== term) return false;
       if (subjectId !== "all" && b.subject_id !== subjectId) return false;
       // الكتب اللي لسه من غير صف بتفضل ظاهرة مع أي صف عشان ما تختفيش
