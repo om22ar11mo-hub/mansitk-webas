@@ -570,7 +570,8 @@ html[data-design="g4"] .mtk-fab {
   height: auto;
 }
 .auth-page[data-intro="form"] .auth-mark {
-  transform: translate(-30vw, -33vh) scale(0.34);
+  /* الشتلة تطلع لفوق وتقف جنب كلمة «منصتك» فوق الفورم */
+  transform: translate(-18vw, calc(-50vh + 46px)) scale(0.3);
 }
 .auth-sheet {
   position: relative;
