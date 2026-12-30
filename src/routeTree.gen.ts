@@ -86,7 +86,9 @@ import { Route as AuthenticatedTeachersTeacherIdRouteImport } from './routes/_au
 import { Route as AuthenticatedVideosVideoIdRouteImport } from './routes/_authenticated/videos.$videoId'
 import { Route as ApiAppAiRouteImport } from './routes/api/app/ai'
 import { Route as ApiAppBookFileTicketRouteImport } from './routes/api/app/book-file-ticket'
+import { Route as ApiAppPasswordResetRouteImport } from './routes/api/app/password-reset'
 import { Route as ApiAppResearchRouteImport } from './routes/api/app/research'
+import { Route as ApiAppSignupRouteImport } from './routes/api/app/signup'
 import { Route as ApiBookFileSlugRouteImport } from './routes/api/book-file.$slug'
 import { Route as LibrarySubjectGradeRouteImport } from './routes/library_.$subject.$grade'
 
@@ -482,9 +484,19 @@ const ApiAppBookFileTicketRoute = ApiAppBookFileTicketRouteImport.update({
   path: '/api/app/book-file-ticket',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAppPasswordResetRoute = ApiAppPasswordResetRouteImport.update({
+  id: '/api/app/password-reset',
+  path: '/api/app/password-reset',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAppResearchRoute = ApiAppResearchRouteImport.update({
   id: '/api/app/research',
   path: '/api/app/research',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppSignupRoute = ApiAppSignupRouteImport.update({
+  id: '/api/app/signup',
+  path: '/api/app/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBookFileSlugRoute = ApiBookFileSlugRouteImport.update({
@@ -575,7 +587,9 @@ export interface FileRoutesByFullPath {
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/password-reset': typeof ApiAppPasswordResetRoute
   '/api/app/research': typeof ApiAppResearchRoute
+  '/api/app/signup': typeof ApiAppSignupRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
@@ -656,7 +670,9 @@ export interface FileRoutesByTo {
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/password-reset': typeof ApiAppPasswordResetRoute
   '/api/app/research': typeof ApiAppResearchRoute
+  '/api/app/signup': typeof ApiAppSignupRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
@@ -739,7 +755,9 @@ export interface FileRoutesById {
   '/_authenticated/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
   '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/password-reset': typeof ApiAppPasswordResetRoute
   '/api/app/research': typeof ApiAppResearchRoute
+  '/api/app/signup': typeof ApiAppSignupRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
   '/library_/$subject/$grade': typeof LibrarySubjectGradeRoute
 }
@@ -822,7 +840,9 @@ export interface FileRouteTypes {
     | '/videos/$videoId'
     | '/api/app/ai'
     | '/api/app/book-file-ticket'
+    | '/api/app/password-reset'
     | '/api/app/research'
+    | '/api/app/signup'
     | '/api/book-file/$slug'
     | '/library/$subject/$grade'
   fileRoutesByTo: FileRoutesByTo
@@ -903,7 +923,9 @@ export interface FileRouteTypes {
     | '/videos/$videoId'
     | '/api/app/ai'
     | '/api/app/book-file-ticket'
+    | '/api/app/password-reset'
     | '/api/app/research'
+    | '/api/app/signup'
     | '/api/book-file/$slug'
     | '/library/$subject/$grade'
   id:
@@ -985,7 +1007,9 @@ export interface FileRouteTypes {
     | '/_authenticated/videos/$videoId'
     | '/api/app/ai'
     | '/api/app/book-file-ticket'
+    | '/api/app/password-reset'
     | '/api/app/research'
+    | '/api/app/signup'
     | '/api/book-file/$slug'
     | '/library_/$subject/$grade'
   fileRoutesById: FileRoutesById
@@ -1039,7 +1063,9 @@ export interface RootRouteChildren {
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiAppAiRoute: typeof ApiAppAiRoute
   ApiAppBookFileTicketRoute: typeof ApiAppBookFileTicketRoute
+  ApiAppPasswordResetRoute: typeof ApiAppPasswordResetRoute
   ApiAppResearchRoute: typeof ApiAppResearchRoute
+  ApiAppSignupRoute: typeof ApiAppSignupRoute
   ApiBookFileSlugRoute: typeof ApiBookFileSlugRoute
   LibrarySubjectGradeRoute: typeof LibrarySubjectGradeRoute
 }
@@ -1585,11 +1611,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAppBookFileTicketRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/app/password-reset': {
+      id: '/api/app/password-reset'
+      path: '/api/app/password-reset'
+      fullPath: '/api/app/password-reset'
+      preLoaderRoute: typeof ApiAppPasswordResetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/app/research': {
       id: '/api/app/research'
       path: '/api/app/research'
       fullPath: '/api/app/research'
       preLoaderRoute: typeof ApiAppResearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/signup': {
+      id: '/api/app/signup'
+      path: '/api/app/signup'
+      fullPath: '/api/app/signup'
+      preLoaderRoute: typeof ApiAppSignupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/book-file/$slug': {
@@ -1726,7 +1766,9 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiAppAiRoute: ApiAppAiRoute,
   ApiAppBookFileTicketRoute: ApiAppBookFileTicketRoute,
+  ApiAppPasswordResetRoute: ApiAppPasswordResetRoute,
   ApiAppResearchRoute: ApiAppResearchRoute,
+  ApiAppSignupRoute: ApiAppSignupRoute,
   ApiBookFileSlugRoute: ApiBookFileSlugRoute,
   LibrarySubjectGradeRoute: LibrarySubjectGradeRoute,
 }
