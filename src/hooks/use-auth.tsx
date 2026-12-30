@@ -1,4 +1,3 @@
-import { SUPER_ADMIN_PHONE } from "@/lib/consts";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -75,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadedFor = useRef<string | null>(null);
   const inFlight = useRef<{ userId: string; promise: Promise<void> } | null>(null);
 
-  async function load(userId: string, force = false, emailHint?: string | null) {
+  async function load(userId: string, force = false, _emailHint?: string | null) {
     // أوفلاين: منضربش الشبكة خالص — بنكمل بالبروفايل المحفوظ
     if (isOffline() && !force) return;
     if (!force) {
@@ -97,20 +96,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const nextProfile = (prof as Profile | null) ?? null;
       setProfile(nextProfile);
       writeProfileCache(nextProfile);
-      // الإشراف: الدور من الداتابيز + الحساب لازم يكون مسجّل برقم موبايل
-      // (نفس شرط السيرفر في admin.functions.ts).
+      // الإشراف: دور من السيرفر بس — user_roles أو app_metadata (اللي المستخدم
+      // مش قادر يعدّله). مفيش أي استنتاج من رقم موبايل أو شكل إيميل.
       const hasAdminRole = Boolean(roles?.some((r) => r.role === "admin"));
-      const phoneDigits = String(nextProfile?.phone ?? "").replace(/\D/g, "");
-      // صاحب المنصة (رقمه في الإعدادات) بيدخل لوحة الإدارة مهما كان، عشان
-      // أي مشكلة في قراءة الدور أو الكاش متقفلوش اللوحة على صاحبها.
-      const isOwnerPhone = phoneDigits === SUPER_ADMIN_PHONE;
-      // حسابات التسجيل بالموبايل بتتخزن بإيميل s<الرقم>@ibda2.app وبروفايلها
-      // ساعات بيبقى من غير رقم — نفس اللي بيعمله السيرفر في ownerMatch.
-      const email = String(emailHint ?? session?.user?.email ?? "").toLowerCase();
-      const isOwnerEmail = new RegExp(`^s${SUPER_ADMIN_PHONE}@ibda2\\.app$`).test(email);
-      const isOwner = isOwnerPhone || isOwnerEmail;
-      // صاحب المنصة بيدخل مهما كان؛ غير كده لازم دور أدمن + رقم مسجّل.
-      setIsAdmin(isOwner || (hasAdminRole && /^01\d{9}$/.test(phoneDigits)));
+      const appRole = String(
+        ((session?.user?.app_metadata ?? {}) as Record<string, unknown>)["role"] ?? "",
+      );
+      const isOwner = appRole === "super_admin";
+      setIsAdmin(isOwner || hasAdminRole);
       loadedFor.current = userId;
     })();
     inFlight.current = { userId, promise };

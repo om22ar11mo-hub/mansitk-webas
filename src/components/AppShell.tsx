@@ -1,21 +1,7 @@
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
-import {
-  Home,
-  BookOpen,
-  MessagesSquare,
-  Headphones,
-  User,
-  Bell,
-  Settings,
-  LogOut,
-  NotebookPen,
-  Sparkles,
-  Film,
-  Bot,
-  X,
-} from "lucide-react";
+import { Home, BookOpen, MessagesSquare, Headphones, User, Bell, Settings, LogOut, NotebookPen, Sparkles, Film, Bot, X, Library, KeyRound, Search, PlayCircle, Paperclip, Target, Plus, MoonStar, Hand } from "lucide-react";
 import { SUPPORT_WHATSAPP } from "@/lib/consts";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BottomNavG4 } from "@/components/g4/BottomNavG4";
@@ -226,15 +212,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               draggable={false}
             />
             <div className="flex items-center gap-2">
-              <Link to="/account" aria-label="حسابي" className="g4-hbtn">
-                {profile?.avatar_url ? (
-                  <img src={profile.avatar_url} alt="صورتي" className="size-full object-cover" />
-                ) : (
-                  <span className="text-[15px] font-extrabold text-[#1d5557]">
-                    {profile?.name?.[0] ?? "؟"}
-                  </span>
-                )}
-              </Link>
               <Link to="/announcements" aria-label="الإعلانات" className="g4-hbtn relative">
                 <Bell className="size-5 text-[#1d5557]" />
                 {unreadCount > 0 && (
@@ -581,11 +558,35 @@ function FloatingSpeedDial() {
   );
 }
 
-export function SectionTitle({ title, hint, icon }: { title: string; hint?: string; icon?: string }) {
+/** الإيموجي اللي كان بيتحط جنب عنوان القسم — بقى أيقونة حقيقية من lucide. */
+const SECTION_ICONS: Record<string, ComponentType<{ className?: string; strokeWidth?: number }>> = {
+  "📚": Library,
+  "📕": BookOpen,
+  "📖": BookOpen,
+  "🎬": Film,
+  "📝": NotebookPen,
+  "🔑": KeyRound,
+  "🔎": Search,
+  "▶️": PlayCircle,
+  "📎": Paperclip,
+  "🎯": Target,
+  "➕": Plus,
+  "🕌": MoonStar,
+  "🤟": Hand,
+};
+
+export function SectionTitle({ title, hint, icon }: { title: string; hint?: string; icon?: ReactNode }) {
+  const Ico = typeof icon === "string" ? SECTION_ICONS[icon.trim()] : undefined;
   return (
     <div className="mb-3 flex items-baseline justify-between">
       <h3 className="text-base font-bold text-foreground flex items-center gap-1.5">
-        {icon && <span>{icon}</span>}
+        {Ico ? (
+          <Ico className="size-4 shrink-0 text-primary" strokeWidth={2} />
+        ) : typeof icon === "string" ? (
+          <span>{icon}</span>
+        ) : (
+          icon
+        )}
         {title}
       </h3>
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}

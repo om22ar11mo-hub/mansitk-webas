@@ -94,46 +94,63 @@ export function InAppBanner({ inline = false }: { inline?: boolean } = {}) {
 
   if (!current) return null;
   const Icon = current.kind === "dm" ? MessageCircle : current.kind === "book" ? BookOpen : Bell;
-  const emoji =
-    current.kind === "book"
-      ? String(current.title).includes("مراجعة")
-        ? "📝"
-        : String(current.title).includes("ملخص")
-          ? "📄"
-          : String(current.title).includes("تقييم")
-            ? "🧪"
-            : "📕"
-      : null;
+  function openCurrent() {
+    if (!current) return;
+    dismiss(current.id);
+    if (current.kind === "book" && "slug" in current) {
+      router.navigate({ to: "/b/$slug", params: { slug: (current as { slug: string }).slug } });
+    } else {
+      router.navigate({ to: current.kind === "dm" ? "/messages" : "/announcements" });
+    }
+  }
+
+  // جوه المحتوى (التصميم الجديد): شريط رفيع بسطر واحد، مش كارت كبير فوق أول الشاشة
+  if (inline) {
+    return (
+      <div className="mb-2.5">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={openCurrent}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") openCurrent();
+          }}
+          className="g4-notice-strip"
+        >
+          <span className="g4-notice-icon">
+            <Icon className="size-4" />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold">{current.title}</span>
+          <button
+            type="button"
+            aria-label="إغلاق الإشعار"
+            onClick={(e) => {
+              e.stopPropagation();
+              dismiss(current.id);
+            }}
+            className="grid size-6 shrink-0 place-items-center rounded-full text-current opacity-70 hover:opacity-100"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
-      className={
-        inline
-          ? "mb-3 flex justify-center"
-          : "fixed inset-x-0 top-3 z-[90] flex justify-center px-3 animate-in slide-in-from-top-4 fade-in duration-300"
-      }
+      className="fixed inset-x-0 top-3 z-[90] flex justify-center px-3 animate-in slide-in-from-top-4 fade-in duration-300"
       onTouchStart={(e) => {
         (e.currentTarget as HTMLElement).dataset["sy"] = String(e.touches[0].clientY);
       }}
       onTouchEnd={(e) => {
         const start = Number((e.currentTarget as HTMLElement).dataset["sy"] ?? 0);
         const end = e.changedTouches[0]?.clientY ?? start;
-        if (start && start - end > 24) dismiss(current.id); // سحب لفوق = إغلاق
+        if (start && start - end > 24) dismiss(current.id);
       }}
     >
-      <div className={inline ? "flex w-full items-start gap-3 rounded-2xl bg-card p-3 shadow-card" : "flex w-full max-w-md items-start gap-3 rounded-2xl border border-border bg-card/95 p-3 shadow-card backdrop-blur"}>
-        <button
-          type="button"
-          className="flex min-w-0 flex-1 items-start gap-3 text-right"
-          onClick={() => {
-            dismiss(current.id);
-            if (current.kind === "book" && "slug" in current) {
-              router.navigate({ to: "/b/$slug", params: { slug: (current as { slug: string }).slug } });
-            } else {
-              router.navigate({ to: current.kind === "dm" ? "/messages" : "/announcements" });
-            }
-          }}
-        >
+      <div className="flex w-full max-w-md items-start gap-3 rounded-2xl border border-border bg-card/95 p-3 shadow-card backdrop-blur">
+        <button type="button" className="flex min-w-0 flex-1 items-start gap-3 text-right" onClick={openCurrent}>
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <Icon className="size-5" />
           </span>

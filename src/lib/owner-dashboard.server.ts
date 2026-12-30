@@ -1,9 +1,9 @@
-// أرقام صاحب المنصة — الحساب والتحقق من الرقم على السيرفر.
+// صلاحية صاحب المنصة: دور بيتقرأ من السيرفر (app_metadata في auth.users) —
+// المستخدم مش قادر يعدّله، ومفيش أي استنتاج من رقم موبايل أو شكل إيميل.
 import { createClient } from "@supabase/supabase-js";
 
-const OWNER_PHONE = String(process.env["SUPER_ADMIN_PHONE"] ?? "01552003888").replace(/\D/g, "");
-/** للتشخيص بس: آخر ٤ أرقام من رقم صاحب المنصة اللي السيرفر شايفه. */
-export const OWNER_PHONE_DEBUG = OWNER_PHONE;
+/** الدور اللي بيدّي صلاحية صاحب المنصة — بيتحط بـSQL بس (service role). */
+export const OWNER_ROLE = "super_admin";
 
 function normalizePhone(phone: string | null | undefined) {
   const digits = String(phone ?? "").replace(/\D/g, "");
@@ -35,30 +35,30 @@ export async function userIdFromRequest(request: Request): Promise<string | null
 
 export type OwnerMatch = {
   owner: boolean;
-  via: "profile-phone" | "auth-phone" | "auth-email" | "none";
+  via: "server-role" | "none";
   authEmail: string;
   authPhoneLen: number;
   err: string | null;
 };
 
-/** فحص ملكية الحساب بالكامل من السيرفر، وبيرجّع كمان سبب النتيجة للتشخيص. */
+/**
+ * هل الحساب ده صاحب المنصة؟ الدور بيتقرأ من السيرفر (app_metadata.role)
+ * بعد التحقق من التوكن — مفيش أي اعتماد على رقم موبايل أو شكل إيميل،
+ * عشان أي طالب يحط رقم في البروفايل مايبقاش أدمن.
+ */
 export async function ownerMatch(userId: string): Promise<OwnerMatch> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const out: OwnerMatch = { owner: false, via: "none", authEmail: "", authPhoneLen: 0, err: null };
   try {
-    const { data } = await supabaseAdmin.from("profiles").select("phone").eq("id", userId).maybeSingle();
-    if (normalizePhone((data as { phone?: string | null } | null)?.phone) === OWNER_PHONE) {
-      return { ...out, owner: true, via: "profile-phone" };
-    }
-    // حسابات التسجيل بالموبايل بتتخزن بإيميل شكله s<الرقم>@ibda2.app والبروفايل ساعات بيبقى فاضي.
-    const { data: got, error } = await supabaseAdmin.auth.admin.getUserById(userId);
+    const { data, error } = await supabaseAdmin.auth.admin.getUserById(userId);
     if (error) out.err = String(error.message ?? error).slice(0, 120);
-    const u = got?.user as { phone?: string | null; email?: string | null } | null;
+    const u = data?.user as
+      | { phone?: string | null; email?: string | null; app_metadata?: Record<string, unknown> }
+      | null;
     out.authEmail = String(u?.email ?? "");
-    out.authPhoneLen = String(u?.phone ?? "").replace(/\D/g, "").length;
-    if (normalizePhone(u?.phone) === OWNER_PHONE) return { ...out, owner: true, via: "auth-phone" };
-    const m = out.authEmail.toLowerCase().match(/^s(\d{11})@ibda2\.app$/);
-    if (m && normalizePhone(m[1]) === OWNER_PHONE) return { ...out, owner: true, via: "auth-email" };
+    out.authPhoneLen = normalizePhone(u?.phone).length;
+    const role = String((u?.app_metadata as Record<string, unknown> | undefined)?.["role"] ?? "");
+    if (role === OWNER_ROLE) return { ...out, owner: true, via: "server-role" };
   } catch (e: any) {
     out.err = String(e?.message ?? e).slice(0, 120);
   }

@@ -238,11 +238,14 @@ function Account() {
         </label>
 
         <Button asChild variant="secondary" className="w-full">
-          <Link to="/support">🎧 الدعم الفني</Link>
+          <Link to="/support">الدعم الفني</Link>
+        </Button>
+        <Button asChild variant="secondary" className="w-full">
+          <Link to="/about">عن المنصة</Link>
         </Button>
       </div>
 
-      <h3 className="mt-6 mb-2 text-base font-extrabold">📞 تواصل مع المطورين</h3>
+      <h3 className="mt-6 mb-2 text-base font-extrabold">تواصل مع المطورين</h3>
       <div className="space-y-2">
         {DEVELOPERS.map((d) => (
           <div key={d.phone} className="flex items-center justify-between rounded-2xl bg-card p-3">

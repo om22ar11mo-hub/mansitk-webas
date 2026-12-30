@@ -2,13 +2,13 @@
 // وفيه سهمين للتنقل، ولما تدوس عليه بينزل قائمة بالأربعة.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, Target, TrendingDown, Sprout, Camera } from "lucide-react";
 
 const TOOLS = [
-  { to: "/exam", icon: "🎯", label: "صحّح امتحانك" },
-  { to: "/weaknesses", icon: "📉", label: "نقاط ضعفي" },
-  { to: "/plant", icon: "🌱", label: "مساعد النبات" },
-  { to: "/ai", icon: "📷", label: "شرح بالكاميرا" },
+  { to: "/exam", icon: Target, label: "صحّح امتحانك" },
+  { to: "/weaknesses", icon: TrendingDown, label: "نقاط ضعفي" },
+  { to: "/plant", icon: Sprout, label: "مساعد النبات" },
+  { to: "/ai", icon: Camera, label: "شرح بالكاميرا" },
 ] as const;
 
 export function StudyToolsStrip() {
@@ -35,7 +35,7 @@ export function StudyToolsStrip() {
         >
           {visible.map((t) => (
             <span key={t.to} className="flex min-w-0 items-center gap-1">
-              <span className="text-base leading-none">{t.icon}</span>
+              <t.icon className="size-3.5 shrink-0" strokeWidth={2} />
               <span className="truncate text-[11px] font-bold">{t.label}</span>
             </span>
           ))}
@@ -61,7 +61,7 @@ export function StudyToolsStrip() {
               onClick={() => setOpen(false)}
               className="flex min-h-9 items-center gap-2 rounded-xl bg-surface px-3 text-xs font-bold"
             >
-              <span className="text-base leading-none">{t.icon}</span>
+              <t.icon className="size-3.5 shrink-0" strokeWidth={2} />
               <span>{t.label}</span>
             </Link>
           ))}

@@ -3,11 +3,27 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
-import { WelcomeModal } from "@/components/WelcomeModal";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
-import { Search, FileText, Bell, BookOpen } from "lucide-react";
+import {
+  Search,
+  FileText,
+  Bell,
+  BookOpen,
+  Library,
+  Bot,
+  Target,
+  GraduationCap,
+  NotebookPen,
+  BookMarked,
+  MoonStar,
+  Hand,
+  MessageCircle,
+  Plus,
+  Mic,
+  PenLine,
+} from "lucide-react";
 import { useUnreadDMs } from "@/hooks/use-direct-messages";
 import { LazyAvatar } from "@/components/LazyAvatar";
 import { PublicHome } from "@/components/PublicPages";
@@ -19,19 +35,19 @@ import { useDesignTheme } from "@/lib/design-theme";
 const COVER = "https://www.mansitk.workers.dev/og-image.png";
 
 const BIG = [
-  { to: "/library", label: "المكتبة", icon: "📚" },
-  { to: "/ai", label: "أبو العريف", icon: "👾" },
-  { to: "/study", label: "مساعد الدراسة", icon: "🎯" },
-  { to: "/teachers", label: "المدرسين", icon: "👨‍🏫" },
+  { to: "/library", label: "المكتبة", icon: Library },
+  { to: "/ai", label: "أبو العريف", icon: Bot },
+  { to: "/study", label: "مساعد الدراسة", icon: Target },
+  { to: "/teachers", label: "المدرسين", icon: GraduationCap },
 ] as const;
 
 const MATERIAL_SUGGESTIONS = ["الفيزياء", "الكيمياء", "الأحياء", "الرياضيات"] as const;
 
 const MINI = [
-  { to: "/notes", label: "ملاحظاتي", icon: "📝" },
-  { to: "/hadith", label: "أحاديث", icon: "📖" },
-  { to: "/quran", label: "آيات", icon: "🕌" },
-  { to: "/sign", label: "لغة الإشارة", icon: "🤟" },
+  { to: "/notes", label: "ملاحظاتي", icon: NotebookPen },
+  { to: "/hadith", label: "أحاديث", icon: BookMarked },
+  { to: "/quran", label: "آيات", icon: MoonStar },
+  { to: "/sign", label: "لغة الإشارة", icon: Hand },
 ] as const;
 
 
@@ -121,7 +137,6 @@ export default function Home({ initialBooks }: { initialBooks?: HomeBook[] } = {
 
   return (
     <AppShell>
-      <WelcomeModal name={profile?.name} />
       {design === "g4" ? (
         <div className="g4 -mx-4 md:-mx-6 lg:-mx-8">
         <div className="mx-auto max-w-5xl px-4 pb-8 pt-6 md:px-6 lg:px-8">
@@ -184,7 +199,9 @@ export default function Home({ initialBooks }: { initialBooks?: HomeBook[] } = {
                 to={t.to}
                 className="g4-card flex min-h-[114px] flex-col items-center justify-center gap-2 p-3.5 text-center"
               >
-                <span className="text-[34px] leading-none">{t.icon}</span>
+                <span className="grid size-11 place-items-center rounded-2xl bg-[#1d5557]/10 text-[#1d5557]">
+                  <t.icon className="size-6" strokeWidth={1.9} />
+                </span>
                 <span className="text-[17px] font-extrabold text-[#2a2018]">{t.label}</span>
               </Link>
             ))}
@@ -193,8 +210,8 @@ export default function Home({ initialBooks }: { initialBooks?: HomeBook[] } = {
           <div className="mt-4 grid grid-cols-4 gap-2">
             {MINI.map((t) => (
               <Link key={t.to} to={t.to} className="flex flex-col items-center gap-1.5">
-                <span className="grid size-14 place-items-center rounded-full bg-[#fbf4e8] text-[26px] leading-none shadow-[0_4px_10px_rgba(42,32,24,.12)]">
-                  {t.icon}
+                <span className="grid size-14 place-items-center rounded-full bg-[#fbf4e8] text-[#1d5557] shadow-[0_4px_10px_rgba(42,32,24,.12)]">
+                  <t.icon className="size-6" strokeWidth={1.9} />
                 </span>
                 <span className="text-center text-[11.5px] font-bold leading-tight text-[#4a3626]">
                   {t.label}
@@ -207,7 +224,7 @@ export default function Home({ initialBooks }: { initialBooks?: HomeBook[] } = {
 
           {/* شات المواد: نفس شكل شبكة الرئيسية — ٤ مربعات للمواد، وتحتها ٤ دوائر سريعة */}
           <div className="mb-2.5 mt-6 flex items-center justify-between">
-            <h2 className="g4-title">شات المواد 📚</h2>
+            <h2 className="g4-title">شات المواد</h2>
             <Link to="/subjects" className="text-[12.5px] font-bold text-[#a63d22]">
               كل المواد
             </Link>
@@ -223,7 +240,9 @@ export default function Home({ initialBooks }: { initialBooks?: HomeBook[] } = {
                   to="/subjects"
                   className="g4-card flex min-h-[104px] flex-col items-center justify-center gap-1.5 p-3 text-center"
                 >
-                  <span className="text-[30px] leading-none">{mine ? "💬" : "➕"}</span>
+                  <span className="grid size-11 place-items-center rounded-2xl bg-[#1d5557]/10 text-[#1d5557]">
+                    {mine ? <MessageCircle className="size-6" strokeWidth={1.9} /> : <Plus className="size-6" strokeWidth={1.9} />}
+                  </span>
                   <span className="line-clamp-2 text-[14px] font-extrabold text-[#2a2018]">{label}</span>
                   <span className="text-[10.5px] font-bold text-[#8b7a68]">{mine ? "افتح الشات" : "ضيفها وابدأ"}</span>
                 </Link>
@@ -232,14 +251,14 @@ export default function Home({ initialBooks }: { initialBooks?: HomeBook[] } = {
           </div>
           <div className="mt-4 grid grid-cols-4 gap-2">
             {[
-              { icon: "🎙️", label: "اشرح بالمايك" },
-              { icon: "➕", label: "أضف مادة" },
-              { icon: "✍️", label: "صحّح لي" },
-              { icon: "🎯", label: "اختبرني" },
+              { icon: Mic, label: "اشرح بالمايك" },
+              { icon: Plus, label: "أضف مادة" },
+              { icon: PenLine, label: "صحّح لي" },
+              { icon: Target, label: "اختبرني" },
             ].map((t) => (
               <Link key={t.label} to="/subjects" className="flex flex-col items-center gap-1.5">
-                <span className="grid size-14 place-items-center rounded-full bg-[#fbf4e8] text-[26px] leading-none shadow-[0_4px_10px_rgba(42,32,24,.12)]">
-                  {t.icon}
+                <span className="grid size-14 place-items-center rounded-full bg-[#fbf4e8] text-[#1d5557] shadow-[0_4px_10px_rgba(42,32,24,.12)]">
+                  <t.icon className="size-6" strokeWidth={1.9} />
                 </span>
                 <span className="text-center text-[11.5px] font-bold leading-tight text-[#4a3626]">{t.label}</span>
               </Link>

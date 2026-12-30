@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Camera, FileDown, FileUp, Loader2, RotateCcw } from "lucide-react";
+import { Camera, FileDown, FileUp, Loader2, RotateCcw, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { exportDocToPdf } from "@/lib/export-pdf";
 import { supabase } from "@/integrations/supabase/client";
@@ -251,7 +251,10 @@ export function ExamTool() {
     <>
       <div className="space-y-4">
         <div className="rounded-3xl bg-card p-5 shadow-card">
-          <h1 className="text-xl font-extrabold">🎯 صحّح امتحانك</h1>
+          <h1 className="flex items-center gap-2 text-xl font-extrabold">
+            <Target className="size-5 text-primary" strokeWidth={2} />
+            صحّح امتحانك
+          </h1>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             صوّر ورقة الامتحان بإجاباتك (أو ارفع PDF)، وأنا أقولك غلطت في إيه بالظبط ونوع الغلط، وأدرّبك على نفس النمط.
           </p>

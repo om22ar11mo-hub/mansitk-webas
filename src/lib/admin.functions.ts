@@ -14,8 +14,17 @@ const setAdminAccessSchema = z.object({
   password: z.string().min(6).max(72).optional(),
 });
 
-/** رقم صاحب المنصة — الحساب الوحيد اللي مينفعش يتشال منه الإشراف. */
-const OWNER_PHONE = String(process.env["SUPER_ADMIN_PHONE"] ?? "01552003888").replace(/\D/g, "");
+/** الدور اللي بيدّي صلاحية صاحب المنصة — من app_metadata على السيرفر. */
+const OWNER_ROLE = "super_admin";
+
+/** أيديهات الحسابات اللي معاها دور صاحب المنصة (بتتقرأ من auth.users مش من البروفايل). */
+function ownerIdsFrom(users: { id: string; app_metadata?: Record<string, unknown> }[] | undefined) {
+  return new Set(
+    (users ?? [])
+      .filter((u) => String(u.app_metadata?.["role"] ?? "") === OWNER_ROLE)
+      .map((u) => u.id),
+  );
+}
 
 const PHONE_RE = /^01\d{9}$/;
 
@@ -49,11 +58,9 @@ async function assertAdmin(context: { supabase: any; userId: string }) {
     .eq("role", "admin")
     .maybeSingle();
   if (error || !data) throw new Error("Forbidden");
+  // الدور لوحده هو الصلاحية — مفيش أي شرط على رقم الموبايل أو شكل الإيميل.
   const prof = await profileRow(context.userId);
-  if (!prof || !normalizePhone(prof.phone)) {
-    throw new Error("Forbidden — الإشراف للحسابات المسجّلة برقم موبايل بس");
-  }
-  if (prof.banned) throw new Error("Forbidden");
+  if (prof?.banned) throw new Error("Forbidden");
 }
 
 /** صاحب المنصة بس — نفس الفحص المركزي اللي بوابة /admin بتستخدمه. */
@@ -181,6 +188,7 @@ export const listAdmins = createServerFn({ method: "POST" })
 
     const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     const { data: profiles } = await supabaseAdmin.from("profiles").select("id, name").in("id", ids);
+    const ownerIds = ownerIdsFrom(list?.users as { id: string; app_metadata?: Record<string, unknown> }[]);
 
     return ids
       .map((id) => {
@@ -190,7 +198,7 @@ export const listAdmins = createServerFn({ method: "POST" })
           name: profiles?.find((p) => p.id === id)?.name || "مشرف",
           phone,
           email: list?.users?.find((u) => u.id === id)?.email ?? "",
-          isOwner: phone === OWNER_PHONE,
+          isOwner: ownerIds.has(id),
         };
       })
       .sort((a, b) => Number(b.isOwner) - Number(a.isOwner));
@@ -228,6 +236,7 @@ export const listStudentAccounts = createServerFn({ method: "POST" })
     ]);
 
     const adminIds = new Set((roles ?? []).filter((r) => r.role === "admin").map((r) => r.user_id));
+    const ownerIds = ownerIdsFrom(list?.users as { id: string; app_metadata?: Record<string, unknown> }[]);
 
     return (profiles ?? []).map((p) => {
       const u = list?.users?.find((x) => x.id === p.id);
@@ -249,7 +258,7 @@ export const listStudentAccounts = createServerFn({ method: "POST" })
         email: u?.email ?? "",
         last_sign_in_at: u?.last_sign_in_at ?? null,
         isAdmin: adminIds.has(p.id),
-        isOwner: normalizePhone(p.phone) === OWNER_PHONE,
+        isOwner: ownerIds.has(p.id),
       };
     });
   });

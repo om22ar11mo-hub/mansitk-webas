@@ -81,7 +81,7 @@ function Support() {
       </div>
 
       <Button className="mb-4 w-full" onClick={() => setOpen((o) => !o)}>
-        {open ? "إغلاق" : "➕ إرسال طلب دعم جديد"}
+        {open ? "إغلاق" : "إرسال طلب دعم جديد"}
       </Button>
 
       {open && (

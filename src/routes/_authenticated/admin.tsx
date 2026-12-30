@@ -52,7 +52,7 @@ import { deletePlatformFile } from "@/lib/api/storage.functions";
 
 import { humanDuration } from "@/lib/page-names";
 import { pageViewStats } from "@/lib/page-views.functions";
-import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip } from "lucide-react";
+import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip, ShieldAlert } from "lucide-react";
 import { TRACKS, trackLabel, tracksForGrade, sectionsForType } from "@/lib/tracks";
 import { AdminQuizzes, AdminDirectMessages, AdminProgress, AdminAiUsage, AdminAiAssistantBox } from "@/components/AdminExtras";
 import { AdminReviews, BooksStats } from "@/components/AdminReviews";
@@ -110,19 +110,21 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: Admin,
 });
 
-/** صفحة 404 العادية — بتظهر لأي حد مش صاحب المنصة. */
-function NotFoundPage() {
+/** «غير مصرح» — بتظهر لأي حساب مش أدمن. الصلاحية نفسها بتتحقق على السيرفر. */
+function NotAuthorized() {
   return (
     <div className="flex min-h-[70vh] items-center justify-center px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">الصفحة دي مش موجودة</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          الرابط غلط أو الصفحة اتنقلت. ارجع للرئيسية وكمّل مذاكرتك.
+      <div className="max-w-md rounded-3xl border border-border bg-card p-6 text-center shadow-card">
+        <div className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-destructive/10 text-destructive">
+          <ShieldAlert className="size-6" />
+        </div>
+        <h1 className="text-2xl font-extrabold text-foreground">غير مصرح</h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          الصفحة دي للإدارة بس. لو إنت من فريق الإدارة، اطلب من صاحب المنصة يفعّل صلاحيتك.
         </p>
         <a
           href="/"
-          className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          className="mt-5 inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-extrabold text-primary-foreground"
         >
           الرئيسية
         </a>
@@ -152,7 +154,7 @@ function Admin() {
   }, []);
 
   if (ownerOk === null) return <div className="min-h-[40vh]" />;
-  if (!ownerOk) return <NotFoundPage />;
+  if (!ownerOk) return <NotAuthorized />;
   return <AdminInner />;
 }
 
@@ -992,18 +994,8 @@ function AdminInner() {
   ).sort((a, b) => b[1] - a[1]);
 
 
-  // مش أدمن → 404 زي أي صفحة مش موجودة (مفيش أي أثر للوحة ولا تحويل للرئيسية)
-  if (denied) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <div className="max-w-md text-center">
-          <h1 className="text-7xl font-bold text-foreground">404</h1>
-          <h2 className="mt-4 text-xl font-semibold text-foreground">الصفحة دي مش موجودة</h2>
-          <p className="mt-2 text-sm text-muted-foreground">الرابط غلط أو الصفحة اتنقلت.</p>
-        </div>
-      </div>
-    );
-  }
+  // مش أدمن → «غير مصرح» (مش 404، ومفيش تحويل للرئيسية)
+  if (denied) return <NotAuthorized />;
 
   return (
     <AppShell>

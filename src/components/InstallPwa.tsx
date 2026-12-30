@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, Share, Plus, MoreVertical, CheckCircle2, SquarePlus, Loader2 } from "lucide-react";
+import { Download, Share, Plus, MoreVertical, CheckCircle2, SquarePlus, Loader2, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -389,19 +389,28 @@ export function PwaTip() {
 
   if (!show || installed) return null;
 
+  // شريط رفيع بسطر واحد — مش كارت كبير بياخد أول الشاشة
   return (
-    <div className="mx-4 mt-3 rounded-2xl border border-primary/30 bg-primary/10 p-3 text-sm">
-      <p className="font-bold text-foreground">📲 إنت فاتحه في المتصفح</p>
-      <p className="mt-1 text-xs leading-6 text-muted-foreground">
-        ثبّته عشان يفتح كتطبيق من غير شريط المتصفح: دوس «ثبّت التطبيق» فوق. ومتختارش «إضافة إلى
-        الشاشة الرئيسية» — دي بتعمل اختصار بس. وبعد التثبيت دوس «حفظ» على أي كتاب في المكتبة عشان
-        يفتح من غير إنترنت.
-      </p>
-      <div className="mt-2 flex gap-2">
-        <Button size="sm" variant="secondary" onClick={dismiss}>
-          تمام
-        </Button>
-      </div>
+    <div className="mx-4 mt-2 flex items-center gap-2 rounded-full border border-primary/25 bg-card/70 px-3 py-1.5 backdrop-blur">
+      <Smartphone className="size-4 shrink-0 text-primary" />
+      <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-foreground">
+        إنت فاتحه في المتصفح — ثبّته عشان يفتح من غير شريط المتصفح
+      </span>
+      <button
+        type="button"
+        onClick={dismiss}
+        className="shrink-0 rounded-full bg-primary/12 px-2.5 py-1 text-[11px] font-extrabold text-primary"
+      >
+        تمام
+      </button>
+      <button
+        type="button"
+        aria-label="إغلاق"
+        onClick={dismiss}
+        className="shrink-0 rounded-full p-0.5 text-muted-foreground"
+      >
+        <X className="size-3.5" />
+      </button>
     </div>
   );
 }
