@@ -27,6 +27,7 @@ import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.
 import { Route as SitemapTeachersDotxmlRouteImport } from './routes/sitemap-teachers[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SwV14DotjsRouteImport } from './routes/sw-v14[.]js'
+import { Route as SwV15DotjsRouteImport } from './routes/sw-v15[.]js'
 import { Route as TeachersRouteImport } from './routes/teachers'
 import { Route as ThanawyaRouteImport } from './routes/thanawya'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
@@ -176,6 +177,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const SwV14DotjsRoute = SwV14DotjsRouteImport.update({
   id: '/sw-v14.js',
   path: '/sw-v14.js',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SwV15DotjsRoute = SwV15DotjsRouteImport.update({
+  id: '/sw-v15.js',
+  path: '/sw-v15.js',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeachersRoute = TeachersRouteImport.update({
@@ -510,6 +516,7 @@ export interface FileRoutesByFullPath {
   '/sitemap-teachers.xml': typeof SitemapTeachersDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
+  '/sw-v15.js': typeof SwV15DotjsRoute
   '/teachers': typeof TeachersRoute
   '/thanawya': typeof ThanawyaRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -590,6 +597,7 @@ export interface FileRoutesByTo {
   '/sitemap-teachers.xml': typeof SitemapTeachersDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
+  '/sw-v15.js': typeof SwV15DotjsRoute
   '/teachers': typeof TeachersRoute
   '/thanawya': typeof ThanawyaRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -672,6 +680,7 @@ export interface FileRoutesById {
   '/sitemap-teachers.xml': typeof SitemapTeachersDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
+  '/sw-v15.js': typeof SwV15DotjsRoute
   '/teachers': typeof TeachersRoute
   '/thanawya': typeof ThanawyaRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -754,6 +763,7 @@ export interface FileRouteTypes {
     | '/sitemap-teachers.xml'
     | '/sitemap.xml'
     | '/sw-v14.js'
+    | '/sw-v15.js'
     | '/teachers'
     | '/thanawya'
     | '/.mcp/list-tools'
@@ -834,6 +844,7 @@ export interface FileRouteTypes {
     | '/sitemap-teachers.xml'
     | '/sitemap.xml'
     | '/sw-v14.js'
+    | '/sw-v15.js'
     | '/teachers'
     | '/thanawya'
     | '/.mcp/list-tools'
@@ -915,6 +926,7 @@ export interface FileRouteTypes {
     | '/sitemap-teachers.xml'
     | '/sitemap.xml'
     | '/sw-v14.js'
+    | '/sw-v15.js'
     | '/teachers'
     | '/thanawya'
     | '/.mcp/list-tools'
@@ -997,6 +1009,7 @@ export interface RootRouteChildren {
   SitemapTeachersDotxmlRoute: typeof SitemapTeachersDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SwV14DotjsRoute: typeof SwV14DotjsRoute
+  SwV15DotjsRoute: typeof SwV15DotjsRoute
   TeachersRoute: typeof TeachersRoute
   ThanawyaRoute: typeof ThanawyaRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
@@ -1157,6 +1170,13 @@ declare module '@tanstack/react-router' {
       path: '/sw-v14.js'
       fullPath: '/sw-v14.js'
       preLoaderRoute: typeof SwV14DotjsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sw-v15.js': {
+      id: '/sw-v15.js'
+      path: '/sw-v15.js'
+      fullPath: '/sw-v15.js'
+      preLoaderRoute: typeof SwV15DotjsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/teachers': {
@@ -1675,6 +1695,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapTeachersDotxmlRoute: SitemapTeachersDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SwV14DotjsRoute: SwV14DotjsRoute,
+  SwV15DotjsRoute: SwV15DotjsRoute,
   TeachersRoute: TeachersRoute,
   ThanawyaRoute: ThanawyaRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,

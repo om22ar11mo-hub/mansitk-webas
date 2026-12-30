@@ -78,7 +78,7 @@ function PwaSetup() {
       navigator.serviceWorker
         // updateViaCache: none = المتصفح يسأل على نسخة جديدة من الملف نفسه كل مرة،
         // عشان تحديثات الأوفلاين توصل للجهاز فورًا مش بعد ساعات.
-        .register("/sw-v14.js", { scope: "/", updateViaCache: "none" })
+        .register("/sw-v15.js", { scope: "/", updateViaCache: "none" })
         .then((reg) => {
           warm();
           checkUpdate(reg);
@@ -92,6 +92,15 @@ function PwaSetup() {
         })
         .catch(() => undefined);
     };
+    // أول ما الـservice worker الجديد يمسك الصفحة: نعيد التحميل مرة واحدة
+    // عشان أي جهاز عليه نسخة قديمة يطلع من الشاشة العالقة بدل ما يفضل عليها.
+    const onControllerChange = () => {
+      if (sessionStorage.getItem("mtk-sw-reloaded") === "1") return;
+      sessionStorage.setItem("mtk-sw-reloaded", "1");
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+
     // لو فيه نسخة جديدة جاهزة ومستنية، بنعرض شريط صغير بدل ما نسيبها معلّقة
     const watchWaiting = () => {
       navigator.serviceWorker.getRegistration().then((reg) => {
@@ -272,9 +281,27 @@ window.addEventListener("load",function(){setTimeout(function(){if(!window.__mtk
 }catch(e){}})();`;
 
 function BootSplash({ done }: { done: boolean }) {
+  // لو الـJS وقع (نسخة قديمة في الكاش مثلاً) الصفحة بتفضل على شاشة البداية للأبد.
+  // السكربت ده بيدي فرصة ٩ ثواني، وبعدها يعيد التحميل مرة واحدة عشان يجيب
+  // نسخة جديدة، ولو لسه واقف بيشيل الشاشة عشان الطالب يشوف صفحة فيها محتوى.
+  const failsafe = `(function(){
+  var mounted=function(){return document.documentElement.classList.contains('mtk-booted');};
+  setTimeout(function(){
+    if(mounted()) return;
+    if(sessionStorage.getItem('mtk-boot-retry')!=='1'){
+      sessionStorage.setItem('mtk-boot-retry','1');
+      location.reload();
+      return;
+    }
+    var el=document.getElementById('mtk-boot');
+    if(el){el.classList.add('mtk-boot--done');}
+  },9000);
+  window.addEventListener('load',function(){setTimeout(function(){sessionStorage.removeItem('mtk-boot-retry');},12000);});
+})();`;
   return (
     <div id="mtk-boot" className={done ? "mtk-boot--done" : undefined} aria-hidden={done}>
       <LogoMark animate colored className="mtk-mark" />
+      <script dangerouslySetInnerHTML={{ __html: failsafe }} />
     </div>
   );
 }
