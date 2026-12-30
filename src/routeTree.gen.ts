@@ -50,6 +50,7 @@ import { Route as ApiBooksListRouteImport } from './routes/api/books-list'
 import { Route as ApiHealthCronRouteImport } from './routes/api/health-cron'
 import { Route as ApiResetCronRouteImport } from './routes/api/reset-cron'
 import { Route as ApiResetOutboxRouteImport } from './routes/api/reset-outbox'
+import { Route as AppMansitkDotapkRouteImport } from './routes/app.mansitk[.]apk'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as TeacherSlugRouteImport } from './routes/teacher.$slug'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
@@ -267,6 +268,11 @@ const ApiResetOutboxRoute = ApiResetOutboxRouteImport.update({
   path: '/api/reset-outbox',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppMansitkDotapkRoute = AppMansitkDotapkRouteImport.update({
+  id: '/app/mansitk.apk',
+  path: '/app/mansitk.apk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BSlugRoute = BSlugRouteImport.update({
   id: '/b/$slug',
   path: '/b/$slug',
@@ -358,6 +364,7 @@ export interface FileRoutesByFullPath {
   '/api/health-cron': typeof ApiHealthCronRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
+  '/app/mansitk.apk': typeof AppMansitkDotapkRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -409,6 +416,7 @@ export interface FileRoutesByTo {
   '/api/health-cron': typeof ApiHealthCronRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
+  '/app/mansitk.apk': typeof AppMansitkDotapkRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -462,6 +470,7 @@ export interface FileRoutesById {
   '/api/health-cron': typeof ApiHealthCronRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
+  '/app/mansitk.apk': typeof AppMansitkDotapkRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -515,6 +524,7 @@ export interface FileRouteTypes {
     | '/api/health-cron'
     | '/api/reset-cron'
     | '/api/reset-outbox'
+    | '/app/mansitk.apk'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -566,6 +576,7 @@ export interface FileRouteTypes {
     | '/api/health-cron'
     | '/api/reset-cron'
     | '/api/reset-outbox'
+    | '/app/mansitk.apk'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -618,6 +629,7 @@ export interface FileRouteTypes {
     | '/api/health-cron'
     | '/api/reset-cron'
     | '/api/reset-outbox'
+    | '/app/mansitk.apk'
     | '/b/$slug'
     | '/teacher/$slug'
     | '/.mcp/invoke-tool/$tool'
@@ -658,6 +670,7 @@ export interface RootRouteChildren {
   ApiHealthCronRoute: typeof ApiHealthCronRoute
   ApiResetCronRoute: typeof ApiResetCronRoute
   ApiResetOutboxRoute: typeof ApiResetOutboxRoute
+  AppMansitkDotapkRoute: typeof AppMansitkDotapkRoute
   BSlugRoute: typeof BSlugRoute
   TeacherSlugRoute: typeof TeacherSlugRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -954,6 +967,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiResetOutboxRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/mansitk.apk': {
+      id: '/app/mansitk.apk'
+      path: '/app/mansitk.apk'
+      fullPath: '/app/mansitk.apk'
+      preLoaderRoute: typeof AppMansitkDotapkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/b/$slug': {
       id: '/b/$slug'
       path: '/b/$slug'
@@ -1093,6 +1113,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthCronRoute: ApiHealthCronRoute,
   ApiResetCronRoute: ApiResetCronRoute,
   ApiResetOutboxRoute: ApiResetOutboxRoute,
+  AppMansitkDotapkRoute: AppMansitkDotapkRoute,
   BSlugRoute: BSlugRoute,
   TeacherSlugRoute: TeacherSlugRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
