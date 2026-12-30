@@ -34,25 +34,39 @@ const MODELS: Record<Feature, string[]> = {
   general: ["gemini-3.5-flash-lite"],
 };
 
-const subjectKey = () => process.env.GEMINI_KEY_SUBJECT || process.env.GEMINI_KEY_SUBJECT_2 || "";
-const companionKey = () => process.env.GEMINI_KEY_COMPANION || process.env.GEMINI_KEY_COMPANION_2 || "";
-const generalKey = () => process.env.GEMINI_KEY_GENERAL || process.env.GEMINI_KEY_GENERAL_2 || "";
+// كل مساعد ليه ٣ مفاتيح (أساسي + بديلين) وكل واحد على project مختلف،
+// والكود بيجرّبهم بالترتيب لو الأول خلص أو فشل.
+const subjectKeys = () =>
+  [process.env.GEMINI_KEY_SUBJECT, process.env.GEMINI_KEY_SUBJECT_2, process.env.GEMINI_KEY_SUBJECT_3].filter(
+    (v): v is string => Boolean(v && v.trim()),
+  );
+const companionKeys = () =>
+  [process.env.GEMINI_KEY_COMPANION, process.env.GEMINI_KEY_COMPANION_2, process.env.GEMINI_KEY_COMPANION_3].filter(
+    (v): v is string => Boolean(v && v.trim()),
+  );
+const generalKeys = () =>
+  [process.env.GEMINI_KEY_GENERAL, process.env.GEMINI_KEY_GENERAL_2, process.env.GEMINI_KEY_GENERAL_3].filter(
+    (v): v is string => Boolean(v && v.trim()),
+  );
 
 // الرجوع لمفتاح المنصة القديم: مقفول افتراضيًا، وبيتفتح بس بأمر صريح.
 const allowLegacy = () => process.env.AI_ALLOW_LEGACY_KEY === "1";
 
-function keyFor(feature: Feature): string {
-  const own = feature === "subject" ? subjectKey() : feature === "companion" ? companionKey() : generalKey();
-  if (own) return own;
-  if (allowLegacy()) return assistantKey();
-  return "";
+function keysFor(feature: Feature): string[] {
+  const own = feature === "subject" ? subjectKeys() : feature === "companion" ? companionKeys() : generalKeys();
+  if (own.length) return own;
+  if (allowLegacy()) {
+    const legacy = assistantKey();
+    return legacy ? [legacy] : [];
+  }
+  return [];
 }
 
 /** عدّاد أماكن المفاتيح الجديدة — أرقام بس، ولا قيمة مفتاح بتطلع منه. */
 export const newKeyCounts = () => ({
-  subject: [subjectKey(), process.env.GEMINI_KEY_SUBJECT_2].filter((v) => Boolean(v && String(v).trim())).length,
-  companion: [companionKey(), process.env.GEMINI_KEY_COMPANION_2].filter((v) => Boolean(v && String(v).trim()))
-    .length,
+  subject: subjectKeys().length,
+  companion: companionKeys().length,
+  general: generalKeys().length,
 });
 
 export class FeatureUnavailable extends Error {
@@ -62,7 +76,7 @@ export class FeatureUnavailable extends Error {
   }
 }
 
-export const isFeatureReady = (feature: Feature) => Boolean(keyFor(feature));
+export const isFeatureReady = (feature: Feature) => keysFor(feature).length > 0;
 
 // علامة بيبعتها الموديل لو الطالب شتم — بتتحول لتحذير مش لرد.
 const RUDE = "لو رسالة الطالب فيها شتيمة أو إهانة صريحة (مش مجرد اعتراض أو زهق) رد بالسطر ده بس: [[إساءة]]";
@@ -99,8 +113,8 @@ export function systemPrompt(p: StudentProfile, job: string) {
 }
 
 export async function askAI(feature: Feature, system: string, turns: Turn[]): Promise<string> {
-  const key = keyFor(feature);
-  if (!key) throw new FeatureUnavailable(feature);
+  const keys = keysFor(feature);
+  if (keys.length === 0) throw new FeatureUnavailable(feature);
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
     contents: turns.map((t) => ({
@@ -112,17 +126,21 @@ export async function askAI(feature: Feature, system: string, turns: Turn[]): Pr
     })),
   });
   let lastError = "AI غير متاح";
-  for (const model of MODELS[feature]) {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body },
-    );
-    if (!res.ok) {
-      lastError = `AI ${res.status}`;
-      continue;
+  // بنجرّب كل مفتاح بالترتيب، ولكل مفتاح الموديلات بالترتيب.
+  for (const key of keys) {
+    for (const model of MODELS[feature]) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body },
+      );
+      if (!res.ok) {
+        lastError = `AI ${res.status}`;
+        continue;
+      }
+      const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+      const text = data.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("") ?? "";
+      if (text.trim()) return text;
     }
-    const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-    return data.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("") ?? "";
   }
   throw new Error(lastError);
 }
