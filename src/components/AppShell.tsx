@@ -56,67 +56,75 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   usePresenceTracker();
 
-  // سحب بين التابات زي تليجرام: الصفحة بتتحرك مع الصباع وبعدين بتنقل للتاب اللي جنبه
-  const swipeEl = useRef<HTMLDivElement | null>(null);
-  const swipe = useRef({ x: 0, y: 0, lock: "" as "" | "h" | "v", dx: 0 });
-  const SWIPE_ORDER = ["/", "/library", "/reviews", "/chat", "/account"];
+  // ===== درج التنقل (Drawer) =====
+  // الضغط المطول على أيقونة «الرئيسية» في الشريط السفلي + سحب لبرّه يفتح الدرج،
+  // والدرج بيمشي مع الصباع ١:١ (مفيش تنعيم) وبيرجع بـspring قصير — إحساس تليجرام.
+  const drawerEl = useRef<HTMLDivElement | null>(null);
+  const scrimEl = useRef<HTMLDivElement | null>(null);
+  const drawerDrag = useRef({ active: false, width: 0, prog: 0 });
 
-  const onSwipeStart = (e: React.TouchEvent) => {
-    if (design !== "g4") return;
-    const t = e.touches[0];
-    swipe.current = { x: t.clientX, y: t.clientY, lock: "", dx: 0 };
-  };
-  const onSwipeMove = (e: React.TouchEvent) => {
-    if (design !== "g4") return;
-    const el = swipeEl.current;
+  const drawerWidth = () =>
+    drawerEl.current?.offsetWidth || Math.min(window.innerWidth * 0.82, 320);
+
+  function paintDrawer(prog: number) {
+    const w = drawerDrag.current.width;
+    const el = drawerEl.current;
     if (!el) return;
-    const t = e.touches[0];
-    const dx = t.clientX - swipe.current.x;
-    const dy = t.clientY - swipe.current.y;
-    if (!swipe.current.lock) {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-      swipe.current.lock = Math.abs(dx) > Math.abs(dy) * 1.3 ? "h" : "v";
+    const p = Math.max(0, Math.min(w, prog));
+    drawerDrag.current.prog = p;
+    el.style.transition = "none";
+    el.style.transform = `translate3d(${w - p}px,0,0)`;
+    if (scrimEl.current) {
+      scrimEl.current.style.transition = "none";
+      scrimEl.current.style.opacity = String(Math.min(0.5, (p / w) * 0.5));
+      scrimEl.current.style.pointerEvents = p > 0 ? "auto" : "none";
     }
-    if (swipe.current.lock !== "h") return;
-    swipe.current.dx = dx;
-    el.style.transition = "none";
-    el.style.transform = `translate3d(${dx * 0.85}px,0,0)`;
-  };
-  // الشريط السفلي: الضغط المطول بيحرّك المحتوى (مش الشريط)
-  const onNavDrag = (dx: number) => {
-    const el = swipeEl.current;
-    if (!el) return;
-    el.style.transition = "none";
-    el.style.transform = `translate3d(${dx * 0.85}px,0,0)`;
-  };
-  const onNavDragEnd = (dx: number) => {
-    swipe.current = { x: 0, y: 0, lock: "h", dx };
-    onSwipeEnd();
-  };
+  }
 
-  const onSwipeEnd = () => {
-    if (design !== "g4") return;
-    const el = swipeEl.current;
+  function drawerStart() {
+    const w = drawerWidth();
+    drawerDrag.current = { active: true, width: w, prog: 0 };
+    if (drawerEl.current) drawerEl.current.style.visibility = "visible";
+    paintDrawer(0);
+  }
+
+  function drawerMove(dx: number) {
+    if (!drawerDrag.current.active) return;
+    // الدرج بيمشي مع الصباع ١:١ في الاتجاهين — نفس مسافة الإصبع بالظبط
+    paintDrawer(Math.abs(dx));
+  }
+
+  function drawerSettle(open: boolean) {
+    const w = drawerDrag.current.width;
+    const el = drawerEl.current;
+    drawerDrag.current.active = false;
     if (!el) return;
-    const dx = swipe.current.dx;
-    swipe.current = { x: 0, y: 0, lock: "", dx: 0 };
-    const idx = SWIPE_ORDER.indexOf(location.pathname);
-    // في الواجهة العربية: السحب لليسار يودّي للتاب اللي بعده
-    const nextIdx = dx < 0 ? idx + 1 : idx - 1;
-    const go = idx >= 0 && Math.abs(dx) > 64 && nextIdx >= 0 && nextIdx < SWIPE_ORDER.length;
-    el.style.transition = "transform 240ms cubic-bezier(.22,.61,.36,1)";
-    if (go) {
-      el.style.transform = `translate3d(${dx < 0 ? -1 : 1}px * 0,0,0)`;
-      el.style.transform = `translate3d(${dx < 0 ? -window.innerWidth : window.innerWidth}px,0,0)`;
+    el.style.transition = "transform 190ms cubic-bezier(.22,1,.36,1)";
+    el.style.transform = `translate3d(${open ? 0 : w}px,0,0)`;
+    if (scrimEl.current) {
+      scrimEl.current.style.transition = "opacity 190ms cubic-bezier(.22,1,.36,1)";
+      scrimEl.current.style.opacity = open ? "0.5" : "0";
+      scrimEl.current.style.pointerEvents = open ? "auto" : "none";
+    }
+    if (!open) {
       window.setTimeout(() => {
-        el.style.transition = "none";
-        el.style.transform = "translate3d(0,0,0)";
-        void router.navigate({ to: SWIPE_ORDER[nextIdx] });
-      }, 170);
-    } else {
-      el.style.transform = "translate3d(0,0,0)";
+        if (drawerEl.current) drawerEl.current.style.visibility = "hidden";
+      }, 200);
     }
-  };
+  }
+
+  function drawerEnd(dx: number) {
+    if (!drawerDrag.current.active) return;
+    const w = drawerDrag.current.width;
+    drawerSettle(Math.abs(dx) > w * 0.3);
+  }
+
+  function closeDrawer() {
+    if (drawerEl.current) {
+      drawerDrag.current.width = drawerWidth();
+      drawerSettle(false);
+    }
+  }
 
   return (
     <div className="min-h-screen min-w-0 overflow-x-clip pb-[calc(5rem+env(safe-area-inset-bottom))] lg:flex lg:pb-0">
@@ -125,50 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* سايدبار الديسكتوب — الموبايل والتابلت بيفضلوا بشريط التنقل تحت */}
       <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:gap-1 lg:border-e lg:border-border lg:bg-card/70 lg:px-3 lg:py-5">
         <p className="mb-3 px-2 text-lg font-extrabold text-foreground">منصتك</p>
-        <nav aria-label="تنقل سطح المكتب" className="flex flex-col gap-1">
-          {TABS.map((tab) => {
-            const active = location.pathname === tab.to;
-            const Icon = tab.icon;
-            return (
-              <Link
-                key={tab.to}
-                to={tab.to}
-                className={cn(
-                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition-colors",
-                  active
-                    ? "bg-primary/15 text-primary ring-1 ring-primary/30"
-                    : "text-muted-foreground hover:bg-surface hover:text-foreground",
-                )}
-              >
-                <Icon className="size-5 shrink-0" />
-                {tab.label}
-              </Link>
-            );
-          })}
-          <Link
-            to="/study"
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
-          >
-            <Sparkles className="size-5 shrink-0" />
-            مساعد الدراسة
-          </Link>
-          <Link
-            to="/ai"
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
-          >
-            <Bot className="size-5 shrink-0" />
-            أبو العريف
-          </Link>
-          {isAdmin && (
-            <Link
-              to="/admin"
-              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
-            >
-              <Settings className="size-5 shrink-0" />
-              لوحة التحكم
-            </Link>
-          )}
-        </nav>
+        <SideNavList pathname={location.pathname} isAdmin={isAdmin} />
         <div className="mt-auto flex items-center gap-2 px-2 pt-4">
           <ThemeToggle />
           {user && (
@@ -188,6 +153,55 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </div>
       </aside>
+
+      {/* درج التنقل للموبايل: بيتفتح بضغط مطوّل على «الرئيسية» + سحب، ومش بيتفتح من حرف الشاشة */}
+      <div
+        ref={scrimEl}
+        onClick={closeDrawer}
+        aria-hidden="true"
+        className="fixed inset-0 z-40 bg-black opacity-0 lg:hidden"
+        style={{ pointerEvents: "none", transition: "opacity 190ms cubic-bezier(.22,1,.36,1)" }}
+      />
+      <div
+        ref={drawerEl}
+        role="dialog"
+        aria-label="التنقل"
+        aria-modal="true"
+        className="fixed inset-y-0 right-0 z-50 flex w-[min(82vw,320px)] flex-col gap-1 overflow-y-auto border-s border-border bg-card px-3 py-5 shadow-[-18px_0_40px_-24px_rgba(0,0,0,.45)] lg:hidden"
+        style={{ transform: "translate3d(100%,0,0)", visibility: "hidden", willChange: "transform" }}
+      >
+        <div className="mb-3 flex items-center justify-between px-2">
+          <p className="text-lg font-extrabold text-foreground">منصتك</p>
+          <button
+            type="button"
+            aria-label="إغلاق"
+            onClick={closeDrawer}
+            className="grid size-8 place-items-center rounded-full text-muted-foreground"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+        <SideNavList pathname={location.pathname} isAdmin={isAdmin} onNavigate={closeDrawer} />
+        <div className="mt-auto flex items-center gap-2 px-2 pt-4">
+          <ThemeToggle />
+          {user && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="خروج"
+              onClick={async () => {
+                closeDrawer();
+                await signOut();
+                router.navigate({ to: "/auth" });
+              }}
+              className="size-9 rounded-full"
+            >
+              <LogOut className="size-4" />
+            </Button>
+          )}
+        </div>
+      </div>
       <div className="min-w-0 flex-1">
       {/* الشاشة بتحكم على نفسها: بتظهر لو فيه حقل ناقص، وبتفتح كمان من زرار «بياناتي الدراسية» */}
       {!authLoading && !!user && !!profile && (
@@ -284,14 +298,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
       {!isPublicBookPage && <PwaTip />}
 
-      <div
-        ref={swipeEl}
-        onTouchStart={onSwipeStart}
-        onTouchMove={onSwipeMove}
-        onTouchEnd={onSwipeEnd}
-        style={{ touchAction: "pan-y" }}
-        className="will-change-transform"
-      >
+      <div>
         <main className="mx-auto w-full max-w-3xl px-4 py-4 md:max-w-5xl md:px-6 lg:max-w-6xl lg:px-8 lg:py-6">
           {!isPublicBookPage && design === "g4" && <InAppBanner inline />}
           {/* تنبيه «عندك كتب على جهاز تاني» — بقى جوه المحتوى مش عايم فوقه */}
@@ -307,8 +314,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         <BottomNavG4
           pathname={location.pathname}
           onNavigate={(to) => void router.navigate({ to })}
-          onDrag={onNavDrag}
-          onDragEnd={onNavDragEnd}
+          onDrawerStart={drawerStart}
+          onDrawerMove={drawerMove}
+          onDrawerEnd={drawerEnd}
         />
       ) : (
       <nav
@@ -633,5 +641,41 @@ export function OfflineBanner() {
         </a>
       </div>
     </div>
+  );
+}
+
+/** قائمة التنقل — نفس القايمة في سايدبار الديسكتوب وفي درج الموبايل. */
+function SideNavList({
+  pathname,
+  isAdmin,
+  onNavigate,
+}: {
+  pathname: string;
+  isAdmin: boolean;
+  onNavigate?: () => void;
+}) {
+  const item = (to: string, label: string, Icon: typeof Sparkles, active: boolean) => (
+    <Link
+      key={to}
+      to={to}
+      onClick={onNavigate}
+      className={cn(
+        "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition-colors",
+        active
+          ? "bg-primary/15 text-primary ring-1 ring-primary/30"
+          : "text-muted-foreground hover:bg-surface hover:text-foreground",
+      )}
+    >
+      <Icon className="size-5 shrink-0" />
+      {label}
+    </Link>
+  );
+  return (
+    <nav aria-label="التنقل" className="flex flex-col gap-1">
+      {TABS.map((tab) => item(tab.to, tab.label, tab.icon, pathname === tab.to))}
+      {item("/study", "مساعد الدراسة", Sparkles, pathname === "/study")}
+      {item("/ai", "أبو العريف", Bot, pathname === "/ai")}
+      {isAdmin && item("/admin", "لوحة التحكم", Settings, pathname === "/admin")}
+    </nav>
   );
 }

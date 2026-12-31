@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { BookOpen, Film, Home, MessageCircle, User } from "lucide-react";
 
 const TABS = [
@@ -11,24 +11,27 @@ const TABS = [
 ] as const;
 
 /**
- * شريط سفلي عائم بحواف دائرية وخط تحت العنصر النشط.
- * ضغطة عادية = تنقل. ضغط مطول + سحب = تنقل للتاب اللي جنبه بحركة ناعمة مع الصباع.
+ * شريط سفلي عائم. الضغط المطول على أيقونة «الرئيسية» + سحب لبرّه بيفتح درج التنقل،
+ * والدرج بيتحرك مع الصباع ١:١ (من غير تنعيم) ويثبت بـspring قصير — إحساس تليجرام.
+ * الضغط العادي على أي تاب بيتنقّل عادي، ومفيش أي سحب من حرف الشاشة.
  */
 export function BottomNavG4({
   pathname,
   onNavigate,
-  onDrag,
-  onDragEnd,
+  onDrawerStart,
+  onDrawerMove,
+  onDrawerEnd,
 }: {
   pathname: string;
   onNavigate?: (to: string) => void;
-  /** تحريك المحتوى مع الصباع (الشريط نفسه مايتحركش) */
-  onDrag?: (dx: number) => void;
-  onDragEnd?: (dx: number) => void;
+  /** بداية السحب بعد الضغط المطول على «الرئيسية» */
+  onDrawerStart?: () => void;
+  onDrawerMove?: (dx: number) => void;
+  onDrawerEnd?: (dx: number) => void;
 }) {
-  const [drag, setDrag] = useState<{ from: number; dx: number } | null>(null);
   const holdTimer = useRef<number | null>(null);
-  const start = useRef({ x: 0, index: -1, active: false });
+  const start = useRef({ x: 0, index: -1, active: false, dx: 0 });
+  const suppressClick = useRef(false);
 
   function clearHold() {
     if (holdTimer.current !== null) {
@@ -38,34 +41,42 @@ export function BottomNavG4({
   }
 
   function onTouchStart(e: React.TouchEvent, index: number) {
-    start.current = { x: e.touches[0].clientX, index, active: false };
+    // الضغط المطول متاح على أيقونة الرئيسية بس
+    if (index !== 0) return;
+    start.current = { x: e.touches[0].clientX, index, active: false, dx: 0 };
     clearHold();
-    // الضغط المطول: بعد ٢٢٠ مللي بنبدأ نسحب التابات مع الصباع
     holdTimer.current = window.setTimeout(() => {
       start.current.active = true;
-      setDrag({ from: index, dx: 0 });
-    }, 220);
+      suppressClick.current = true;
+      navigator.vibrate?.(8);
+      onDrawerStart?.();
+    }, 170);
   }
 
   function onTouchMove(e: React.TouchEvent) {
-    if (!start.current.active) return;
+    if (!start.current.active) {
+      // اتحرك قبل ما الضغط المطول يكتمل → إلغاء
+      if (holdTimer.current !== null) {
+        const dx = Math.abs(e.touches[0].clientX - start.current.x);
+        if (dx > 10) clearHold();
+      }
+      return;
+    }
     const dx = e.touches[0].clientX - start.current.x;
-    setDrag({ from: start.current.index, dx });
-    onDrag?.(dx); // المحتوى هو اللي بيتحرك
+    start.current.dx = dx;
+    onDrawerMove?.(dx);
   }
 
   function onTouchEnd() {
     clearHold();
-    const active = start.current.active;
-    const dx = drag?.dx ?? 0;
-    const from = start.current.index;
-    start.current.active = false;
-    setDrag(null);
-    if (!active) return; // ضغطة عادية → اللينك بيتصرف لوحده
-    // في العربية: السحب لليسار يودّي للتاب اللي بعده
-    const target = dx < -40 ? from + 1 : dx > 40 ? from - 1 : -1;
-    if (onDragEnd) onDragEnd(dx);
-    if (target >= 0 && target < TABS.length) onNavigate?.(TABS[target].to);
+    if (!start.current.active) return;
+    const dx = start.current.dx;
+    start.current = { x: 0, index: -1, active: false, dx: 0 };
+    onDrawerEnd?.(dx);
+    // منع تنقّل اللينك بعد السحب
+    window.setTimeout(() => {
+      suppressClick.current = false;
+    }, 60);
   }
 
   return (
@@ -74,7 +85,6 @@ export function BottomNavG4({
         {TABS.map((t, i) => {
           const active = pathname === t.to;
           const Icon = t.icon;
-          const near = drag ? Math.max(0, 1 - Math.abs(drag.from + (drag.dx < 0 ? 1 : -1) - i)) : 0;
           return (
             <li key={t.to} className="flex min-w-0 flex-1">
               <Link
@@ -86,8 +96,13 @@ export function BottomNavG4({
                 onTouchMove={onTouchMove}
                 onTouchEnd={onTouchEnd}
                 onTouchCancel={onTouchEnd}
+                onClick={(e) => {
+                  if (suppressClick.current) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                }}
                 className={active ? "g4-navitem g4-navitem--on" : "g4-navitem"}
-                style={near > 0 && !active ? { color: "var(--primary)", opacity: 0.55 + near * 0.45 } : undefined}
               >
                 <Icon className="size-6" strokeWidth={active ? 2.6 : 2.1} aria-hidden />
                 <span className="g4-navlabel">{t.label}</span>
