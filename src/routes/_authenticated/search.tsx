@@ -51,7 +51,7 @@ function SearchPage() {
     queryKey: ["global-search"],
     staleTime: 60_000,
     queryFn: async () => {
-      const [books, teachers, anns, verses, hadiths, videos, courses] = await Promise.all([
+      const [books, teachers, anns, verses, hadiths, videos, courses, courseLessons] = await Promise.all([
         fetchAllRows<any>(() => supabase.from("books").select("id, title, subject")),
         fetchAllRows<any>(() => supabase.from("youtube_links").select("id, name, subject, url")),
         fetchAllRows<any>(() => supabase.from("announcements").select("id, title, content")),
@@ -61,8 +61,19 @@ function SearchPage() {
           supabase.from("videos").select("id, title, kind, subjects(name), youtube_links(name)"),
         ),
         fetchAllRows<any>(() => supabase.from("courses").select("id, title, description")),
+        fetchAllRows<{ video_id: string }>(() => supabase.from("course_videos").select("video_id")),
       ]);
-      return { books, teachers, anns, verses, hadiths, videos, courses };
+      // دروس الكورسات بتظهر جوه صفحة الكورس، مش في نتايج البحث كفيديوهات مستقلة
+      const lessonIds = new Set((courseLessons ?? []).map((row) => row.video_id));
+      return {
+        books,
+        teachers,
+        anns,
+        verses,
+        hadiths,
+        videos: (videos ?? []).filter((v: any) => !lessonIds.has(v.id)),
+        courses,
+      };
     },
   });
 
