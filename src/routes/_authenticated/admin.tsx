@@ -2195,9 +2195,9 @@ function AdminInner() {
                 <p className="mb-2 text-xs font-bold text-muted-foreground">
                   الجزء اللي الفيديو يتحط فيه (اختياري)
                 </p>
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <Select value={vPart || "none"} onValueChange={(v) => setVPart(v === "none" ? "" : v)}>
-                    <SelectTrigger className="h-10 flex-1">
+                    <SelectTrigger className="h-10 sm:flex-1">
                       <SelectValue placeholder="من غير جزء" />
                     </SelectTrigger>
                     <SelectContent>
@@ -2211,15 +2211,17 @@ function AdminInner() {
                         ))}
                     </SelectContent>
                   </Select>
-                  <Input
-                    className="h-10 flex-1"
-                    placeholder="اسم جزء جديد"
-                    value={newPartTitle}
-                    onChange={(e) => setNewPartTitle(e.target.value)}
-                  />
-                  <Button type="button" variant="secondary" className="h-10" onClick={addCoursePart} disabled={busy}>
-                    ضيف
-                  </Button>
+                  <div className="flex gap-2">
+                    <Input
+                      className="h-10 flex-1"
+                      placeholder="اسم جزء جديد"
+                      value={newPartTitle}
+                      onChange={(e) => setNewPartTitle(e.target.value)}
+                    />
+                    <Button type="button" variant="secondary" className="h-10 shrink-0" onClick={addCoursePart} disabled={busy}>
+                      ضيف
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}
