@@ -99,6 +99,10 @@ import { Route as ApiPushNotifyRouteImport } from './routes/api/push/notify'
 import { Route as ApiPushRegisterRouteImport } from './routes/api/push/register'
 import { Route as ApiPushTestRouteImport } from './routes/api/push/test'
 import { Route as LibrarySubjectGradeRouteImport } from './routes/library_.$subject.$grade'
+import { Route as ApiAppChatChannelsRouteImport } from './routes/api/app/chat.channels'
+import { Route as ApiAppChatMessagesRouteImport } from './routes/api/app/chat.messages'
+import { Route as ApiAppPasswordResetConfirmRouteImport } from './routes/api/app/password-reset.confirm'
+import { Route as ApiAppPasswordResetStartRouteImport } from './routes/api/app/password-reset.start'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -557,6 +561,28 @@ const LibrarySubjectGradeRoute = LibrarySubjectGradeRouteImport.update({
   path: '/library/$subject/$grade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAppChatChannelsRoute = ApiAppChatChannelsRouteImport.update({
+  id: '/api/app/chat/channels',
+  path: '/api/app/chat/channels',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppChatMessagesRoute = ApiAppChatMessagesRouteImport.update({
+  id: '/api/app/chat/messages',
+  path: '/api/app/chat/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppPasswordResetConfirmRoute =
+  ApiAppPasswordResetConfirmRouteImport.update({
+    id: '/confirm',
+    path: '/confirm',
+    getParentRoute: () => ApiAppPasswordResetRoute,
+  } as any)
+const ApiAppPasswordResetStartRoute =
+  ApiAppPasswordResetStartRouteImport.update({
+    id: '/start',
+    path: '/start',
+    getParentRoute: () => ApiAppPasswordResetRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -638,7 +664,7 @@ export interface FileRoutesByFullPath {
   '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
   '/api/app/hello': typeof ApiAppHelloRoute
-  '/api/app/password-reset': typeof ApiAppPasswordResetRoute
+  '/api/app/password-reset': typeof ApiAppPasswordResetRouteWithChildren
   '/api/app/research': typeof ApiAppResearchRoute
   '/api/app/signup': typeof ApiAppSignupRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
@@ -648,6 +674,10 @@ export interface FileRoutesByFullPath {
   '/api/push/register': typeof ApiPushRegisterRoute
   '/api/push/test': typeof ApiPushTestRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
+  '/api/app/chat/channels': typeof ApiAppChatChannelsRoute
+  '/api/app/chat/messages': typeof ApiAppChatMessagesRoute
+  '/api/app/password-reset/confirm': typeof ApiAppPasswordResetConfirmRoute
+  '/api/app/password-reset/start': typeof ApiAppPasswordResetStartRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -729,7 +759,7 @@ export interface FileRoutesByTo {
   '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
   '/api/app/hello': typeof ApiAppHelloRoute
-  '/api/app/password-reset': typeof ApiAppPasswordResetRoute
+  '/api/app/password-reset': typeof ApiAppPasswordResetRouteWithChildren
   '/api/app/research': typeof ApiAppResearchRoute
   '/api/app/signup': typeof ApiAppSignupRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
@@ -739,6 +769,10 @@ export interface FileRoutesByTo {
   '/api/push/register': typeof ApiPushRegisterRoute
   '/api/push/test': typeof ApiPushTestRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
+  '/api/app/chat/channels': typeof ApiAppChatChannelsRoute
+  '/api/app/chat/messages': typeof ApiAppChatMessagesRoute
+  '/api/app/password-reset/confirm': typeof ApiAppPasswordResetConfirmRoute
+  '/api/app/password-reset/start': typeof ApiAppPasswordResetStartRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -822,7 +856,7 @@ export interface FileRoutesById {
   '/api/app/ai': typeof ApiAppAiRoute
   '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
   '/api/app/hello': typeof ApiAppHelloRoute
-  '/api/app/password-reset': typeof ApiAppPasswordResetRoute
+  '/api/app/password-reset': typeof ApiAppPasswordResetRouteWithChildren
   '/api/app/research': typeof ApiAppResearchRoute
   '/api/app/signup': typeof ApiAppSignupRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
@@ -832,6 +866,10 @@ export interface FileRoutesById {
   '/api/push/register': typeof ApiPushRegisterRoute
   '/api/push/test': typeof ApiPushTestRoute
   '/library_/$subject/$grade': typeof LibrarySubjectGradeRoute
+  '/api/app/chat/channels': typeof ApiAppChatChannelsRoute
+  '/api/app/chat/messages': typeof ApiAppChatMessagesRoute
+  '/api/app/password-reset/confirm': typeof ApiAppPasswordResetConfirmRoute
+  '/api/app/password-reset/start': typeof ApiAppPasswordResetStartRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -925,6 +963,10 @@ export interface FileRouteTypes {
     | '/api/push/register'
     | '/api/push/test'
     | '/library/$subject/$grade'
+    | '/api/app/chat/channels'
+    | '/api/app/chat/messages'
+    | '/api/app/password-reset/confirm'
+    | '/api/app/password-reset/start'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1016,6 +1058,10 @@ export interface FileRouteTypes {
     | '/api/push/register'
     | '/api/push/test'
     | '/library/$subject/$grade'
+    | '/api/app/chat/channels'
+    | '/api/app/chat/messages'
+    | '/api/app/password-reset/confirm'
+    | '/api/app/password-reset/start'
   id:
     | '__root__'
     | '/'
@@ -1108,6 +1154,10 @@ export interface FileRouteTypes {
     | '/api/push/register'
     | '/api/push/test'
     | '/library_/$subject/$grade'
+    | '/api/app/chat/channels'
+    | '/api/app/chat/messages'
+    | '/api/app/password-reset/confirm'
+    | '/api/app/password-reset/start'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1162,7 +1212,7 @@ export interface RootRouteChildren {
   ApiAppAiRoute: typeof ApiAppAiRoute
   ApiAppBookFileTicketRoute: typeof ApiAppBookFileTicketRoute
   ApiAppHelloRoute: typeof ApiAppHelloRoute
-  ApiAppPasswordResetRoute: typeof ApiAppPasswordResetRoute
+  ApiAppPasswordResetRoute: typeof ApiAppPasswordResetRouteWithChildren
   ApiAppResearchRoute: typeof ApiAppResearchRoute
   ApiAppSignupRoute: typeof ApiAppSignupRoute
   ApiBookFileSlugRoute: typeof ApiBookFileSlugRoute
@@ -1172,6 +1222,8 @@ export interface RootRouteChildren {
   ApiPushRegisterRoute: typeof ApiPushRegisterRoute
   ApiPushTestRoute: typeof ApiPushTestRoute
   LibrarySubjectGradeRoute: typeof LibrarySubjectGradeRoute
+  ApiAppChatChannelsRoute: typeof ApiAppChatChannelsRoute
+  ApiAppChatMessagesRoute: typeof ApiAppChatMessagesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1806,6 +1858,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LibrarySubjectGradeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/app/chat/channels': {
+      id: '/api/app/chat/channels'
+      path: '/api/app/chat/channels'
+      fullPath: '/api/app/chat/channels'
+      preLoaderRoute: typeof ApiAppChatChannelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/chat/messages': {
+      id: '/api/app/chat/messages'
+      path: '/api/app/chat/messages'
+      fullPath: '/api/app/chat/messages'
+      preLoaderRoute: typeof ApiAppChatMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/password-reset/confirm': {
+      id: '/api/app/password-reset/confirm'
+      path: '/confirm'
+      fullPath: '/api/app/password-reset/confirm'
+      preLoaderRoute: typeof ApiAppPasswordResetConfirmRouteImport
+      parentRoute: typeof ApiAppPasswordResetRoute
+    }
+    '/api/app/password-reset/start': {
+      id: '/api/app/password-reset/start'
+      path: '/start'
+      fullPath: '/api/app/password-reset/start'
+      preLoaderRoute: typeof ApiAppPasswordResetStartRouteImport
+      parentRoute: typeof ApiAppPasswordResetRoute
+    }
   }
 }
 
@@ -1876,6 +1956,19 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface ApiAppPasswordResetRouteChildren {
+  ApiAppPasswordResetConfirmRoute: typeof ApiAppPasswordResetConfirmRoute
+  ApiAppPasswordResetStartRoute: typeof ApiAppPasswordResetStartRoute
+}
+
+const ApiAppPasswordResetRouteChildren: ApiAppPasswordResetRouteChildren = {
+  ApiAppPasswordResetConfirmRoute: ApiAppPasswordResetConfirmRoute,
+  ApiAppPasswordResetStartRoute: ApiAppPasswordResetStartRoute,
+}
+
+const ApiAppPasswordResetRouteWithChildren =
+  ApiAppPasswordResetRoute._addFileChildren(ApiAppPasswordResetRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
@@ -1929,7 +2022,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAppAiRoute: ApiAppAiRoute,
   ApiAppBookFileTicketRoute: ApiAppBookFileTicketRoute,
   ApiAppHelloRoute: ApiAppHelloRoute,
-  ApiAppPasswordResetRoute: ApiAppPasswordResetRoute,
+  ApiAppPasswordResetRoute: ApiAppPasswordResetRouteWithChildren,
   ApiAppResearchRoute: ApiAppResearchRoute,
   ApiAppSignupRoute: ApiAppSignupRoute,
   ApiBookFileSlugRoute: ApiBookFileSlugRoute,
@@ -1939,6 +2032,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPushRegisterRoute: ApiPushRegisterRoute,
   ApiPushTestRoute: ApiPushTestRoute,
   LibrarySubjectGradeRoute: LibrarySubjectGradeRoute,
+  ApiAppChatChannelsRoute: ApiAppChatChannelsRoute,
+  ApiAppChatMessagesRoute: ApiAppChatMessagesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
