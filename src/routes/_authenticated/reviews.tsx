@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { PlayCircle, Search, Star, X, Youtube } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -52,16 +53,22 @@ function ReviewsPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["reviews"],
     queryFn: async () => {
-      const [videosResult, subjectsResult] = await Promise.all([
+      const [videosResult, subjectsResult, courseLessons] = await Promise.all([
         supabase
           .from("videos")
           .select("id, title, kind, url, grade, section, term, subject_id, system, year, review_type, note, created_at, teacher_id, subjects(name), youtube_links(id, name, subject, icon_url)")
           .order("created_at", { ascending: false }),
         supabase.from("subjects").select("id, name").order("name"),
+        fetchAllRows<{ video_id: string }>(() => supabase.from("course_videos").select("video_id")),
       ]);
       if (videosResult.error) throw videosResult.error;
       if (subjectsResult.error) throw subjectsResult.error;
-      return { videos: videosResult.data ?? [], subjects: subjectsResult.data ?? [] };
+      // دروس الكورسات بتظهر جوه صفحة الكورس، مش في قايمة المراجعات
+      const lessonIds = new Set((courseLessons ?? []).map((row) => row.video_id));
+      return {
+        videos: (videosResult.data ?? []).filter((v) => !lessonIds.has(v.id)),
+        subjects: subjectsResult.data ?? [],
+      };
     },
   });
 
