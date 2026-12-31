@@ -99,10 +99,13 @@ import { Route as ApiPushNotifyRouteImport } from './routes/api/push/notify'
 import { Route as ApiPushRegisterRouteImport } from './routes/api/push/register'
 import { Route as ApiPushTestRouteImport } from './routes/api/push/test'
 import { Route as LibrarySubjectGradeRouteImport } from './routes/library_.$subject.$grade'
+import { Route as ApiAppAccountEmailRouteImport } from './routes/api/app/account/email'
 import { Route as ApiAppChatChannelsRouteImport } from './routes/api/app/chat.channels'
 import { Route as ApiAppChatMessagesRouteImport } from './routes/api/app/chat.messages'
 import { Route as ApiAppPasswordResetConfirmRouteImport } from './routes/api/app/password-reset.confirm'
 import { Route as ApiAppPasswordResetStartRouteImport } from './routes/api/app/password-reset.start'
+import { Route as ApiAppAccountEmailConfirmRouteImport } from './routes/api/app/account/email.confirm'
+import { Route as ApiAppAccountEmailStartRouteImport } from './routes/api/app/account/email.start'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -561,6 +564,11 @@ const LibrarySubjectGradeRoute = LibrarySubjectGradeRouteImport.update({
   path: '/library/$subject/$grade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAppAccountEmailRoute = ApiAppAccountEmailRouteImport.update({
+  id: '/api/app/account/email',
+  path: '/api/app/account/email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAppChatChannelsRoute = ApiAppChatChannelsRouteImport.update({
   id: '/api/app/chat/channels',
   path: '/api/app/chat/channels',
@@ -583,6 +591,17 @@ const ApiAppPasswordResetStartRoute =
     path: '/start',
     getParentRoute: () => ApiAppPasswordResetRoute,
   } as any)
+const ApiAppAccountEmailConfirmRoute =
+  ApiAppAccountEmailConfirmRouteImport.update({
+    id: '/confirm',
+    path: '/confirm',
+    getParentRoute: () => ApiAppAccountEmailRoute,
+  } as any)
+const ApiAppAccountEmailStartRoute = ApiAppAccountEmailStartRouteImport.update({
+  id: '/start',
+  path: '/start',
+  getParentRoute: () => ApiAppAccountEmailRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -674,10 +693,13 @@ export interface FileRoutesByFullPath {
   '/api/push/register': typeof ApiPushRegisterRoute
   '/api/push/test': typeof ApiPushTestRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
+  '/api/app/account/email': typeof ApiAppAccountEmailRouteWithChildren
   '/api/app/chat/channels': typeof ApiAppChatChannelsRoute
   '/api/app/chat/messages': typeof ApiAppChatMessagesRoute
   '/api/app/password-reset/confirm': typeof ApiAppPasswordResetConfirmRoute
   '/api/app/password-reset/start': typeof ApiAppPasswordResetStartRoute
+  '/api/app/account/email/confirm': typeof ApiAppAccountEmailConfirmRoute
+  '/api/app/account/email/start': typeof ApiAppAccountEmailStartRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -769,10 +791,13 @@ export interface FileRoutesByTo {
   '/api/push/register': typeof ApiPushRegisterRoute
   '/api/push/test': typeof ApiPushTestRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
+  '/api/app/account/email': typeof ApiAppAccountEmailRouteWithChildren
   '/api/app/chat/channels': typeof ApiAppChatChannelsRoute
   '/api/app/chat/messages': typeof ApiAppChatMessagesRoute
   '/api/app/password-reset/confirm': typeof ApiAppPasswordResetConfirmRoute
   '/api/app/password-reset/start': typeof ApiAppPasswordResetStartRoute
+  '/api/app/account/email/confirm': typeof ApiAppAccountEmailConfirmRoute
+  '/api/app/account/email/start': typeof ApiAppAccountEmailStartRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -866,10 +891,13 @@ export interface FileRoutesById {
   '/api/push/register': typeof ApiPushRegisterRoute
   '/api/push/test': typeof ApiPushTestRoute
   '/library_/$subject/$grade': typeof LibrarySubjectGradeRoute
+  '/api/app/account/email': typeof ApiAppAccountEmailRouteWithChildren
   '/api/app/chat/channels': typeof ApiAppChatChannelsRoute
   '/api/app/chat/messages': typeof ApiAppChatMessagesRoute
   '/api/app/password-reset/confirm': typeof ApiAppPasswordResetConfirmRoute
   '/api/app/password-reset/start': typeof ApiAppPasswordResetStartRoute
+  '/api/app/account/email/confirm': typeof ApiAppAccountEmailConfirmRoute
+  '/api/app/account/email/start': typeof ApiAppAccountEmailStartRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -963,10 +991,13 @@ export interface FileRouteTypes {
     | '/api/push/register'
     | '/api/push/test'
     | '/library/$subject/$grade'
+    | '/api/app/account/email'
     | '/api/app/chat/channels'
     | '/api/app/chat/messages'
     | '/api/app/password-reset/confirm'
     | '/api/app/password-reset/start'
+    | '/api/app/account/email/confirm'
+    | '/api/app/account/email/start'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1058,10 +1089,13 @@ export interface FileRouteTypes {
     | '/api/push/register'
     | '/api/push/test'
     | '/library/$subject/$grade'
+    | '/api/app/account/email'
     | '/api/app/chat/channels'
     | '/api/app/chat/messages'
     | '/api/app/password-reset/confirm'
     | '/api/app/password-reset/start'
+    | '/api/app/account/email/confirm'
+    | '/api/app/account/email/start'
   id:
     | '__root__'
     | '/'
@@ -1154,10 +1188,13 @@ export interface FileRouteTypes {
     | '/api/push/register'
     | '/api/push/test'
     | '/library_/$subject/$grade'
+    | '/api/app/account/email'
     | '/api/app/chat/channels'
     | '/api/app/chat/messages'
     | '/api/app/password-reset/confirm'
     | '/api/app/password-reset/start'
+    | '/api/app/account/email/confirm'
+    | '/api/app/account/email/start'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1222,6 +1259,7 @@ export interface RootRouteChildren {
   ApiPushRegisterRoute: typeof ApiPushRegisterRoute
   ApiPushTestRoute: typeof ApiPushTestRoute
   LibrarySubjectGradeRoute: typeof LibrarySubjectGradeRoute
+  ApiAppAccountEmailRoute: typeof ApiAppAccountEmailRouteWithChildren
   ApiAppChatChannelsRoute: typeof ApiAppChatChannelsRoute
   ApiAppChatMessagesRoute: typeof ApiAppChatMessagesRoute
 }
@@ -1858,6 +1896,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LibrarySubjectGradeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/app/account/email': {
+      id: '/api/app/account/email'
+      path: '/api/app/account/email'
+      fullPath: '/api/app/account/email'
+      preLoaderRoute: typeof ApiAppAccountEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/app/chat/channels': {
       id: '/api/app/chat/channels'
       path: '/api/app/chat/channels'
@@ -1885,6 +1930,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/app/password-reset/start'
       preLoaderRoute: typeof ApiAppPasswordResetStartRouteImport
       parentRoute: typeof ApiAppPasswordResetRoute
+    }
+    '/api/app/account/email/confirm': {
+      id: '/api/app/account/email/confirm'
+      path: '/confirm'
+      fullPath: '/api/app/account/email/confirm'
+      preLoaderRoute: typeof ApiAppAccountEmailConfirmRouteImport
+      parentRoute: typeof ApiAppAccountEmailRoute
+    }
+    '/api/app/account/email/start': {
+      id: '/api/app/account/email/start'
+      path: '/start'
+      fullPath: '/api/app/account/email/start'
+      preLoaderRoute: typeof ApiAppAccountEmailStartRouteImport
+      parentRoute: typeof ApiAppAccountEmailRoute
     }
   }
 }
@@ -1969,6 +2028,19 @@ const ApiAppPasswordResetRouteChildren: ApiAppPasswordResetRouteChildren = {
 const ApiAppPasswordResetRouteWithChildren =
   ApiAppPasswordResetRoute._addFileChildren(ApiAppPasswordResetRouteChildren)
 
+interface ApiAppAccountEmailRouteChildren {
+  ApiAppAccountEmailConfirmRoute: typeof ApiAppAccountEmailConfirmRoute
+  ApiAppAccountEmailStartRoute: typeof ApiAppAccountEmailStartRoute
+}
+
+const ApiAppAccountEmailRouteChildren: ApiAppAccountEmailRouteChildren = {
+  ApiAppAccountEmailConfirmRoute: ApiAppAccountEmailConfirmRoute,
+  ApiAppAccountEmailStartRoute: ApiAppAccountEmailStartRoute,
+}
+
+const ApiAppAccountEmailRouteWithChildren =
+  ApiAppAccountEmailRoute._addFileChildren(ApiAppAccountEmailRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
@@ -2032,6 +2104,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPushRegisterRoute: ApiPushRegisterRoute,
   ApiPushTestRoute: ApiPushTestRoute,
   LibrarySubjectGradeRoute: LibrarySubjectGradeRoute,
+  ApiAppAccountEmailRoute: ApiAppAccountEmailRouteWithChildren,
   ApiAppChatChannelsRoute: ApiAppChatChannelsRoute,
   ApiAppChatMessagesRoute: ApiAppChatMessagesRoute,
 }
