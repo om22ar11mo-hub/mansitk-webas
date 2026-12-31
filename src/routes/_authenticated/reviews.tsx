@@ -145,6 +145,8 @@ function ReviewsPage() {
         )}
       </div>
 
+      {/* شريط المدرسين بيوصل بعد البيانات — بنحجز ارتفاعه (٢٠٨px) عشان ما يزقّش الصفحة */}
+      {isLoading && topTeachers.length === 0 && <div className="mb-4 h-[208px]" aria-hidden="true" />}
       {topTeachers.length > 0 && (
         <div className="mb-4">
           <SectionTitle icon="⭐" title="المدرسين الأشهر" hint={`${topTeachers.length} مدرس`} />
@@ -267,6 +269,13 @@ function ReviewsPage() {
       </div>
 
       {isLoading ? (
+        // نفس ارتفاع كروت المراجعات الحقيقية (١٧٩px) عشان القايمة ما تزقّش الصفحة لما توصل
+        <div className="space-y-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-[179px] rounded-2xl bg-card/70" />
+          ))}
+        </div>
+      ) : false ? (
         <p className="text-center text-sm text-muted-foreground">جاري التحميل...</p>
       ) : videos.length === 0 ? (
         hasFilters ? (
