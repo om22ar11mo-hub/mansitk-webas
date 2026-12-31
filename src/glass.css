@@ -21,11 +21,12 @@
   --surface-shadow: 0 16px 32px -22px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 
   /* الحركة */
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* الحركة: نص المدة، ومن غير أرتداد — الموقع يبان سريع وهادي */
+  --ease-spring: cubic-bezier(0.34, 1.2, 0.64, 1);
   --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --dur-press: 120ms;
-  --dur-expand: 320ms;
-  --dur-cross: 420ms;
+  --dur-press: 70ms;
+  --dur-expand: 150ms;
+  --dur-cross: 420ms; /* التبديل بين الفاتح والغامق — ده جزء من التصميم نفسه */
 }
 
 /* الوضع الفاتح (الكلاس اللي بيستخدمه الموقع للفاتح هو .dark) */
@@ -69,15 +70,14 @@ html.dark {
   will-change: transform;
 }
 .glass-press:active {
-  transform: scale(0.97);
+  transform: scale(0.985);
 }
 
 /* فتح/قفل (expand/collapse) بحركة سبرينج */
 .glass-expand {
   transition:
-    max-height var(--dur-expand) var(--ease-spring),
-    opacity var(--dur-expand) var(--ease-out),
-    transform var(--dur-expand) var(--ease-spring);
+    max-height var(--dur-expand) var(--ease-out),
+    opacity var(--dur-expand) var(--ease-out);
 }
 
 /* ============================================================
@@ -276,6 +276,24 @@ html.light .g4-notice-strip .g4-notice-icon {
    ============================================================ */
 html[data-design="g4"] .g4 {
   background: transparent !important;
+}
+
+/* مفيش ظهور متحرك للصفحة عند التنقّل — التنقّل نفسه هو الإشارة */
+html[data-design="g4"] .mtk-route-in {
+  animation: none !important;
+}
+
+/* احترام إعداد تقليل الحركة في الجهاز */
+@media (prefers-reduced-motion: reduce) {
+  html[data-design="g4"] *,
+  html[data-design="g4"] *::before,
+  html[data-design="g4"] *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+  html[data-design="g4"] .glass-backdrop {
+    transition: none !important;
+  }
 }
 
 /* ذكر اليوم وكل سطح كريمي مكتوب بلون ثابت */

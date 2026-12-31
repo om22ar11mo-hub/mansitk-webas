@@ -375,7 +375,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
       )}
       <div
         data-assistant-panel
-        className="absolute inset-x-0 top-full z-40 border-t-2 border-b border-[#a63d22]/60 border-b-[#c8b092] bg-[#efe3cd] shadow-[0_22px_38px_-14px_rgba(42,32,24,.6)] animate-in slide-in-from-top-2 fade-in duration-200"
+        className="absolute inset-x-0 top-full z-40 border-t-2 border-b border-[#a63d22]/60 border-b-[#c8b092] bg-[#efe3cd] shadow-[0_22px_38px_-14px_rgba(42,32,24,.6)] animate-in fade-in duration-100"
         onTouchStart={(e) => {
           startY.current = e.touches[0].clientY;
         }}
