@@ -87,6 +87,9 @@ export default function Library({
   const { data, isLoading, isError } = useQuery({
     queryKey: ["books"],
     initialData: cachedBooks ?? (initialBooks && initialBooks.length ? initialBooks : undefined),
+    // البيانات الجاية من السيرفر أول رسم بس — لازم نجيب القايمة الكاملة فورًا
+    // بعد الترطيب، وإلا الفلاتر الافتراضية من البروفايل تفضل شغالة على ناقص حقول.
+    initialDataUpdatedAt: 0,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const rows = await fetchAllRows<any>(() =>

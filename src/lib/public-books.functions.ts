@@ -14,6 +14,8 @@ export type PublicBook = {
   section: string | null;
   term: string | null;
   material_type: string;
+  book_type: string | null;
+  subject_id: string | null;
   note: string | null;
   pages: number | null;
   view_count: number;
@@ -22,7 +24,7 @@ export type PublicBook = {
 };
 
 const BOOK_FIELDS =
-  "slug, title, subject, grade, section, term, material_type, note, pages, view_count, download_count, created_at, id";
+  "slug, title, subject, grade, section, term, material_type, note, pages, view_count, download_count, created_at, id, book_type, subject_id";
 
 function toPublic(row: any): PublicBook {
   return {
@@ -34,6 +36,8 @@ function toPublic(row: any): PublicBook {
     section: row.section,
     term: row.term,
     material_type: row.material_type ?? "كتاب",
+    book_type: row.book_type ?? null,
+    subject_id: row.subject_id ?? null,
     note: row.note ?? null,
     pages: row.pages ?? null,
     view_count: row.view_count ?? 0,
