@@ -48,7 +48,13 @@ const MATERIAL_TYPES = [
 ] as const;
 
 
-export default function Library({ initialType }: { initialType?: string }) {
+export default function Library({
+  initialType,
+  initialBooks,
+}: {
+  initialType?: string;
+  initialBooks?: any[];
+}) {
   const { user, loading: authLoading } = useAuth();
   if (!authLoading && !user) return <PublicLibrary />;
   const { profile } = useAuth();
@@ -80,7 +86,7 @@ export default function Library({ initialType }: { initialType?: string }) {
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["books"],
-    initialData: cachedBooks ?? undefined,
+    initialData: cachedBooks ?? (initialBooks && initialBooks.length ? initialBooks : undefined),
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const rows = await fetchAllRows<any>(() =>

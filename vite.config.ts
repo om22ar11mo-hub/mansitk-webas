@@ -15,5 +15,19 @@ export default defineConfig({
   },
   vite: {
     plugins: [mcpPlugin()],
+    build: {
+      rollupOptions: {
+        output: {
+          // تقسيم الباندل الأساسي: المكتبات التقيلة بتاخد chunks لوحدها
+          manualChunks(id: string) {
+            if (!id.includes("node_modules")) return undefined;
+            if (id.includes("@supabase")) return "vendor-supabase";
+            if (id.includes("pdfjs") || id.includes("pdf-lib") || id.includes("jspdf")) return "vendor-pdf";
+            if (id.includes("xlsx") || id.includes("exceljs")) return "vendor-xlsx";
+            return undefined;
+          },
+        },
+      },
+    },
   },
 });

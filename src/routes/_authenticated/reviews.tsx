@@ -267,6 +267,12 @@ function ReviewsPage() {
       </div>
 
       {isLoading ? (
+        <div className="min-h-[420px] space-y-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-[132px] animate-pulse rounded-2xl bg-card" />
+          ))}
+        </div>
+      ) : false ? (
         <p className="text-center text-sm text-muted-foreground">جاري التحميل...</p>
       ) : videos.length === 0 ? (
         hasFilters ? (
