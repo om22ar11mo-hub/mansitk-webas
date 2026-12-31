@@ -22,7 +22,6 @@ import {
   MessageCircle,
   Plus,
   Sparkles,
-  Download,
   Mic,
   PenLine,
 } from "lucide-react";
@@ -158,7 +157,7 @@ export default function Home({ initialBooks }: { initialBooks?: HomeBook[] } = {
             />
           </form>
 
-          {/* اختصارات سريعة + تثبيت التطبيق: مكانهم في المحتوى مش في الهيدر */}
+          {/* اختصارات سريعة — مفيش أي مدخل لتثبيت التطبيق على الموقع */}
           <div className="mt-2.5 flex gap-2">
             <button
               type="button"
@@ -167,9 +166,6 @@ export default function Home({ initialBooks }: { initialBooks?: HomeBook[] } = {
             >
               <Sparkles className="size-4" /> اختصارات سريعة
             </button>
-            <Link to="/app" className="g4-btn g4-btn--ghost flex-1 px-3 py-2 text-[12px]">
-              <Download className="size-4" /> تثبيت التطبيق
-            </Link>
           </div>
 
           {q.trim() && (

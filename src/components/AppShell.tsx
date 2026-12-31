@@ -20,7 +20,6 @@ const TrackSetupModal = lazy(() =>
   import("@/components/TrackSetupModal").then((m) => ({ default: m.TrackSetupModal })),
 );
 import { InAppBanner } from "@/components/InAppBanner";
-import { InstallButton, PwaTip } from "@/components/InstallPwa";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -275,7 +274,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               )}
             </Link>
-            <InstallButton variant="header" />
             <ThemeToggle />
             {user && (
               <Button
@@ -296,7 +294,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       )}
-      {!isPublicBookPage && <PwaTip />}
 
       <div>
         <main className="mx-auto w-full max-w-3xl px-4 py-4 md:max-w-5xl md:px-6 lg:max-w-6xl lg:px-8 lg:py-6">

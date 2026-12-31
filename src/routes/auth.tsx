@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PasswordInput } from "@/components/PasswordInput";
-import { InstallButton } from "@/components/InstallPwa";
 import { LogoMark } from "@/components/LogoMark";
 import { passwordError } from "@/lib/password";
 import { createResetRequest, requestResetByEmail } from "@/lib/password-reset.functions";
@@ -543,9 +542,6 @@ function AuthPage() {
       <div className="auth-sheet">
       <header className="px-4 pb-1 pt-7 text-center">
         <p className="auth-wordmark">منصتك</p>
-        <div className="mt-2 flex justify-center">
-          <InstallButton variant="header" />
-        </div>
       </header>
 
       <div className="mx-auto max-w-md px-4 py-6">

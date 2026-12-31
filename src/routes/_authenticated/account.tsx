@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { DEVELOPERS } from "@/lib/consts";
 import { PRESET_AVATARS } from "@/lib/avatars";
 import { logActivity } from "@/lib/activity";
-import { InstallButton } from "@/components/InstallPwa";
 import { DhikrSetting } from "@/components/DhikrSetting";
 import { UpdateCheck } from "@/components/UpdateCheck";
 import { NotificationsSetup } from "@/components/NotificationsSetup";
@@ -262,14 +261,6 @@ function Account() {
             </Button>
           </div>
         ))}
-      </div>
-
-      <div className="mt-5 space-y-2 rounded-2xl bg-card p-4 shadow-card">
-        <p className="text-sm font-extrabold">📲 التطبيق على جهازك</p>
-        <p className="text-[11px] leading-5 text-muted-foreground">
-          ثبّت «منصتك» على شاشتك الرئيسية، وحمّل الكتب اللي محتاجها عشان تفتح من غير إنترنت.
-        </p>
-        <InstallButton variant="card" />
       </div>
 
       <button
