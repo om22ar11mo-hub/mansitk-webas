@@ -37,19 +37,33 @@ function CourseDetail() {
   const courseQuery = useQuery({
     queryKey: ["course", courseId],
     queryFn: async () => {
-      const [courseResult, playlistResult, materialsResult] = await Promise.all([
+      const [courseResult, playlistResult, materialsResult, partsResult] = await Promise.all([
         supabase.from("courses").select("*, youtube_links(name, subject)").eq("id", courseId).maybeSingle(),
-        supabase.from("course_videos").select("id, position, created_at, videos(*)").eq("course_id", courseId).order("position").order("created_at"),
+        supabase
+          .from("course_videos")
+          .select("id, position, part_id, created_at, videos(*)")
+          .eq("course_id", courseId)
+          .order("position")
+          .order("created_at"),
         supabase.from("materials").select("*").eq("course_id", courseId).order("created_at"),
+        supabase.from("course_parts").select("id, title, description, position").eq("course_id", courseId).order("position"),
       ]);
       if (courseResult.error || !courseResult.data) throw notFound();
       if (playlistResult.error) throw playlistResult.error;
       if (materialsResult.error) throw materialsResult.error;
-      const videos = playlistResult.data.flatMap((row) => (row.videos ? [row.videos] : []));
-      const resolvedVideos = await Promise.all(
-        videos.map(async (video) => ({ ...video, url: video.kind === "file" ? await signedUrl(video.url) : video.url })),
+      // كل فيديو ومعاه الجزء اللي هو فيه (لو فيه أجزاء)
+      const rows = playlistResult.data.flatMap((row) =>
+        row.videos ? [{ ...row.videos, partId: (row as { part_id?: string | null }).part_id ?? null }] : [],
       );
-      return { course: courseResult.data, videos: resolvedVideos, materials: materialsResult.data };
+      const resolvedVideos = await Promise.all(
+        rows.map(async (video) => ({ ...video, url: video.kind === "file" ? await signedUrl(video.url) : video.url })),
+      );
+      return {
+        course: courseResult.data,
+        videos: resolvedVideos,
+        materials: materialsResult.data,
+        parts: (partsResult.data ?? []) as { id: string; title: string; description: string | null; position: number }[],
+      };
     },
   });
 
@@ -67,7 +81,7 @@ function CourseDetail() {
 
   if (courseQuery.isLoading) return <AppShell><p className="py-16 text-center text-muted-foreground">بنجهّزلك الكورس… ثانية يا بطل ⏳</p></AppShell>;
   if (!courseQuery.data) return <AppShell><EmptyState text="الكورس ده مش موجود 😶‍🌫️" /></AppShell>;
-  const { course, materials } = courseQuery.data;
+  const { course, materials, parts } = courseQuery.data;
   const activeIndex = Math.max(0, videos.findIndex((video) => video.id === activeId));
   const activeVideo = videos[activeIndex];
   // ملفات كل محاضرة على حدة، والباقي ملفات عامة للكورس
@@ -109,19 +123,65 @@ function CourseDetail() {
       )}
 
       {videos.length > 0 && (
-        <div className="mt-6">
-          <SectionTitle icon="▶️" title="محاضرات الكورس" />
-          <div className="space-y-2">
-            {videos.map((video, index) => (
-              <Button key={video.id} type="button" variant={video.id === activeVideo?.id ? "secondary" : "ghost"} onClick={() => setActiveId(video.id)} className="h-auto w-full justify-start whitespace-normal p-3 text-right">
-                <PlayCircle />
-                <span className="flex flex-col items-start">
-                  <span className="text-xs text-primary">{lectureLabel(index)}</span>
-                  <span>{video.title}</span>
-                </span>
-              </Button>
-            ))}
-          </div>
+        <div className="mt-6 space-y-6">
+          {parts.length > 0 ? (
+            <>
+              {parts.map((part, pi) => {
+                const partVideos = videos.filter((v) => v.partId === part.id);
+                if (!partVideos.length) return null;
+                return (
+                  <div key={part.id}>
+                    <SectionTitle title={part.title || `الجزء ${pi + 1}`} hint={`${partVideos.length} محاضرة`} />
+                    {part.description && <p className="mb-2 text-xs text-muted-foreground">{part.description}</p>}
+                    <div className="space-y-2">
+                      {partVideos.map((video) => (
+                        <VideoRow
+                          key={video.id}
+                          video={video}
+                          active={video.id === activeVideo?.id}
+                          onPick={() => setActiveId(video.id)}
+                          index={videos.findIndex((v) => v.id === video.id)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              {videos.some((v) => !v.partId) && (
+                <div>
+                  <SectionTitle title="محاضرات تانية" />
+                  <div className="space-y-2">
+                    {videos
+                      .filter((v) => !v.partId)
+                      .map((video) => (
+                        <VideoRow
+                          key={video.id}
+                          video={video}
+                          active={video.id === activeVideo?.id}
+                          onPick={() => setActiveId(video.id)}
+                          index={videos.findIndex((v) => v.id === video.id)}
+                        />
+                      ))}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div>
+              <SectionTitle icon="▶️" title="محاضرات الكورس" />
+              <div className="space-y-2">
+                {videos.map((video) => (
+                  <VideoRow
+                    key={video.id}
+                    video={video}
+                    active={video.id === activeVideo?.id}
+                    onPick={() => setActiveId(video.id)}
+                    index={videos.findIndex((v) => v.id === video.id)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
       {courseMaterials.length > 0 && (
@@ -132,5 +192,33 @@ function CourseDetail() {
       )}
       <CourseQuizzes courseId={courseId} />
     </AppShell>
+  );
+}
+
+/** صف محاضرة واحد جوه جزء (أو في القايمة العادية). */
+function VideoRow({
+  video,
+  active,
+  onPick,
+  index,
+}: {
+  video: { id: string; title: string };
+  active: boolean;
+  onPick: () => void;
+  index: number;
+}) {
+  return (
+    <Button
+      type="button"
+      variant={active ? "secondary" : "ghost"}
+      onClick={onPick}
+      className="h-auto w-full justify-start whitespace-normal p-3 text-right"
+    >
+      <PlayCircle />
+      <span className="flex flex-col items-start">
+        <span className="text-xs text-primary">{lectureLabel(index)}</span>
+        <span>{video.title}</span>
+      </span>
+    </Button>
   );
 }

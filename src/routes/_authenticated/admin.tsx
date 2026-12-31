@@ -378,6 +378,19 @@ function AdminInner() {
     },
   });
 
+  // أجزاء الكورسات (الكورس الأول، التاني…) — الفيديو بيتحط جوه جزء
+  const courseParts = useQuery({
+    queryKey: ["admin", "course_parts"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("course_parts")
+        .select("id, course_id, title, position")
+        .order("position");
+      if (error) throw error;
+      return data as { id: string; course_id: string; title: string; position: number }[];
+    },
+  });
+
   const materialsList = useQuery({
     queryKey: ["admin", "materials"],
     enabled: isAdmin,
@@ -797,6 +810,8 @@ function AdminInner() {
   const [vTeacher, setVTeacher] = useState("");
   const [vFile, setVFile] = useState<File | null>(null);
   const [vCourses, setVCourses] = useState<string[]>([]);
+  const [vPart, setVPart] = useState<string>("");
+  const [newPartTitle, setNewPartTitle] = useState("");
   const [vDownload, setVDownload] = useState(false);
   const [vGrade, setVGrade] = useState("none");
   const [vSubject, setVSubject] = useState("none");
@@ -835,12 +850,18 @@ function AdminInner() {
       if (vCourses.length) {
         const pos = Math.floor(Date.now() / 1000);
         const { error: linkErr } = await supabase.from("course_videos").insert(
-          vCourses.map((cid) => ({ course_id: cid, video_id: inserted.id, position: pos })),
+          vCourses.map((cid) => ({
+            course_id: cid,
+            video_id: inserted.id,
+            position: pos,
+            // الجزء بيتطبق على الكورس الواحد المحدد بس
+            part_id: vCourses.length === 1 && vPart ? vPart : null,
+          })),
         );
         if (linkErr) throw new Error(linkErr.message);
       }
       await logActivity(user?.id, "أضاف فيديو", vTitle.trim());
-      setVTitle(""); setVUrl(""); setVFile(null); setVCourses([]);
+      setVTitle(""); setVUrl(""); setVFile(null); setVCourses([]); setVPart("");
       setVGrade("none"); setVSubject("none"); setVSection("none"); setVTerm("none");
       toast.success("الفيديو اتضاف ✅");
       qc.invalidateQueries({ queryKey: ["admin", "videos"] });
@@ -849,6 +870,28 @@ function AdminInner() {
     } finally {
       setBusy(false);
       setProgress(null);
+    }
+  }
+
+  // ---- course part
+  async function addCoursePart() {
+    const courseId = vCourses[0];
+    if (!courseId) return toast.error("اختار كورس واحد الأول");
+    if (!newPartTitle.trim()) return toast.error("اكتب اسم الجزء");
+    setBusy(true);
+    try {
+      const position = (courseParts.data ?? []).filter((p) => p.course_id === courseId).length;
+      const { error } = await supabase
+        .from("course_parts")
+        .insert({ course_id: courseId, title: newPartTitle.trim(), position });
+      if (error) throw new Error(error.message);
+      setNewPartTitle("");
+      await courseParts.refetch();
+      toast.success("الجزء اتضاف ✅");
+    } catch (err) {
+      toast.error(errorText(err, "تعذّر إضافة الجزء"));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -2147,6 +2190,39 @@ function AdminInner() {
                 </div>
               )}
             </div>
+            {vCourses.length === 1 && (
+              <div className="rounded-xl bg-surface p-3">
+                <p className="mb-2 text-xs font-bold text-muted-foreground">
+                  الجزء اللي الفيديو يتحط فيه (اختياري)
+                </p>
+                <div className="flex gap-2">
+                  <Select value={vPart || "none"} onValueChange={(v) => setVPart(v === "none" ? "" : v)}>
+                    <SelectTrigger className="h-10 flex-1">
+                      <SelectValue placeholder="من غير جزء" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">من غير جزء</SelectItem>
+                      {(courseParts.data ?? [])
+                        .filter((p) => p.course_id === vCourses[0])
+                        .map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.title}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    className="h-10 flex-1"
+                    placeholder="اسم جزء جديد"
+                    value={newPartTitle}
+                    onChange={(e) => setNewPartTitle(e.target.value)}
+                  />
+                  <Button type="button" variant="secondary" className="h-10" onClick={addCoursePart} disabled={busy}>
+                    ضيف
+                  </Button>
+                </div>
+              </div>
+            )}
             <label className="flex items-center gap-2 rounded-xl bg-surface p-3 text-sm font-bold">
               <input type="checkbox" className="size-4" checked={vDownload} onChange={(e) => setVDownload(e.target.checked)} />
               اسمح للطلاب بتنزيل الفيديو (لو مش متعلّم يبقى محمي 🔒)
