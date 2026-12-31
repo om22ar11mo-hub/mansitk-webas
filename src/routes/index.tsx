@@ -58,11 +58,13 @@ export const Route = createFileRoute("/")({
 function HomeRoute() {
   const { books, hasSession } = Route.useLoaderData();
   const { user, loading } = useAuth();
+  // إشارة إضافية من الجهاز نفسه: فيه جلسة محفوظة محليًا؟ (الكوكي مش دايمًا بتوصل للسيرفر)
+  const localSession = typeof window !== "undefined" && hasCachedSession();
   // أوفلاين: منستناش الشبكة خالص — بنعرض آخر كتاب/المحفوظات على طول
   if (isOffline() && hasCachedSession() && !user) return <OfflineHome />;
   // مسجّل من قبل (كوكي الفلاج موجود) ولسه بنتأكد من الجلسة: نرسم الهيكل على طول
   // بدل ما نرسم الصفحة العامة ونستبدلها بعد الهايدريشن.
-  if (hasSession && loading && !user) return <HomeSkeleton />;
+  if ((hasSession || localSession) && loading && !user) return <HomeSkeleton />;
   if (user) {
     return (
       <Suspense fallback={<HomeSkeleton />}>
