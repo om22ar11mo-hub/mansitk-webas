@@ -35,3 +35,12 @@ export const SUPPORT_WHATSAPP_NAME = "عمر عبدالحكيم";
 export function phoneToEmail(phone: string) {
   return `s${phone.replace(/\D/g, "")}@ibda2.app`;
 }
+
+/**
+ * خانة الدخول بتاخد رقم موبايل أو إيميل: لو المستخدم كتب إيميل (فيه @)
+ * بنستخدمه زي ما هو، غير كده بنحوّل الرقم للإيميل الداخلي.
+ */
+export function loginIdentifier(value: string) {
+  const v = value.trim();
+  return v.includes("@") ? v.toLowerCase() : phoneToEmail(v);
+}

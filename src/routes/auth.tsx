@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { GRADES, phoneToEmail, SUPPORT_WHATSAPP } from "@/lib/consts";
+import { GRADES, loginIdentifier, phoneToEmail, SUPPORT_WHATSAPP } from "@/lib/consts";
 import { accountExists } from "@/lib/account-lookup.functions";
 import { createConfirmedAccount } from "@/lib/auth-admin.functions";
 import { tracksForGrade, pathsOf, electivesOf } from "@/lib/tracks";
@@ -308,16 +308,17 @@ function AuthPage() {
   async function studentLogin(e: React.FormEvent) {
     e.preventDefault();
     if (!loginPhone.trim() || !loginPass) {
-      toast.error("رقم الهاتف وكلمة المرور مطلوبان");
+      toast.error("اكتب رقم الموبايل أو الإيميل وكلمة المرور");
       return;
     }
-    if (!/^0\d{10}$/.test(loginPhone.trim())) {
-      toast.error("رقم الهاتف لازم يكون 11 رقم ويبدأ بـ 0");
+    const isEmail = loginPhone.includes("@");
+    if (!isEmail && !/^0\d{10}$/.test(loginPhone.trim())) {
+      toast.error("رقم الهاتف لازم يكون 11 رقم ويبدأ بـ 0 — أو اكتب إيميلك");
       return;
     }
     setBusy(true);
     const { data, error } = await supabase.auth.signInWithPassword({
-      email: phoneToEmail(loginPhone),
+      email: loginIdentifier(loginPhone),
       password: loginPass,
     });
 
@@ -573,8 +574,9 @@ function AuthPage() {
             <form onSubmit={studentLogin} className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
               <h2 className="text-lg font-bold">🔑 دخول</h2>
               <Input
-                placeholder="رقم الهاتف"
-                inputMode="tel"
+                placeholder="رقم الموبايل أو الإيميل"
+                inputMode="email"
+                dir="auto"
                 value={loginPhone}
                 onChange={(e) => setLoginPhone(e.target.value)}
               />
