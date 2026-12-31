@@ -7,6 +7,7 @@ import { OfflineHome } from "@/components/OfflineHome";
 import { hasCachedSession, isOffline } from "@/lib/session-cache";
 import { listPublicBooks } from "@/lib/public-books.functions";
 import { hasAuthCookie } from "@/lib/auth-cookie.functions";
+import { AppShellSkeleton } from "@/components/AppShellSkeleton";
 
 const AppHome = lazy(() => import("@/components/AppHome"));
 
@@ -14,24 +15,9 @@ const AppHome = lazy(() => import("@/components/AppHome"));
 // الأول — ده بيوفر رحلة شبكة كاملة على الموبايل.
 if (typeof window !== "undefined") void import("@/components/AppHome");
 
-/** هيكل خفيف بيظهر فورًا (من غير JS) بدل الشاشة الفاضية لحد ما الرئيسية تجهز. */
+/** هيكل الشل الكامل (هيدر + محتوى + شريط سفلي) بيظهر فورًا بدل الشاشة الفاضية. */
 function HomeSkeleton() {
-  return (
-    <div className="mx-auto max-w-5xl px-4 pb-8 pt-6" dir="rtl" aria-hidden="true">
-      <div className="h-12 w-full animate-pulse rounded-xl bg-muted/70" />
-      <div className="mt-4 h-[150px] w-full animate-pulse rounded-2xl bg-muted/60" />
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-[114px] animate-pulse rounded-2xl bg-muted/60" />
-        ))}
-      </div>
-      <div className="mt-4 grid grid-cols-4 gap-2">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="mx-auto size-14 animate-pulse rounded-full bg-muted/60" />
-        ))}
-      </div>
-    </div>
-  );
+  return <AppShellSkeleton />;
 }
 
 const SITE = "https://www.mansitk.workers.dev";
