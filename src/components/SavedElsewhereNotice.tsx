@@ -120,7 +120,7 @@ export function SavedElsewhereNotice() {
           <span className="block truncate text-[12.5px] font-extrabold text-[#2a2018]">
             عندك {books.length} كتاب على جهاز تاني
           </span>
-          <span className="block text-[10.5px] text-[#8b7a68]">
+          <span className="block text-[10.5px] font-semibold text-[#5b4a3a]">
             {open ? "اقفل القايمة" : "شوف القايمة"}
           </span>
         </button>

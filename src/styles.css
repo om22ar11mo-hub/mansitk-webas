@@ -330,16 +330,10 @@
 .g4-tab {
   position: relative;
 }
+/* الشريط الذهبي الصغير اللي كان بيطلع فوق كل كارت اتشال: كان بيبان كمستطيل
+   طاير بين الكروت ومش في الرندر اللي اتوافق عليه. */
 .g4-tab::before {
-  content: "";
-  position: absolute;
-  top: -13px;
-  inset-inline-start: 50%;
-  transform: translateX(50%);
-  width: 80px;
-  height: 14px;
-  border-radius: 7px 7px 2px 2px;
-  background: #e8c98f;
+  content: none;
 }
 
 /* تايبوجرافي عربي مريح */
