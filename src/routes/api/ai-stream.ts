@@ -438,6 +438,19 @@ ${availableTeachers || "لا يوجد حالياً"}
 
               // 1) Groq للنصوص السريعة
               if (groqKey && images.length === 0) {
+                // أول توكن من Groq لو اتأخر أكتر من ٢.٥ ثانية بنسيب المحاولة
+                // وبنروح لـGemini على طول — الطالب مش هيقعد مستني مزود واقف.
+                const groqCtrl = new AbortController();
+                let gotFirst = false;
+                const groqTimer = setTimeout(() => {
+                  if (!gotFirst) groqCtrl.abort();
+                }, 2500);
+                const linkUpstream = () => groqCtrl.abort();
+                upstream.signal.addEventListener("abort", linkUpstream, { once: true });
+                const clearGroq = () => {
+                  clearTimeout(groqTimer);
+                  upstream.signal.removeEventListener("abort", linkUpstream);
+                };
                 try {
                   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
                     method: "POST",
@@ -445,7 +458,7 @@ ${availableTeachers || "لا يوجد حالياً"}
                       Authorization: `Bearer ${groqKey}`,
                       "Content-Type": "application/json",
                     },
-                    signal: upstream.signal,
+                    signal: groqCtrl.signal,
                     body: JSON.stringify({
                       model: "openai/gpt-oss-120b",
                       stream: true,
@@ -460,10 +473,15 @@ ${availableTeachers || "لا يوجد حالياً"}
                   if (res.ok) {
                     let sent = false;
                     for await (const text of readSseText(res, (j) => j?.choices?.[0]?.delta?.content)) {
+                      if (!gotFirst) {
+                        gotFirst = true;
+                        clearGroq();
+                      }
                       sent = true;
                       send({ delta: text });
                     }
                     if (sent) {
+                      clearGroq();
                       send({ done: true });
                       controller.close();
                       return;
@@ -471,10 +489,13 @@ ${availableTeachers || "لا يوجد حالياً"}
                   }
                 } catch (e) {
                   if (upstream.signal.aborted) {
+                    clearGroq();
                     controller.close();
                     return;
                   }
                   console.warn("Groq stream error:", e);
+                } finally {
+                  clearGroq();
                 }
               }
 
