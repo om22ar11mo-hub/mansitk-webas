@@ -1,13 +1,14 @@
 // المكتبة: نسخة عامة كاملة (SSR) للزائر وجوجل، ونسخة التطبيق للمسجّل.
 import { createFileRoute } from "@tanstack/react-router";
-import { Suspense } from "react";
+import { Suspense, lazy } from "react";
 import { PublicLibrary } from "@/components/PublicPages";
-import AppLibrary from "@/components/AppLibrary";
+import { LibraryFirstCards } from "@/components/LibraryFirstCards";
 import { useAuth } from "@/hooks/use-auth";
 import { OfflineHome } from "@/components/OfflineHome";
 import { hasCachedSession, isOffline } from "@/lib/session-cache";
 import { listPublicBooks } from "@/lib/public-books.functions";
 
+const AppLibrary = lazy(() => import("@/components/AppLibrary"));
 
 const SITE = "https://www.mansitk.workers.dev";
 
@@ -48,9 +49,12 @@ function LibraryRoute() {
   const { type } = Route.useSearch();
   if (isOffline() && hasCachedSession() && !user) return <OfflineHome />;
   if (user) {
-    // المكتبة بتترندر من السيرفر بنفس الكروت اللي هيفضل عليها، فمفيش بلوكات
-    // بديلة تتشال بعد كده ولا الصفحة تقفز وهي بتفتح.
-    return <AppLibrary initialType={type} initialBooks={books ?? []} />;
+    return (
+      // الكروت الأولى بتترندر من السيرفر بنفس الحجم، والباقي بيكمّل بعد كده
+      <Suspense fallback={<LibraryFirstCards books={books ?? []} />}>
+        <AppLibrary initialType={type} initialBooks={books ?? []} />
+      </Suspense>
+    );
   }
   return <PublicLibrary initialBooks={books} />;
 }
