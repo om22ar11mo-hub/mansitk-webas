@@ -51,6 +51,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { profile, isAdmin, user, signOut, loading: authLoading } = useAuth();
   const { count: unreadCount } = useUnreadAnnouncements();
+  // شريط الإعلان بيترسم بعد أول رسمة بس، عشان HTML السيرفر يطابق أول رسمة
+  // في المتصفح وميحصلش تحذير hydration — المساحة محجوزة على أي حال.
+  const [bannerMounted, setBannerMounted] = useState(false);
+  useEffect(() => {
+    setBannerMounted(true);
+  }, []);
+
   const { count: adminDmsCount } = useAdminUnreadDMs(isAdmin);
 
   usePresenceTracker();
@@ -300,9 +307,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* شريط الإعلان محجوز بارتفاعه النهائي في HTML السيرفر، فظهوره بعد
               الهيدريشن مش بيحرّك المحتوى اللي تحته. */}
           {!isPublicBookPage && design === "g4" && (
-            <div className="h-10">
-              <InAppBanner inline />
-            </div>
+            <div className="h-10">{bannerMounted ? <InAppBanner inline /> : null}</div>
           )}
           {/* كارت «محفوظ على جهاز تاني» بقى بانر ثابت — مش بيدفع القايمة ولا
               بيسيب مكان فاضي لما ميكونش موجود */}
