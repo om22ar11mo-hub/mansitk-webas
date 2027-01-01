@@ -58,6 +58,7 @@ import { AdminQuizzes, AdminDirectMessages, AdminProgress, AdminAiUsage, AdminAi
 import { AdminReviews, BooksStats } from "@/components/AdminReviews";
 import { AdminStudentExtra } from "@/components/AdminStudentExtra";
 import { OwnerOverview } from "@/components/OwnerOverview";
+import { AdminSubjectChats } from "@/components/AdminSubjectChats";
 import { AdminBookEvents } from "@/components/AdminBookEvents";
 import {
   adminSendResetLink,
@@ -1072,6 +1073,7 @@ function AdminInner() {
             <TabsTrigger value="books" className="shrink-0 px-3">الكتب</TabsTrigger>
             <TabsTrigger value="reviews" className="shrink-0 px-3">المراجعات</TabsTrigger>
             <TabsTrigger value="ai-convos" className="shrink-0 px-3">محادثات أبو العريف ✨</TabsTrigger>
+            <TabsTrigger value="subject_chats" className="shrink-0 px-3">دردشات المواد 🎙️</TabsTrigger>
             <TabsTrigger value="students" className="shrink-0 px-3">الطلاب</TabsTrigger>
             <TabsTrigger value="passwords" className="shrink-0 px-3">لينك استرجاع 🔗</TabsTrigger>
             {isSuperAdmin && (
@@ -2322,6 +2324,10 @@ function AdminInner() {
               </div>
             ))}
           </div>
+        </TabsContent>
+
+        <TabsContent value="subject_chats" className="space-y-4">
+          <AdminSubjectChats />
         </TabsContent>
 
         {/* MODERATORS */}

@@ -26,6 +26,7 @@ export const askSubject = createServerFn({ method: "POST" })
         text: z.string().trim().max(4000).optional().default(""),
         audioBase64: z.string().max(8_000_000).optional(),
         audioMime: z.string().max(60).optional(),
+        audioPath: z.string().max(300).optional(),
         ask: z.boolean().optional().default(false),
       })
       .parse(d),
@@ -66,6 +67,7 @@ export const askSubject = createServerFn({ method: "POST" })
       subject: data.subject,
       role: "user",
       text: text || (hasAudio ? "🎙️ شرح بالصوت" : ""),
+      audio_path: data.audioPath && data.audioPath.startsWith(`${userId}/`) ? data.audioPath : null,
     } as never);
 
     const { data: prof } = await (

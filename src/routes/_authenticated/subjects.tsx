@@ -23,7 +23,14 @@ export const Route = createFileRoute("/_authenticated/subjects")({
 const MATE = "الزميل";
 
 type Chat = { subject: string; created_at: string };
-type Msg = { id: string; subject: string; role: string; text: string; created_at: string };
+type Msg = {
+  id: string;
+  subject: string;
+  role: string;
+  text: string;
+  created_at: string;
+  audio_path?: string | null;
+};
 
 /** تحويل صوت المتصفح لـ WAV 16k مونو عشان الموديل يقراه من غير مشاكل صيغ. */
 async function toWavBase64(blob: Blob): Promise<string> {
@@ -80,6 +87,7 @@ function SubjectsPage() {
   const [pick, setPick] = useState("");
   const [recording, setRecording] = useState(false);
   const [showText, setShowText] = useState(false);
+  const [audioUrls, setAudioUrls] = useState<Record<string, string>>({});
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
@@ -104,7 +112,7 @@ function SubjectsPage() {
     void (async () => {
       const { data } = await supabase
         .from("subject_chat_messages")
-        .select("id, subject, role, text, created_at")
+        .select("id, subject, role, text, created_at, audio_path")
         .eq("user_id", user.id)
         .eq("subject", open)
         .order("created_at", { ascending: true })
@@ -117,6 +125,21 @@ function SubjectsPage() {
     // بننزل لآخر الصفحة بنفسنا، عشان آخر رسالة تفضل فوق شريط الكتابة والشريط السفلي
     window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
   }, [messages.length]);
+
+  // روابط مؤقتة لتسجيلات الطالب عشان يقدر يسمع نفسه
+  useEffect(() => {
+    const paths = messages.map((m) => m.audio_path).filter((p): p is string => Boolean(p));
+    const missing = paths.filter((path) => !audioUrls[path]);
+    if (!missing.length) return;
+    void (async () => {
+      const next: Record<string, string> = {};
+      for (const path of missing) {
+        const { data } = await supabase.storage.from("voice-notes").createSignedUrl(path, 3600);
+        if (data?.signedUrl) next[path] = data.signedUrl;
+      }
+      if (Object.keys(next).length) setAudioUrls((prev) => ({ ...prev, ...next }));
+    })();
+  }, [messages, audioUrls]);
 
   async function loadCatalog() {
     setAdding(true);
@@ -153,7 +176,13 @@ function SubjectsPage() {
     if (open === subject) setOpen(null);
   }
 
-  async function send(payload: { text?: string; audioBase64?: string; audioMime?: string; ask?: boolean }) {
+  async function send(payload: {
+    text?: string;
+    audioBase64?: string;
+    audioMime?: string;
+    audioPath?: string;
+    ask?: boolean;
+  }) {
     if (!user || !open || busy) return;
     const label = payload.text?.trim() || (payload.audioBase64 ? "🎙️ شرح بالصوت" : payload.ask ? "اسألني سؤال" : "");
     if (!label) return;
@@ -164,6 +193,7 @@ function SubjectsPage() {
       role: "user",
       text: label,
       created_at: new Date().toISOString(),
+      audio_path: payload.audioPath ?? null,
     };
     setMessages((m) => [...m, optimistic]);
     setText("");
@@ -173,6 +203,7 @@ function SubjectsPage() {
           subject: open,
           text: payload.text?.trim() ?? "",
           ...(payload.audioBase64 ? { audioBase64: payload.audioBase64, audioMime: payload.audioMime } : {}),
+          ...(payload.audioPath ? { audioPath: payload.audioPath } : {}),
           ...(payload.ask ? { ask: true } : {}),
         },
       });
@@ -237,7 +268,19 @@ function SubjectsPage() {
         }
         try {
           const b64 = await toWavBase64(blob);
-          await send({ audioBase64: b64, audioMime: "audio/wav" });
+          // بنخزّن التسجيل نفسه كمان عشان الطالب يسمعه تاني
+          let audioPath: string | undefined;
+          try {
+            const ext = (blob.type || "audio/webm").includes("wav") ? "wav" : "webm";
+            const path = `${user?.id}/${Date.now()}.${ext}`;
+            const up = await supabase.storage
+              .from("voice-notes")
+              .upload(path, blob, { contentType: blob.type || "audio/webm", upsert: false });
+            if (!up.error) audioPath = path;
+          } catch {
+            /* لو التخزين وقع، الشرح يتبعت عادي من غير تسجيل */
+          }
+          await send({ audioBase64: b64, audioMime: "audio/wav", audioPath });
         } catch {
           toast.error("تعذّر تجهيز الصوت");
         }
@@ -315,6 +358,9 @@ function SubjectsPage() {
                         : "max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-white px-3.5 py-2 text-[13.5px] leading-relaxed text-[#2a2018] shadow-[0_1px_2px_rgba(0,0,0,.08)]"
                     }
                   >
+                    {m.audio_path && audioUrls[m.audio_path] ? (
+                      <audio controls src={audioUrls[m.audio_path]} className="mt-1 w-56 max-w-full" />
+                    ) : null}
                     {m.text}
                     <span className={`mt-1 block text-[9.5px] ${mine ? "text-primary-foreground/70" : "text-[#8b7a68]"}`}>
                       {new Date(m.created_at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}
