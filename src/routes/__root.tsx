@@ -249,16 +249,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  */
 const BOOT_CSS = `
 #mtk-boot{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#FAF3E6;padding:24px;transition:opacity .28s ease}
-/* فيه جلسة؟ نعرض هيكل الشل (هيدر + محتوى + شريط) بدل اللوجو لوحده */
-#mtk-shell{display:none;width:100%;max-width:520px;direction:rtl}
-.mtk-has-session #mtk-shell{display:block}
-.mtk-has-session #mtk-boot .mtk-mark{width:96px;margin:0 auto 18px}
-#mtk-shell .mtk-bar{height:44px;border-radius:14px;background:#1d5557;opacity:.14}
-#mtk-shell .mtk-row{height:48px;border-radius:12px;background:#2a2018;opacity:.07;margin-top:14px}
-#mtk-shell .mtk-hero{height:150px;border-radius:22px;background:#2a2018;opacity:.07;margin-top:16px}
-#mtk-shell .mtk-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:16px}
-#mtk-shell .mtk-grid span{height:114px;border-radius:18px;background:#2a2018;opacity:.07}
-#mtk-shell .mtk-nav{height:58px;border-radius:999px;background:#2a2018;opacity:.07;margin-top:18px}
+/* شاشة البداية: الشتلة لوحدها في نص الشاشة، مفيش أي هيكل ولا كروت جانبها */
 #mtk-boot.mtk-boot--done,.mtk-booted #mtk-boot{opacity:0;visibility:hidden;pointer-events:none}
 #mtk-boot .mtk-mark{width:156px;height:auto;max-width:64vw}
 /* الشتلة بتترسم خط خط، ولو التحميل لسه شغال بتبدأ من الأول تاني */
@@ -317,18 +308,6 @@ function BootSplash({ done }: { done: boolean }) {
   return (
     <div id="mtk-boot" className={done ? "mtk-boot--done" : undefined} aria-hidden={done}>
       <LogoMark animate colored className="mtk-mark" />
-      <div id="mtk-shell" aria-hidden="true">
-        <div className="mtk-bar" />
-        <div className="mtk-row" />
-        <div className="mtk-hero" />
-        <div className="mtk-grid">
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className="mtk-nav" />
-      </div>
       <div
         dangerouslySetInnerHTML={{
           __html:
@@ -356,7 +335,7 @@ function RootShell({ children }: { children: ReactNode }) {
           dangerouslySetInnerHTML={{
             __html:
               'try{if(sessionStorage.getItem("mansitk_booted_v1")==="1"){document.documentElement.classList.add("mtk-booted");}}catch(e){}' +
-              ';try{if(Object.keys(localStorage).some(function(k){return k.indexOf("sb-")===0&&k.indexOf("-auth-token")>0;})){document.documentElement.classList.add("mtk-has-session");}}catch(e){}' +
+
               ';try{var _d=localStorage.getItem("mansitk-design")==="classic"?"classic":"g4";document.documentElement.dataset.design=_d;document.documentElement.classList.toggle("design-g4",_d==="g4");}catch(e){}',
           }}
         />

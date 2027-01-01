@@ -178,11 +178,8 @@ export default function Home({ initialBooks }: { initialBooks?: HomeBook[] } = {
             </Link>
           )}
 
-          {/* مكان كارت الذكر محجوز بارتفاعه النهائي — النص بيوصل بعد البروفايل،
-              فلو ما حجزناش المكان الصفحة بتقفز لما يظهر */}
-          <div className="min-h-[152px]">
-            <DhikrBar />
-          </div>
+          {/* كارت الذكر بارتفاعه الطبيعي: لو الطالب مش مسلم أو قافله، مفيش مكان محجوز فاضي */}
+          <DhikrBar />
 
           {books?.[0] && (
             <Link
