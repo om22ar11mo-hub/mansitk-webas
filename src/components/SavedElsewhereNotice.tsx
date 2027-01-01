@@ -21,6 +21,8 @@ export function SavedElsewhereNotice() {
   const [show, setShow] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  const [downloadingAll, setDownloadingAll] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -65,6 +67,21 @@ export function SavedElsewhereNotice() {
     });
   }
 
+  async function downloadAll() {
+    setDownloadingAll(true);
+    try {
+      for (const row of [...books]) {
+        try {
+          await download(row);
+        } catch {
+          /* كمّل الباقي */
+        }
+      }
+    } finally {
+      setDownloadingAll(false);
+    }
+  }
+
   async function download(row: Row) {
     setBusyId(row.id);
     try {
@@ -79,58 +96,78 @@ export function SavedElsewhereNotice() {
     setBusyId(null);
   }
 
-  // بانر ثابت مش في مسار المحتوى: كان بيوصل بعد الهيدريشن ويزق قايمة المكتبة
-  // لتحت (قفزة 0.46)، دلوقتي بيطلع فوق الشريط السفلي من غير ما يحرّك حاجة.
+  // شريط رفيع ثابت فوق شريط التنقل — مش في مسار المحتوى (كان بيزق المكتبة
+  // لتحت = قفزة 0.46)، ومش بانل كبير بيغطي القايمة. القايمة بتتفتح منه لو حب.
   return (
-    <div className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-h-[30vh] w-auto max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-card">
-      <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
-          <HardDriveDownload className="size-5" />
+    <div
+      dir="rtl"
+      className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md overflow-hidden rounded-2xl border border-[#e3d8c3] shadow-card"
+      style={{ backgroundColor: "#fbf4e8" }}
+    >
+      <div className="flex items-center gap-2 px-2.5 py-2">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+          <HardDriveDownload className="size-4" />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-extrabold">عندك {books.length} كتاب محفوظ على جهاز تاني</p>
-          <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-            نزّل اللي تحبه، والباقي تجاهل.
-          </p>
-        </div>
-        <button type="button" onClick={dismiss} aria-label="إغلاق" className="p-1 text-muted-foreground">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="min-w-0 flex-1 text-right"
+          aria-expanded={open}
+        >
+          <span className="block truncate text-[12.5px] font-extrabold text-[#2a2018]">
+            عندك {books.length} كتاب محفوظ على جهاز
+          </span>
+          <span className="block text-[10.5px] text-[#8b7a68]">
+            {open ? "اقفل القايمة" : "شوف القايمة"}
+          </span>
+        </button>
+        <button
+          type="button"
+          disabled={downloadingAll || books.length === 0}
+          onClick={() => void downloadAll()}
+          className="shrink-0 rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground disabled:opacity-60"
+        >
+          {downloadingAll ? "بينزل…" : "تنزيل الكل"}
+        </button>
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label="إغلاق"
+          className="shrink-0 p-1 text-[#8b7a68]"
+        >
           <X className="size-4" />
         </button>
       </div>
 
-      <ul className="mt-3 max-h-64 space-y-1.5 overflow-y-auto">
-        {books.map((b) => (
-          <li key={b.id} className="flex items-center gap-2 rounded-xl bg-surface px-2.5 py-2">
-            <span className="min-w-0 flex-1">
-              <span className="line-clamp-1 block text-[12.5px] font-bold">{b.title}</span>
-              <span className="block text-[10.5px] text-muted-foreground">{b.subject ?? "—"}</span>
-            </span>
-            <button
-              type="button"
-              disabled={busyId === b.id}
-              onClick={() => void download(b)}
-              className="shrink-0 rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground disabled:opacity-60"
-            >
-              {busyId === b.id ? "بينزل…" : savedIds.includes(b.id) ? "اتنزل ✓" : "تنزيل"}
-            </button>
-            <button
-              type="button"
-              onClick={() => ignore(b.id)}
-              className="shrink-0 rounded-lg px-2 py-1.5 text-[11px] font-bold text-muted-foreground"
-            >
-              تجاهل
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <button
-        type="button"
-        onClick={dismiss}
-        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-surface px-3 py-2 text-xs font-bold text-muted-foreground"
-      >
-        <Download className="size-3.5" /> بعدين
-      </button>
+      {open && (
+        <ul className="max-h-[32vh] space-y-1.5 overflow-y-auto border-t border-[#e3d8c3] p-2">
+          {books.map((b) => (
+            <li key={b.id} className="flex items-center gap-2 rounded-xl bg-[#fffdf8] px-2.5 py-2">
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-1 block text-[12.5px] font-bold text-[#2a2018]">
+                  {b.title}
+                </span>
+                <span className="block text-[10.5px] text-[#8b7a68]">{b.subject ?? "—"}</span>
+              </span>
+              <button
+                type="button"
+                disabled={busyId === b.id}
+                onClick={() => void download(b)}
+                className="shrink-0 rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground disabled:opacity-60"
+              >
+                {busyId === b.id ? "بينزل…" : savedIds.includes(b.id) ? "اتنزل ✓" : "تنزيل"}
+              </button>
+              <button
+                type="button"
+                onClick={() => ignore(b.id)}
+                className="shrink-0 rounded-lg px-2 py-1.5 text-[11px] font-bold text-[#8b7a68]"
+              >
+                تجاهل
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
