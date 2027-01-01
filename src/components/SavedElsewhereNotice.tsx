@@ -103,7 +103,7 @@ export function SavedElsewhereNotice() {
       dir="rtl"
       className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-2xl shadow-card"
     >
-      <div className="overflow-hidden rounded-2xl border border-[#e3d8c3] bg-[#fbf4e8]">
+      <div className="overflow-hidden rounded-2xl border border-[#e3d8c3]" style={{ backgroundColor: "#fbf4e8" }}>
       <div className="flex items-center gap-2 px-2.5 py-2">
         <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
           <HardDriveDownload className="size-4" />
