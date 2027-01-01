@@ -50,13 +50,6 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
       try {
 
         // لو الملف متخزّن على الجهاز بنقراه من الذاكرة — كده بيفتح من غير نت
-        if (url) {
-          const u = url;
-          console.log("PDF_URL_LEN " + u.length + " " + u);
-          fetch(u, { headers: { Range: "bytes=0-1023" } })
-            .then((r) => console.log("PDF_PROBE_OK " + r.status + " " + (r.headers.get("content-range") || "")))
-            .catch((e) => console.log("PDF_PROBE_FAIL " + String((e as Error)?.message || e)));
-        }
         const task = data
           ? pdfjs.getDocument({ data: data as Uint8Array })
           : pdfjs.getDocument({
@@ -201,17 +194,6 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
       } catch (err) {
         console.warn("pdf view failed", err);
         if (!cancelled) {
-          // تشخيص مؤقت: بنطبع تفاصيل الفشل عشان نعرف السبب الحقيقي
-          console.error(
-            "PDF_OPEN_FAIL " +
-              JSON.stringify({
-                name: err instanceof Error ? err.name : typeof err,
-                message: err instanceof Error ? err.message : String(err),
-                hasData: !!data,
-                dataLen: data ? (data as ArrayBuffer).byteLength : null,
-                url: url ? url.slice(0, 100) : null,
-              }),
-          );
           setErrorText(err instanceof Error ? `${err.name}: ${err.message}` : String(err));
           setStatus("error");
         }
