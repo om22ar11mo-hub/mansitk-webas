@@ -29,7 +29,7 @@ export const getAiUploadUrl = createServerFn({ method: "POST" })
 
 export const getAiFileUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(keySchema.extend({ downloadName: z.string().trim().max(200).optional() }))
+  .inputValidator(keySchema.extend({ downloadName: z.preprocess((v) => (typeof v === "string" ? v.trim().slice(0, 200) : v), z.string().max(200).optional()) }))
   .handler(async ({ data, context }) => {
     const { userId } = context;
     assertOwnKey(data.key, userId);

@@ -243,7 +243,7 @@ export default function Library({
 
   async function download(path: string, title: string, bookId: string) {
     const { url } = await getPlatformFileUrl({
-      data: { key: path, expiresInSeconds: 60 * 60 * 12, downloadName: `${title}.pdf` },
+      data: { key: path, expiresInSeconds: 60 * 60 * 12, downloadName: `${title.slice(0, 150)}.pdf` },
     }).catch(() => ({ url: "" }));
     if (!url) {
       toast.error("تعذّر تحميل الملف");

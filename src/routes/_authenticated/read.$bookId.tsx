@@ -58,7 +58,7 @@ function Reader() {
       const [view, dl] = await Promise.all([
         getPlatformFileUrl({ data: { key: book.file_url, expiresInSeconds: hours } }),
         getPlatformFileUrl({
-          data: { key: book.file_url, expiresInSeconds: hours, downloadName: `${book.title}.pdf` },
+          data: { key: book.file_url, expiresInSeconds: hours, downloadName: `${book.title.slice(0, 150)}.pdf` },
         }),
       ]);
       if (!view.url) throw new Error("تعذّر فتح الملف");

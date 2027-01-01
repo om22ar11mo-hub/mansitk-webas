@@ -9,9 +9,16 @@ import { deleteR2Object, presignR2Url } from "../r2.server";
 // short-lived signed URL so a file never passes through the app server and the
 // bucket stays private. Avatars are still on Supabase Storage.
 
+// اسم التحميل بيتبني من عنوان الملف، وعناوين الأبحاث الطويلة بتعدّي ٢٠٠ حرف
+// فكان التحقق بيرفض الطلب كله والكتاب ما يفتحش. بنقصّه بدل ما نرفض.
+const downloadNameSchema = z.preprocess(
+  (v) => (typeof v === "string" ? v.trim().slice(0, 200) : v),
+  z.string().min(1).max(200).optional(),
+);
+
 const keySchema = z.object({
   key: z.string().trim().min(1).max(1024),
-  downloadName: z.string().trim().min(1).max(200).optional(),
+  downloadName: downloadNameSchema,
   expiresInSeconds: z.number().int().min(60).max(60 * 60 * 24 * 7).optional(),
 });
 
