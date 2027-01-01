@@ -74,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadedFor = useRef<string | null>(null);
   const inFlight = useRef<{ userId: string; promise: Promise<void> } | null>(null);
 
-  async function load(userId: string, force = false) {
+  async function load(userId: string, force = false, _emailHint?: string | null) {
     // أوفلاين: منضربش الشبكة خالص — بنكمل بالبروفايل المحفوظ
     if (isOffline() && !force) return;
     if (!force) {
@@ -87,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         supabase
           .from("profiles")
           .select(
-            "id, name, phone, grade, avatar_url, track, study_path, elective, governorate, city, banned",
+            "id, name, phone, grade, avatar_url, track, study_path, elective, governorate, city, banned, curriculum_lang, religion, age, dhikr_enabled",
           )
           .eq("id", userId)
           .maybeSingle(),
@@ -96,7 +96,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const nextProfile = (prof as Profile | null) ?? null;
       setProfile(nextProfile);
       writeProfileCache(nextProfile);
-      setIsAdmin(Boolean(roles?.some((r) => r.role === "admin")));
+      // الإشراف: دور من السيرفر بس — user_roles أو app_metadata (اللي المستخدم
+      // مش قادر يعدّله). مفيش أي استنتاج من رقم موبايل أو شكل إيميل.
+      const hasAdminRole = Boolean(roles?.some((r) => r.role === "admin"));
+      const appRole = String(
+        ((session?.user?.app_metadata ?? {}) as Record<string, unknown>)["role"] ?? "",
+      );
+      const isOwner = appRole === "super_admin";
+      setIsAdmin(isOwner || hasAdminRole);
       loadedFor.current = userId;
     })();
     inFlight.current = { userId, promise };
@@ -110,9 +117,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
+      syncAuthCookie(Boolean(s?.user));
       if (s?.user) {
         setTimeout(() => {
-          void load(s.user.id);
+          void load(s.user.id, false, s.user.email);
         }, 0);
       } else {
         loadedFor.current = null;
@@ -125,16 +133,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // بنقرا الجلسة من التخزين المحلي على طول: أوفلاين supabase بيرجّع null
     // لأنه بيحاول يجدّد التوكن على الشبكة، والمستخدم المسجّل مايتحولش لزائر.
     const cached = readCachedSession();
+    // مهم: مبنقولش «خلص التحميل» غير بعد ما الدور والبروفايل يوصلوا،
+    // وإلا بوابة /admin تشوف isAdmin=false لحظة وترجّع الأدمن للرئيسية.
     if (cached) {
       setSession(cached as never);
-      setLoading(false);
-      void load(cached.user!.id);
+      void load(cached.user!.id, false, cached.user?.email).finally(() => setLoading(false));
     }
     supabase.auth.getSession().then(({ data }) => {
       const session = data.session ?? (isOffline() ? cached : null);
       if (session) setSession(session as never);
-      setLoading(false);
-      if (session?.user) void load(session.user.id);
+      if (session?.user) void load(session.user.id, false, session.user.email).finally(() => setLoading(false));
+      else setLoading(false);
     });
 
     return () => sub.subscription.unsubscribe();
@@ -147,10 +156,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isAdmin,
     loading,
     refreshProfile: async () => {
-      if (session?.user) await load(session.user.id, true);
+      if (session?.user) await load(session.user.id, true, session.user.email);
     },
     signOut: async () => {
       await supabase.auth.signOut();
+      syncAuthCookie(false);
       loadedFor.current = null;
       setProfile(null);
       setIsAdmin(false);
@@ -159,6 +169,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+/** كوكي فلاج (مش توكن): بيخلّي السيرفر يرسم هيكل التطبيق بدل الصفحة العامة للمسجّلين. */
+function syncAuthCookie(on: boolean) {
+  try {
+    document.cookie = on
+      ? "ms_auth=1; path=/; max-age=31536000; SameSite=Lax"
+      : "ms_auth=; path=/; max-age=0; SameSite=Lax";
+  } catch {
+    /* الكوكي اختياري */
+  }
 }
 
 export function useAuth() {

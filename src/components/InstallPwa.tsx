@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, Share, Plus, MoreVertical, CheckCircle2, SquarePlus, Loader2 } from "lucide-react";
+import { Download, Share, Plus, MoreVertical, CheckCircle2, SquarePlus, Loader2, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,6 +12,28 @@ import {
 type PromptEvent = Event & { prompt: () => Promise<void>; userChoice?: Promise<{ outcome: string }> };
 
 const INSTALLED_KEY = "mansitk_pwa_installed_v1";
+
+// بنمسك beforeinstallprompt من أول لحظة (قبل ما أي كومبوننت يتركب) عشان الزرار
+// يلاقيه جاهز وينادي prompt() على طول في نفس الضغطة.
+let deferredPrompt: PromptEvent | null = null;
+const promptListeners = new Set<(e: PromptEvent | null) => void>();
+
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e as PromptEvent;
+    promptListeners.forEach((fn) => fn(deferredPrompt));
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    try {
+      localStorage.setItem(INSTALLED_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+    promptListeners.forEach((fn) => fn(null));
+  });
+}
 
 export const isStandalone = () =>
   typeof window !== "undefined" &&
@@ -62,11 +84,13 @@ export function usePwaInstall() {
     }
     setInstalled(already);
 
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setPrompt(e as PromptEvent);
-    };
-    const onInstalled = () => {
+    // لو الحدث اتطلق قبل ما الكومبوننت يتركب، بنلاقيه محفوظ هنا
+    if (deferredPrompt) setPrompt(deferredPrompt);
+    const onPrompt = (e: PromptEvent | null) => {
+      if (e) {
+        setPrompt(e);
+        return;
+      }
       try {
         localStorage.setItem(INSTALLED_KEY, "1");
       } catch {
@@ -75,11 +99,9 @@ export function usePwaInstall() {
       setInstalled(true);
       setPrompt(null);
     };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
+    promptListeners.add(onPrompt);
     return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
+      promptListeners.delete(onPrompt);
     };
   }, []);
 
@@ -233,7 +255,7 @@ export function InstallButton({
   variant = "header",
   className,
 }: {
-  variant?: "header" | "card";
+  variant?: "header" | "card" | "g4";
   className?: string;
 }) {
   const { installed, platform, inApp, canInstall, install } = usePwaInstall();
@@ -278,7 +300,17 @@ export function InstallButton({
 
   return (
     <>
-      {variant === "header" ? (
+      {variant === "g4" ? (
+        <button
+          type="button"
+          onClick={onClick}
+          disabled={busy}
+          aria-label="ثبّت التطبيق"
+          className="g4-hbtn"
+        >
+          {busy ? <Loader2 className="size-5 animate-spin text-[#1d5557]" /> : <Download className="size-5 text-[#1d5557]" />}
+        </button>
+      ) : variant === "header" ? (
         <button
           type="button"
           onClick={onClick}
@@ -357,19 +389,28 @@ export function PwaTip() {
 
   if (!show || installed) return null;
 
+  // شريط رفيع بسطر واحد — مش كارت كبير بياخد أول الشاشة
   return (
-    <div className="mx-4 mt-3 rounded-2xl border border-primary/30 bg-primary/10 p-3 text-sm">
-      <p className="font-bold text-foreground">📲 إنت فاتحه في المتصفح</p>
-      <p className="mt-1 text-xs leading-6 text-muted-foreground">
-        ثبّته عشان يفتح كتطبيق من غير شريط المتصفح: دوس «ثبّت التطبيق» فوق. ومتختارش «إضافة إلى
-        الشاشة الرئيسية» — دي بتعمل اختصار بس. وبعد التثبيت دوس «حفظ» على أي كتاب في المكتبة عشان
-        يفتح من غير إنترنت.
-      </p>
-      <div className="mt-2 flex gap-2">
-        <Button size="sm" variant="secondary" onClick={dismiss}>
-          تمام
-        </Button>
-      </div>
+    <div className="mx-4 mt-2 flex items-center gap-2 rounded-full border border-primary/25 bg-card/70 px-3 py-1.5 backdrop-blur">
+      <Smartphone className="size-4 shrink-0 text-primary" />
+      <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-foreground">
+        إنت فاتحه في المتصفح — ثبّته عشان يفتح من غير شريط المتصفح
+      </span>
+      <button
+        type="button"
+        onClick={dismiss}
+        className="shrink-0 rounded-full bg-primary/12 px-2.5 py-1 text-[11px] font-extrabold text-primary"
+      >
+        تمام
+      </button>
+      <button
+        type="button"
+        aria-label="إغلاق"
+        onClick={dismiss}
+        className="shrink-0 rounded-full p-0.5 text-muted-foreground"
+      >
+        <X className="size-3.5" />
+      </button>
     </div>
   );
 }

@@ -19,8 +19,11 @@ import {
   Code2,
   Square,
   ExternalLink,
+  Camera,
+  FileDown,
 } from "lucide-react";
 import { toast } from "sonner";
+import { exportDocToPdf } from "@/lib/export-pdf";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -314,6 +317,9 @@ function AiChatPage() {
   const [queue, setQueue] = useState<{ id: string; text: string; files: FileItem[] }[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const camInputRef = useRef<HTMLInputElement>(null);
+  // صورة صفحة من الكتاب: بتتبعت مدمجة في الطلب وبتتشال بعد الرد — مش بتتخزن في R2
+  const [pageExplain, setPageExplain] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -547,6 +553,57 @@ function AiChatPage() {
     }
   };
 
+  // بنصغّر صورة الصفحة قبل ما تتبعت: أسرع على الشبكة، والنص يفضل مقروء
+  async function shrinkPageImage(file: File, max = 1500, quality = 0.85): Promise<string> {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = () => reject(new Error("image-load"));
+        i.src = url;
+      });
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * scale));
+      c.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = c.getContext("2d");
+      if (!ctx) throw new Error("no-ctx");
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", quality);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  // صورة من كاميرا الموبايل: مفيش رفع لـR2 خالص — بتتبعت مع الطلب بس
+  const handleCameraShot = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("دي مش صورة — جرّب تصوّر الصفحة تاني");
+      return;
+    }
+    try {
+      const preview = await shrinkPageImage(file);
+      setAttachedFiles((prev) => [
+        ...prev,
+        {
+          id: Math.random().toString(36).substring(7),
+          name: "صفحة من الكتاب",
+          type: "image",
+          preview,
+          size: file.size,
+        },
+      ]);
+      setPageExplain(true);
+      toast.success("الصورة جاهزة — ابعتها وأنا أشرحها");
+    } catch {
+      toast.error("مش قادر أقرا الصورة — جرّب تصوّر تاني");
+    }
+  };
+
   const handleMediaSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
@@ -767,6 +824,7 @@ function AiChatPage() {
         body: JSON.stringify({
           message: text || "يرجى فحص وشرح المرفقات المرفقة بالتفصيل وبشكل منظم.",
           imagesBase64: files.filter((f) => f.preview).map((f) => f.preview as string),
+          pageExplain: pageExplain && files.some((f) => f.preview),
           fileAttachments: files
             .filter((f) => f.content)
             .map((f) => ({ name: f.name, type: f.type, content: f.content })),
@@ -1102,9 +1160,21 @@ function AiChatPage() {
                     <FormattedMessageContent text={m.text} />
                   </div>
 
-                  <span className="text-[10px] text-muted-foreground block px-1">
-                    {m.time}
-                  </span>
+                  <div className="flex items-center gap-2 px-1">
+                    <span className="text-[10px] text-muted-foreground">{m.time}</span>
+                    {m.sender !== "user" && m.text.trim().length > 350 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          exportDocToPdf("شرح من أبو العريف", [{ lines: m.text.split("\n").filter(Boolean) }])
+                        }
+                        className="flex items-center gap-1 text-[10px] font-bold text-primary"
+                        title="حفظ الرد PDF"
+                      >
+                        <FileDown className="size-3" /> PDF
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
@@ -1201,6 +1271,24 @@ function AiChatPage() {
                 className="hidden"
                 onChange={handleMediaSelect}
               />
+              <input
+                type="file"
+                ref={camInputRef}
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={handleCameraShot}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-10 shrink-0 rounded-xl"
+                onClick={() => camInputRef.current?.click()}
+                title="صوّر صفحة من كتابك"
+              >
+                <Camera className="size-4" />
+              </Button>
               <Button
                 type="button"
                 variant="outline"

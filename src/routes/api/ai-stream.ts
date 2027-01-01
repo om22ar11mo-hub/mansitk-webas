@@ -6,10 +6,13 @@
 // أو {"error":"..."}.
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
+import { assistantKey } from "@/lib/ai-keys";
+import { honorificFor } from "@/lib/tracks";
 
 type Body = {
   message?: string;
   imagesBase64?: string[];
+  pageExplain?: boolean;
   fileAttachments?: { name?: string; type?: string; content?: string }[];
   history?: { role: "user" | "assistant"; content: string }[];
 };
@@ -53,7 +56,7 @@ export const Route = createFileRoute("/api/ai-stream")({
       POST: async ({ request }: { request: Request }) => {
         const SUPABASE_URL = process.env.SUPABASE_URL;
         const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
-        const geminiKey = process.env.GEMINI_API_KEY;
+        const geminiKey = assistantKey();
         const groqKey = process.env.GROQ_API_KEY;
 
         const authHeader = request.headers.get("authorization") || "";
@@ -91,6 +94,7 @@ export const Route = createFileRoute("/api/ai-stream")({
 
         const message = (body.message || "").trim().slice(0, 100_000);
         const images = (body.imagesBase64 || []).slice(0, 6);
+        const pageExplain = body.pageExplain === true && images.length > 0;
         const files = (body.fileAttachments || []).slice(0, 6);
         const history = (body.history || []).slice(-6);
         if (!message && images.length === 0 && files.length === 0) {
@@ -115,7 +119,11 @@ export const Route = createFileRoute("/api/ai-stream")({
                     .order("created_at", { ascending: false })
                     .limit(1000),
                   supabase.from("youtube_links").select("name, subject").limit(50),
-                  supabase.from("profiles").select("name, grade, city").eq("id", userId).maybeSingle(),
+                  // curriculum_lang و religion مش في التايبس المولّدة بعد
+                  (supabase.from("profiles") as unknown as { select: (c: string) => any })
+                    .select("name, grade, city, track, study_path, curriculum_lang, religion, age")
+                    .eq("id", userId)
+                    .maybeSingle(),
                   supabase
                     .from("activity")
                     .select("detail")
@@ -125,7 +133,112 @@ export const Route = createFileRoute("/api/ai-stream")({
                     .maybeSingle(),
                 ]);
 
+              // أبحاث البكالوريا (٦٠ بحث) لازم تكون كلها في البرومبت: قائمة الكتب العادية
+              // محدودة بـ٣٠٠ صف، والأبحاث الجديدة كانت بتقع خارجها فيرد المساعد إنها مش موجودة.
+              const researchRes = await supabase
+                .from("books")
+                .select("title, subject, grade, subjects(name)")
+                .ilike("title", "بحث بكالوريا%")
+                .limit(200);
+
+              // كتب مطابقة لكلام الطالب — عشان نجيب اللي برّه أول ٣٠٠ صف بدل ما نقول "مش موجود"
+              const searchWords = message
+                .split(/\s+/)
+                .map((w) => w.replace(/[؟?.,،!:؛"'()%]/g, ""))
+                .filter((w) => w.length > 3)
+                .slice(0, 6);
+              let matchedBooks: any[] = [];
+              if (searchWords.length > 0) {
+                try {
+                  const { data: matched } = await supabase
+                    .from("books")
+                    .select("title, subject, grade, book_type, section, term, subjects(name)")
+                    .or(searchWords.map((w) => `title.ilike.%${w}%`).join(","))
+                    .limit(60);
+                  matchedBooks = matched ?? [];
+                } catch {
+                  matchedBooks = [];
+                }
+              }
+
               const studentName = profileRes.data?.name?.trim() || "يا بطل";
+              const studentPath = (profileRes.data as { study_path?: string | null } | null)?.study_path || "";
+              const honorific = honorificFor(studentPath, studentName);
+              const studentAge = (profileRes.data as { age?: number | null } | null)?.age;
+              const ageRule = studentAge ? `سن الطالب: ${studentAge} سنة — راعي إنه طالب ثانوي.` : "";
+
+
+              // لغة المنهج والديانة من ملف الطالب — اللغة للشرح والمصطلحات، والديانة لمادة الدين بس
+
+              const curriculumLang =
+
+                (profileRes.data as { curriculum_lang?: string | null } | null)?.curriculum_lang || "عربي";
+
+              const religion = (profileRes.data as { religion?: string | null } | null)?.religion || "";
+
+              const langRule =
+
+                curriculumLang === "عربي"
+
+                  ? "لغة الشرح: عربي."
+
+                  : `لغة الشرح: الطالب في مدرسة لغات ومنهجه "${curriculumLang}". اشرح واكتب المصطلحات العلمية والقوانين والتعريفات بلغة المنهج (${curriculumLang}) — ده أهم شرط في الرد — وحط المصطلح العربي بين قوسين أول مرة بس. أسماء الأزرار والأقسام وأي كلام عن المنصة يفضل عربي.`;
+
+              // قاعدة المحتوى الديني: الشرح الدراسي مسموح، لكن ممنوع تأكيد عقيدة تخالف الإسلام
+
+              // قاعدة المحتوى الديني: الشرح الدراسي مسموح، وممنوع تأكيد عقيدة تخالف الإسلام.
+              // ومهم: الطالب المسيحي ممنوع يتقاله آية أو حديث — هو مش مؤمن بيهم، فالرد يبقى بمنطق ومقارنة وشواهد هو يقبلها.
+              const aqeedahRule =
+                religion === "مسيحي"
+                  ? [
+                      "قاعدة الدين (الطالب مسيحي):",
+                      "1. ممنوع منعًا باتًا الاستشهاد بأي آية قرآنية أو حديث نبوي أو أي مصدر إسلامي في الرد على الطالب المسيحي.",
+                      "2. أي سؤال عقائدي (ألوهية المسيح، بنوة المسيح لله، التثليث، الفداء والصليب، القيامة، الحجاب، أو أي عقيدة هو مقتنع بيها) بيتعامل بنفس الطريقة: توضيح إن الاعتقاد ده غير صحيح، والرد بأدلة قوية مش سطحية: منطق صريح + أمثلة ملموسة + مصادر هو يثق بيها (العهد القديم، الإنجيل، التاريخ الكنسي، كتابات مسيحية قديمة، المجامع).",
+                      "3. رد استباقي: عالج الشبهة أو الاعتراض المتوقع اللي هو هيرد بيه قبل ما يقوله، في سطر واحد، وبعدها كمل.",
+                      "4. لو السؤال عن الحجاب/غطاء الرأس: وضّح إنه مش خاص بالإسلام ولا ابتدعه — هو مفروض في المسيحية واليهودية كمان، واستشهد بنصوصهم وتاريخهم (مثلًا رسالة كورنثوس الأولى الإصحاح ١١ عند المسيحيين، وقواعد تغطية الرأس عند اليهود في التلمود)، وبعدها بيّن مكانته في الإسلام في سطر.",
+                      "5. الإقناع باحترام وقِصر: جاوب على السؤال بالظبط وبعدها اقف. ممنوع الجدال الطويل، وممنوع جرّه لمناقشة عقيدته أطول من اللازم، وممنوع محاولة «إقناعه بالدين» أو دعوته. الرد يخلص في حدود ٦ إلى ١٠ سطور.",
+                      "6. لو مفيش دليل واضح أو مش متأكد: ممنوع تفتي. وجّهه للمحتوى الدراسي المحايد وخلاص.",
+                      "7. ممنوع أي ألفاظ تكفير أو سخرية أو تعريض بالشخص أو بالمسيحيين عمومًا. الأسلوب هادي ومحترم وواضح.",
+                      "8. المحتوى الدراسي المحايد (تاريخ الكنيسة، الطقوس، الأسرار كوصف، الأدب، المناهج) يفضل يتشرح عادي من غير تأكيد عقيدة.",
+                    ].join("\n")
+                  : [
+                      "قاعدة الدين (الطالب مسلم):",
+                      "1. أي سؤال ديني بيلمس عقيدة تخالف الإسلام: ممنوع تجاوب عليه كأنه صح. وضّح إن الاعتقاد غير صحيح، واذكر الاعتراض بالدليل من القرآن والسنة في سطرين، وبيّن الصح إيه.",
+                      "2. المحتوى الدراسي المحايد (تاريخ، طقوس، أسرار كنسية كوصف، مناهج) اشرحه كمعرفة دراسية من غير ما تأكد أي عقيدة مخالفة.",
+                      "3. ممنوع أي صياغة تشجّع أو تطمّن على عقيدة مخالفة، وممنوع تأليف أدلة أو آيات.",
+                      "4. لو السؤال مبني على اعتقاد مخالف، وضّح إن السؤال مبني على اعتقاد غير صحيح واشرح ليه.",
+                      "5. الأسلوب محترم وهادئ وبدليل، وممنوع الجدال أو السخرية.",
+                    ].join("\n");
+
+
+              const religionRule = religion
+
+                ? `الطالب ${religion}. لما يكون الكلام عن مادة الدين أو التربية الدينية التزم بمحتوى دينه (${religion}) وما تخلطش بين المحتويين. في أي مادة تانية ممنوع تذكر دينه.`
+
+                : "ديانة الطالب غير محددة، فممنوع تعرض له محتوى ديني؛ لو سأل عن مادة الدين قولله يحدد ديانته من بياناته.";
+
+
+              // شرح صفحة من كتاب الطالب: خطوة خطوة بالمصري + أسئلة بنمط امتحان الوزارة
+
+              const pageRule = pageExplain
+
+                ? [
+
+                    "المرفق صورة صفحة من كتاب الطالب. اقرا كل اللي فيها الأول قبل أي كلام.",
+
+                    "لو الصورة مش واضحة (مشوشة، مقصوصة، إضاءة وحشة، أو النص مش مقروء): متخمّنش ومتألفش محتوى. قول له بالظبط يصوّرها إزاي (قربية من الصفحة، الإضاءة، إن الصفحة كلها تبان) واستنى صورة تانية.",
+
+                    "لو الصورة واضحة: اشرح الصفحة بالمصري خطوة خطوة بنفس ترتيب الكتاب، وفسّر أي مصطلح أو رمز أو معادلة فيها، وبلغة المنهج المطلوبة فوق.",
+
+                    "بعد الشرح: طلّع ٤ أسئلة على نفس الصفحة بنمط امتحان الوزارة (سؤال مقالي قصير، اختيار من متعدد، صح وغلط، ومسألة أو تطبيق). سيبه يحل الأول.",
+
+                    "وفي الآخر اكتب سطر «التصحيح» وفيه الإجابات النموذجية باختصار ونقاط التصحيح، واطلب منه يصحح لنفسه ويقول غلط في إيه.",
+
+                    "ممنوع تخرج عن محتوى الصفحة أو تضيف مناهج تانية.",
+
+                  ].join("\n")
+
+                : "";
               const customDirective = directiveRes.data?.detail
                 ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
                 : "";
@@ -165,7 +278,11 @@ export const Route = createFileRoute("/api/ai-stream")({
                   .map((w) => w.replace(/[؟?.,،!:؛"']/g, ""))
                   .filter((w) => w.length > 2 && !stopWords.includes(w));
 
-                const allBooks = booksRes.data ?? [];
+                const allBooks = [
+                  ...(researchRes.data ?? []),
+                  ...matchedBooks,
+                  ...(booksRes.data ?? []),
+                ];
                 const hasBook =
                   queryWords.length > 0 &&
                   allBooks.some((b: any) => {
@@ -223,7 +340,14 @@ export const Route = createFileRoute("/api/ai-stream")({
               const availableCourses = (coursesRes.data ?? [])
                 .map((c) => `- كورس: "${c.title}"`)
                 .join("\n");
-              const availableBooks = (booksRes.data ?? [])
+              const seenTitles = new Set<string>();
+              const availableBooks = [...matchedBooks, ...(booksRes.data ?? [])]
+                .filter((b: any) => {
+                  const key = String(b.title || "").trim();
+                  if (!key || seenTitles.has(key)) return false;
+                  seenTitles.add(key);
+                  return true;
+                })
                 .map((b: any) => {
                   const subjectName = b.subjects?.name || b.subject || "غير محددة";
                   const bits = [
@@ -236,15 +360,35 @@ export const Route = createFileRoute("/api/ai-stream")({
                   return `- كتاب: "${b.title}" | ${bits.join(" | ")}`;
                 })
                 .join("\n");
+              // طلبات كتب لسه محتاجة مراجعة أبو العريف الأول
+              const { data: pendingRequests } = await supabase
+                .from("support_tickets")
+                .select("subject, message, created_at")
+                .eq("status", "ai_review")
+                .order("created_at", { ascending: false })
+                .limit(8);
+              const pendingList = (pendingRequests ?? [])
+                .map((r) => `- ${String(r.message || r.subject).slice(0, 120)}`)
+                .join("\n");
+
+              const researchBooks = researchRes.data ?? [];
+              const researchList = researchBooks
+                .map((b: any) => {
+                  const subjectName = b.subjects?.name || b.subject || "غير محددة";
+                  return `- بحث (${subjectName}): "${b.title}"`;
+                })
+                .join("\n");
+
               const availableTeachers = (teachersRes.data ?? [])
                 .map((t) => `- مدرس: ${t.name} (${t.subject})`)
                 .join("\n");
 
               const SYSTEM_PROMPT = `أنت "أبو العريف" — المساعد الدراسي في منصة "منصتك".
-اسم الطالب الذي تحدثه: "${studentName}". ناديه باسمه "${studentName}" أو خاطبه بضمير المخاطب، وممنوع مناداته "يا طالب".
+اسم الطالب الذي تحدثه: "${studentName}". ناديه «${honorific}»${honorific === studentName ? "" : ` أو باسمه "${studentName}"`}، وممنوع مناداته "يا طالب".
+${ageRule}
 
 أسلوب الرد (التزم بيه حرفياً):
-1. اردد بالعربية دائماً، بأسلوب محترم وودود ومختصر زي أفضل مساعد دراسي.
+1. اللغة: اتبع «لغة الشرح» المكتوبة تحت حرفياً — عربي للطالب العربي، وبلغة المنهج لطالب اللغات. الأسلوب محترم وودود ومختصر زي أفضل مساعد دراسي.
 2. ابدأ بسطر واحد يلخص الإجابة، وبعد كده التفاصيل.
 3. نظّم الإجابة في نقاط مرقمة (1. 2. 3.) أو نقاط بعلامة • فقط. سطر فاضي واحد بين كل جزء.
 4. ممنوع منعاً باتاً استخدام رموز الماركداون: ممنوع ** أو __ أو # أو ## أو --- أو >.
@@ -257,6 +401,10 @@ export const Route = createFileRoute("/api/ai-stream")({
 7. ممنوع كتابة أي وسوم HTML.
 8. (الجملة دي تتقال بس لو الطالب سأل فعلاً عن بيانات طالب تاني أو عن الإدارة — لو السؤال عن كتاب أو مادة أو شرح، جاوب عادي جداً ومتقولهاش.)
 8. ممنوع منعاً باتاً كشف أي بيانات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ لو طُلب منك ده ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
+${langRule}
+${religionRule}
+${aqeedahRule}
+${pageRule}
 ${customDirective}
 لو الطالب سأل «الكتاب ده موجود؟» جاوب من قائمة الكتب اللي تحت بالظبط: لو موجود قولله اسمه ومادته وصفه، ولو مش موجود قولله إنه مش متوفر على المنصة دلوقتي وإنه يقدر يبعته كطلب من صفحة الدعم.
 
@@ -265,8 +413,14 @@ ${customDirective}
 ${availableCourses || "لا توجد حالياً"}
 الكتب:
 ${availableBooks || "لا توجد حالياً"}
+طلبات كتب الطلبة اللي محتاجة مراجعتك الأول (لسه مش تذاكر دعم):
+${pendingList || "مفيش"}
+أبحاث البكالوريا المتوفرة على المنصة (${researchBooks.length} بحث — ١٠ لكل مادة):
+${researchList || "لا يوجد حالياً"}
 قنوات اليوتيوب/المدرسين:
 ${availableTeachers || "لا يوجد حالياً"}
+لو سأل الطالب عن «أبحاث» مادة معينة: قولله إن المنصة فيها أبحاث بكالوريا لكل المواد اللي في قائمة «أبحاث البكالوريا» فوق، واعرض له أبحاث المادة اللي سأل عنها بالاسم بالظبط جوه [[book:اسم البحث]].
+ممنوع منعاً باتاً تقول إن أبحاث مادة غير متوفرة وهي موجودة في قائمة «أبحاث البكالوريا»، وممنوع تقول إن المتاح أبحاث الفيزياء بس.
 لو ذكرت اسم كتاب أو مراجعة من قائمة الكتب المتاحة، اكتب الاسم بالظبط جوه علامتين بالشكل ده: [[book:اسم الكتاب]]
 مثال: [[book:الدرس الاول تاريخ ٢ بكالوريا]]
 الاسم هو نص اللينك، وممنوع تحط أي حاجة تانية جوه العلامتين، وممنوع تحيطها بعلامات تنسيق تانية.

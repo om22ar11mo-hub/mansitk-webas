@@ -23,6 +23,9 @@ export const DEVELOPERS = [
 
 export const SUPER_ADMIN_EMAIL = (import.meta.env.VITE_SUPER_ADMIN_EMAIL ?? "om22ar11mo@gmail.com").toLowerCase();
 
+/** رقم صاحب المنصة — الإشراف بيتحدد بالأرقام، وده الرقم اللي مينفعش يتشال. */
+export const SUPER_ADMIN_PHONE = (import.meta.env.VITE_SUPER_ADMIN_PHONE ?? "01552003888").replace(/\D/g, "");
+
 /** رقم واتساب الإدارة لاستقبال طلبات الاستعادة والتواصل السريع (عمر عبدالحكيم). */
 export const SUPPORT_WHATSAPP = "201009610022";
 export const SUPPORT_WHATSAPP_NAME = "عمر عبدالحكيم";
@@ -31,4 +34,13 @@ export const SUPPORT_WHATSAPP_NAME = "عمر عبدالحكيم";
 /** Students sign in with their phone number; we map it to a stable internal email. */
 export function phoneToEmail(phone: string) {
   return `s${phone.replace(/\D/g, "")}@ibda2.app`;
+}
+
+/**
+ * خانة الدخول بتاخد رقم موبايل أو إيميل: لو المستخدم كتب إيميل (فيه @)
+ * بنستخدمه زي ما هو، غير كده بنحوّل الرقم للإيميل الداخلي.
+ */
+export function loginIdentifier(value: string) {
+  const v = value.trim();
+  return v.includes("@") ? v.toLowerCase() : phoneToEmail(v);
 }

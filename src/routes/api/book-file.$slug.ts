@@ -86,7 +86,8 @@ export const Route = createFileRoute("/api/book-file/$slug")({
         }
 
         const wantsDownload = new URL(request.url).searchParams.get("dl") === "1";
-        const filename = (row.file_url.split("/").pop() || "book.pdf").replace(/"/g, "");
+        // اسم الملف اللي المستخدم هيشوفه: عنوان الكتاب، مش اسم التخزين
+        const filename = `${String(row.title ?? "book").replace(/["\\]/g, "").slice(0, 80)}.pdf`;
 
         // بنحوّل الطلب على R2 بلينك موقّع عشر دقايق بدل ما نمرّر البايتات من
         // الـWorker: بيوفّر حدود الطلبات، والـRange بيتعامل معاه R2 نفسه.

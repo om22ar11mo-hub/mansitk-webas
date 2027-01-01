@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SignPrototypesAdmin } from "@/components/SignPrototypesAdmin";
 import {
   Select,
   SelectContent,
@@ -20,7 +21,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  addAdmin,
+  addAdminByPhone,
+  setAdminAccess,
   listAdmins,
   removeAdmin,
   listStudentAccounts,
@@ -30,7 +32,8 @@ import {
   clearChat,
 } from "@/lib/admin.functions";
 import { logActivity } from "@/lib/activity";
-import { GRADES, SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL, bookTypesForGrade } from "@/lib/consts";
+import { startImpersonation } from "@/lib/impersonate.functions";
+import { GRADES, SUPPORT_WHATSAPP, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PHONE, bookTypesForGrade } from "@/lib/consts";
 import { passwordError } from "@/lib/password";
 import { uploadWithProgress, safeFileName } from "@/lib/upload";
 import { buildPreviewPdf } from "@/lib/book-preview";
@@ -49,10 +52,12 @@ import { deletePlatformFile } from "@/lib/api/storage.functions";
 
 import { humanDuration } from "@/lib/page-names";
 import { pageViewStats } from "@/lib/page-views.functions";
-import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip } from "lucide-react";
+import { UploadCloud, Trash2, Eye, Search, PlayCircle, Paperclip, ShieldAlert } from "lucide-react";
 import { TRACKS, trackLabel, tracksForGrade, sectionsForType } from "@/lib/tracks";
 import { AdminQuizzes, AdminDirectMessages, AdminProgress, AdminAiUsage, AdminAiAssistantBox } from "@/components/AdminExtras";
 import { AdminReviews, BooksStats } from "@/components/AdminReviews";
+import { AdminStudentExtra } from "@/components/AdminStudentExtra";
+import { OwnerOverview } from "@/components/OwnerOverview";
 import { AdminBookEvents } from "@/components/AdminBookEvents";
 import {
   adminSendResetLink,
@@ -105,26 +110,91 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: Admin,
 });
 
+/** «غير مصرح» — بتظهر لأي حساب مش أدمن. الصلاحية نفسها بتتحقق على السيرفر. */
+function NotAuthorized() {
+  return (
+    <div className="flex min-h-[70vh] items-center justify-center px-4">
+      <div className="max-w-md rounded-3xl border border-border bg-card p-6 text-center shadow-card">
+        <div className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-destructive/10 text-destructive">
+          <ShieldAlert className="size-6" />
+        </div>
+        <h1 className="text-2xl font-extrabold text-foreground">غير مصرح</h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          الصفحة دي للإدارة بس. لو إنت من فريق الإدارة، اطلب من صاحب المنصة يفعّل صلاحيتك.
+        </p>
+        <a
+          href="/"
+          className="mt-5 inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-extrabold text-primary-foreground"
+        >
+          الرئيسية
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function Admin() {
+  // بوابة صاحب المنصة: السيرفر هو اللي بيتأكد من الرقم (/api/owner/gate)،
+  // وأي حد تاني بيشوف صفحة 404 عادية — مش «ممنوع».
+  const [ownerOk, setOwnerOk] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { ownerGateFetch } = await import("@/lib/owner-gate-client");
+        const r = await ownerGateFetch("/api/owner/gate");
+        if (alive) setOwnerOk(r.owner);
+      } catch {
+        if (alive) setOwnerOk(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (ownerOk === null) return <div className="min-h-[40vh]" />;
+  if (!ownerOk) return <NotAuthorized />;
+  return <AdminInner />;
+}
+
+function AdminInner() {
   const { isAdmin, loading, user, profile } = useAuth();
   const subjectOptions = useQuery({
     queryKey: ["admin", "subjects-for-videos"],
     queryFn: async () => (await supabase.from("subjects").select("id, name").order("name")).data ?? [],
   });
   const navigate = useNavigate();
+
+  // دخول كمستخدم: بناخد لينك لمرة واحدة من السيرفر، وبنحفظ جلسة الأدمن عشان الرجوع
+  async function impersonate(userId: string, studentName: string) {
+    try {
+      const res = await startImpersonation({ data: { userId } });
+      const { data: cur } = await supabase.auth.getSession();
+      if (cur.session) {
+        localStorage.setItem("mansitk-admin-session", JSON.stringify(cur.session));
+        localStorage.setItem("mansitk-impersonated-name", studentName);
+      }
+      const { error } = await supabase.auth.verifyOtp({
+        token_hash: res.tokenHash,
+        type: "magiclink",
+      } as never);
+      if (error) throw error;
+      navigate({ to: "/" });
+    } catch (e) {
+      toast.error(`مش قادر أدخل كمستخدم: ${(e as Error).message}`);
+    }
+  }
   const qc = useQueryClient();
 
-  useEffect(() => {
-    if (!loading && !isAdmin) {
-      toast.error("هذه المنطقة للمشرفين فقط");
-      navigate({ to: "/" });
-    }
-  }, [loading, isAdmin, navigate]);
+  // أي حد مش أدمن بياخد 404 — مفيش تحويل للرئيسية ومفيش أي أثر للوحة
+  const denied = !loading && !isAdmin;
 
   // ---- server functions
   const callListAdmins = useServerFn(listAdmins);
   const callDeletePlatformFile = useServerFn(deletePlatformFile);
-  const callAddAdmin = useServerFn(addAdmin);
+  const callAddAdminByPhone = useServerFn(addAdminByPhone);
+  const callSetAdminAccess = useServerFn(setAdminAccess);
   const callRemoveAdmin = useServerFn(removeAdmin);
   const callListStudents = useServerFn(listStudentAccounts);
   const callSetPassword = useServerFn(setUserPassword);
@@ -225,7 +295,8 @@ function Admin() {
     queryFn: () => callAdminActivity({ data: undefined }),
   });
 
-  const isSuperAdmin = (user?.email ?? "").toLowerCase() === SUPER_ADMIN_EMAIL;
+  // صاحب المنصة بس (رقمه) اللي بيحدد مين يبقى أدمن
+  const isSuperAdmin = String(profile?.phone ?? "").replace(/\D/g, "") === SUPER_ADMIN_PHONE;
   const callClearChat = useServerFn(clearChat);
 
   const bannedWords = useQuery({
@@ -307,6 +378,19 @@ function Admin() {
     },
   });
 
+  // أجزاء الكورسات (الكورس الأول، التاني…) — الفيديو بيتحط جوه جزء
+  const courseParts = useQuery({
+    queryKey: ["admin", "course_parts"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("course_parts")
+        .select("id, course_id, title, position")
+        .order("position");
+      if (error) throw error;
+      return data as { id: string; course_id: string; title: string; position: number }[];
+    },
+  });
+
   const materialsList = useQuery({
     queryKey: ["admin", "materials"],
     enabled: isAdmin,
@@ -375,7 +459,7 @@ function Admin() {
       if (item.kind === "book") {
         const { error } = await supabase.from("books").insert(item.payload as never);
         if (error) throw new Error(error.message);
-        if (user) await logActivity(user.id, "رفع كتاب", String(item.payload.title ?? ""));
+        // سجل «رفع كتاب» بيتكتب من تريجر في الداتابيز (كل مسارات الرفع)
         await announceNewBook(item.payload as { title?: string; subject?: string; grade?: string; material_type?: string });
       }
     });
@@ -489,7 +573,7 @@ function Admin() {
       const { error } = await supabase.from("books").insert(row);
       if (error) throw new Error(error.message);
 
-      await logActivity(user.id, "رفع كتاب", title.trim());
+      // سجل «رفع كتاب» بيتكتب من تريجر في الداتابيز
       await announceNewBook(row as { title?: string; subject?: string; grade?: string; material_type?: string });
       clearDraft(BOOK_DRAFT);
       await clearFileDraft(BOOK_FILE_DRAFT);
@@ -530,6 +614,26 @@ function Admin() {
         () => undefined,
         () => undefined,
       );
+
+    // إشعار التطبيق باسم الكتاب — لو فشل، رفع الكتاب بيكمّل عادي
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      const tk = sess?.session?.access_token;
+      if (tk) {
+        await fetch("/api/push/notify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${tk}` },
+          body: JSON.stringify({
+            title: `تم نزول ${kind} جديد 📚`,
+            body: title.slice(0, 160),
+            kind: "book",
+            url: "/library",
+          }),
+        });
+      }
+    } catch {
+      /* الإشعار اختياري */
+    }
   }
 
   // ---- توليد معاينات الملفات القديمة (٣ صفحات لكل ملف) ----
@@ -624,6 +728,9 @@ function Admin() {
   const [reply, setReply] = useState<Record<string, string>>({});
   const [openStudent, setOpenStudent] = useState<string | null>(null);
   const [newPass, setNewPass] = useState<Record<string, string>>({});
+  // «الحساب ده يخش أدمن؟» — نعم/لأ + باسورد اختياري (أو من غير باسورد)
+  const [adminNoPass, setAdminNoPass] = useState(true);
+  const [adminPass, setAdminPass] = useState<Record<string, string>>({});
 
   // ---- moderators
   const admins = useQuery({
@@ -631,9 +738,10 @@ function Admin() {
     enabled: isAdmin,
     queryFn: () => callListAdmins({ data: undefined }),
   });
-  const [mEmail, setMEmail] = useState("");
+  const [mPhone, setMPhone] = useState("");
   const [mName, setMName] = useState("");
   const [mPass, setMPass] = useState("");
+  const [mNoPass, setMNoPass] = useState(true);
 
   // ---- student search
   const [studentQuery, setStudentQuery] = useState("");
@@ -702,6 +810,8 @@ function Admin() {
   const [vTeacher, setVTeacher] = useState("");
   const [vFile, setVFile] = useState<File | null>(null);
   const [vCourses, setVCourses] = useState<string[]>([]);
+  const [vPart, setVPart] = useState<string>("");
+  const [newPartTitle, setNewPartTitle] = useState("");
   const [vDownload, setVDownload] = useState(false);
   const [vGrade, setVGrade] = useState("none");
   const [vSubject, setVSubject] = useState("none");
@@ -740,12 +850,18 @@ function Admin() {
       if (vCourses.length) {
         const pos = Math.floor(Date.now() / 1000);
         const { error: linkErr } = await supabase.from("course_videos").insert(
-          vCourses.map((cid) => ({ course_id: cid, video_id: inserted.id, position: pos })),
+          vCourses.map((cid) => ({
+            course_id: cid,
+            video_id: inserted.id,
+            position: pos,
+            // الجزء بيتطبق على الكورس الواحد المحدد بس
+            part_id: vCourses.length === 1 && vPart ? vPart : null,
+          })),
         );
         if (linkErr) throw new Error(linkErr.message);
       }
       await logActivity(user?.id, "أضاف فيديو", vTitle.trim());
-      setVTitle(""); setVUrl(""); setVFile(null); setVCourses([]);
+      setVTitle(""); setVUrl(""); setVFile(null); setVCourses([]); setVPart("");
       setVGrade("none"); setVSubject("none"); setVSection("none"); setVTerm("none");
       toast.success("الفيديو اتضاف ✅");
       qc.invalidateQueries({ queryKey: ["admin", "videos"] });
@@ -754,6 +870,28 @@ function Admin() {
     } finally {
       setBusy(false);
       setProgress(null);
+    }
+  }
+
+  // ---- course part
+  async function addCoursePart() {
+    const courseId = vCourses[0];
+    if (!courseId) return toast.error("اختار كورس واحد الأول");
+    if (!newPartTitle.trim()) return toast.error("اكتب اسم الجزء");
+    setBusy(true);
+    try {
+      const position = (courseParts.data ?? []).filter((p) => p.course_id === courseId).length;
+      const { error } = await supabase
+        .from("course_parts")
+        .insert({ course_id: courseId, title: newPartTitle.trim(), position });
+      if (error) throw new Error(error.message);
+      setNewPartTitle("");
+      await courseParts.refetch();
+      toast.success("الجزء اتضاف ✅");
+    } catch (err) {
+      toast.error(errorText(err, "تعذّر إضافة الجزء"));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -875,7 +1013,8 @@ function Admin() {
 
   const onlineCount = (presence.data ?? []).filter((p) => p.isOnline).length;
 
-  if (loading || !isAdmin) return null;
+  // بنستنى لحد ما نعرف مين المستخدم — بعدها الأدمن بس هو اللي يشوف اللوحة
+  if (loading) return null;
 
   const studentRows = (students.data ?? []).filter((s) => !s.isAdmin);
   const openResets = (resets.data ?? []).filter(
@@ -898,9 +1037,14 @@ function Admin() {
   ).sort((a, b) => b[1] - a[1]);
 
 
+  // مش أدمن → «غير مصرح» (مش 404، ومفيش تحويل للرئيسية)
+  if (denied) return <NotAuthorized />;
+
   return (
     <AppShell>
+      <div className="admin-plain">
       <h2 className="mb-3 text-lg font-extrabold">🛡️ لوحة التحكم</h2>
+      <OwnerOverview />
 
       <div className="mb-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
         {[
@@ -948,6 +1092,7 @@ function Admin() {
 </TabsTrigger>
 
             <TabsTrigger value="mods" className="shrink-0 px-3">المشرفون</TabsTrigger>
+            <TabsTrigger value="sign_protos" className="shrink-0 px-3">إشارات الكلمات ✋</TabsTrigger>
           <TabsTrigger value="ai_assistant" className="shrink-0 px-3 bg-purple-600/10 text-purple-700 dark:text-purple-300">مساعد الإدارة الذكي 🧠</TabsTrigger>
 
   <TabsTrigger value="ai_usage" className="shrink-0 px-3">استخدام الـ AI 🤖</TabsTrigger>
@@ -1195,6 +1340,10 @@ function Admin() {
           <AdminReviews />
         </TabsContent>
 
+        <TabsContent value="sign_protos" className="space-y-4">
+          <SignPrototypesAdmin />
+        </TabsContent>
+
         <TabsContent value="students" className="space-y-2">
           <div className="relative">
             <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -1240,6 +1389,7 @@ function Admin() {
                     <div>
                       <p className="font-bold">
                         {s.name} {s.banned && <span className="text-xs text-destructive">(معلَّق)</span>}
+                        {s.isAdmin && <span className="mr-1 text-xs text-primary">(أدمن)</span>}
                       </p>
                       <p className="text-xs text-muted-foreground" dir="ltr">
                         {s.phone}
@@ -1247,6 +1397,13 @@ function Admin() {
                       <p className="text-xs text-muted-foreground">
                         {s.grade} • انضم {new Date(s.created_at).toLocaleDateString("ar-EG")}
                       </p>
+                      <button
+                        type="button"
+                        onClick={() => void impersonate(s.id, s.name)}
+                        className="mt-1 text-[11px] font-extrabold text-primary underline"
+                      >
+                        👁️ دخول كمستخدم
+                      </button>
                       <p className="text-xs text-muted-foreground">
                         📘 {trackLabel(s.track, s.study_path, s.elective)}
                       </p>
@@ -1305,6 +1462,7 @@ function Admin() {
                     <p className="text-muted-foreground" dir="ltr">
                       ID: {s.id.slice(0, 8)}
                     </p>
+                    <AdminStudentExtra userId={s.id} />
 
                     <div className="space-y-2 rounded-lg bg-card p-2">
                       <p className="font-bold">🔑 تعيين كلمة مرور جديدة</p>
@@ -1353,6 +1511,95 @@ function Admin() {
                         </Button>
                       </div>
                     </div>
+
+                    {isSuperAdmin && (
+                      <div className="space-y-2 rounded-lg bg-card p-2">
+                        <p className="font-bold">🛡️ الحساب ده يخش أدمن؟</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          لو «نعم» الحساب ده هيشوف لوحة الإدارة ويقدر يعدّل. الإشراف للحسابات المسجّلة برقم موبايل بس.
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            size="sm"
+                            variant={s.isAdmin ? "default" : "secondary"}
+                            disabled={busy || !s.phone}
+                            onClick={async () => {
+                              const pw = (adminPass[s.id] ?? "").trim();
+                              if (!adminNoPass && s.isAdmin) {
+                                const pwErr = passwordError(pw);
+                                if (pwErr) return toast.error(pwErr);
+                              }
+                              if (!adminNoPass && !s.isAdmin) {
+                                const pwErr = passwordError(pw);
+                                if (pwErr) return toast.error(pwErr);
+                              }
+                              setBusy(true);
+                              try {
+                                await callSetAdminAccess({
+                                  data: {
+                                    userId: s.id,
+                                    isAdmin: true,
+                                    password: adminNoPass ? undefined : pw,
+                                  },
+                                });
+                                await logActivity(user?.id, "تفعيل الإشراف", `${s.name} — ${s.phone}`);
+                                toast.success("تمام، الحساب ده بقى أدمن ✅");
+                                students.refetch();
+                                admins.refetch();
+                              } catch (err) {
+                                toast.error(errorText(err, "تعذّر التعديل"), { duration: 8000 });
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                          >
+                            نعم
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={!s.isAdmin ? "default" : "secondary"}
+                            disabled={busy || !s.isAdmin}
+                            onClick={async () => {
+                              setBusy(true);
+                              try {
+                                await callSetAdminAccess({ data: { userId: s.id, isAdmin: false } });
+                                await logActivity(user?.id, "إلغاء الإشراف", `${s.name} — ${s.phone}`);
+                                toast.success("تم إلغاء الإشراف");
+                                students.refetch();
+                                admins.refetch();
+                              } catch (err) {
+                                toast.error(errorText(err, "تعذّر التعديل"), { duration: 8000 });
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                          >
+                            لأ
+                          </Button>
+                        </div>
+                        {!s.isAdmin && (
+                          <>
+                            <label className="flex items-center gap-2 text-xs font-semibold">
+                              <input
+                                type="checkbox"
+                                checked={adminNoPass}
+                                onChange={(e) => setAdminNoPass(e.target.checked)}
+                                className="size-4 accent-primary"
+                              />
+                              من غير باسورد — باسورده الحالي يفضل زي ما هو
+                            </label>
+                            {!adminNoPass && (
+                              <PasswordInput
+                                value={adminPass[s.id] ?? ""}
+                                onChange={(v) => setAdminPass((p) => ({ ...p, [s.id]: v }))}
+                                placeholder="باسورد الأدمن"
+                                showRules
+                              />
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
 
                     <p className="font-bold">📊 نشاط الطالب</p>
                     {(studentActivity.data ?? []).length === 0 ? (
@@ -1642,6 +1889,26 @@ function Admin() {
                     image_url: imageUrl,
                   });
                   if (error) throw new Error(error.message);
+                  // إشعار التطبيق — مش بيوقف النشر لو فشل
+                  void (async () => {
+                    try {
+                      const { data: sess } = await supabase.auth.getSession();
+                      const tk = sess?.session?.access_token;
+                      if (!tk) return;
+                      await fetch("/api/push/notify", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", Authorization: `Bearer ${tk}` },
+                        body: JSON.stringify({
+                          title: "إعلان جديد على منصتك 📢",
+                          body: aTitle.trim().slice(0, 160),
+                          kind: "announcement",
+                          url: "/announcements",
+                        }),
+                      });
+                    } catch {
+                      /* الإشعار اختياري */
+                    }
+                  })();
                   setATitle("");
                   setAContent("");
                   setAImage(null);
@@ -1923,6 +2190,41 @@ function Admin() {
                 </div>
               )}
             </div>
+            {vCourses.length === 1 && (
+              <div className="rounded-xl bg-surface p-3">
+                <p className="mb-2 text-xs font-bold text-muted-foreground">
+                  الجزء اللي الفيديو يتحط فيه (اختياري)
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Select value={vPart || "none"} onValueChange={(v) => setVPart(v === "none" ? "" : v)}>
+                    <SelectTrigger className="h-10 sm:flex-1">
+                      <SelectValue placeholder="من غير جزء" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">من غير جزء</SelectItem>
+                      {(courseParts.data ?? [])
+                        .filter((p) => p.course_id === vCourses[0])
+                        .map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.title}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  <div className="flex gap-2">
+                    <Input
+                      className="h-10 flex-1"
+                      placeholder="اسم جزء جديد"
+                      value={newPartTitle}
+                      onChange={(e) => setNewPartTitle(e.target.value)}
+                    />
+                    <Button type="button" variant="secondary" className="h-10 shrink-0" onClick={addCoursePart} disabled={busy}>
+                      ضيف
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
             <label className="flex items-center gap-2 rounded-xl bg-surface p-3 text-sm font-bold">
               <input type="checkbox" className="size-4" checked={vDownload} onChange={(e) => setVDownload(e.target.checked)} />
               اسمح للطلاب بتنزيل الفيديو (لو مش متعلّم يبقى محمي 🔒)
@@ -2024,43 +2326,58 @@ function Admin() {
 
         {/* MODERATORS */}
         <TabsContent value="mods" className="space-y-4">
+          {isSuperAdmin && (
           <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card">
-            <h3 className="font-extrabold">🛡️ إضافة مشرف جديد</h3>
+            <h3 className="font-extrabold">🛡️ إضافة مشرف بالرقم</h3>
             <p className="text-xs text-muted-foreground">
-              لو الحساب موجود بالفعل هيتحوّل لمشرف، ولو مش موجود هيتعمل له حساب جديد بالبيانات دي.
+              الإشراف بالأرقام بس: اكتب رقم الموبايل. لو الحساب موجود هيتحوّل لمشرف، ولو مش موجود هنعمله حساب جديد.
             </p>
-            <Input placeholder="اسم المشرف" value={mName} onChange={(e) => setMName(e.target.value)} />
+            <Input placeholder="اسم المشرف (اختياري)" value={mName} onChange={(e) => setMName(e.target.value)} />
             <Input
-              type="email"
               dir="ltr"
-              placeholder="البريد الإلكتروني"
-              value={mEmail}
-              onChange={(e) => setMEmail(e.target.value)}
+              inputMode="numeric"
+              placeholder="01xxxxxxxxx"
+              value={mPhone}
+              onChange={(e) => setMPhone(e.target.value.replace(/\D/g, "").slice(0, 11))}
             />
-            <PasswordInput
-              value={mPass}
-              onChange={setMPass}
-              placeholder="كلمة المرور"
-              showRules
-            />
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input
+                type="checkbox"
+                checked={mNoPass}
+                onChange={(e) => setMNoPass(e.target.checked)}
+                className="size-4 accent-primary"
+              />
+              من غير باسورد — لو الحساب موجود، باسورده الحالي يفضل زي ما هو
+            </label>
+            {!mNoPass && (
+              <PasswordInput value={mPass} onChange={setMPass} placeholder="باسورد الأدمن" showRules />
+            )}
             <Button
               className="w-full"
               disabled={busy}
               onClick={async () => {
-                if (!mName.trim() || !mEmail.trim()) return toast.error("كل الحقول مطلوبة");
-                const pwErr = passwordError(mPass);
-                if (pwErr) return toast.error(pwErr);
+                if (!/^01\d{9}$/.test(mPhone)) return toast.error("اكتب رقم موبايل صح (11 رقم يبدأ بـ 01)");
+                if (!mNoPass) {
+                  const pwErr = passwordError(mPass);
+                  if (pwErr) return toast.error(pwErr);
+                }
 
                 setBusy(true);
                 try {
-                  await callAddAdmin({
-                    data: { name: mName.trim(), email: mEmail.trim(), password: mPass },
+                  await callAddAdminByPhone({
+                    data: {
+                      phone: mPhone,
+                      name: mName.trim() || undefined,
+                      password: mNoPass ? undefined : mPass,
+                    },
                   });
+                  await logActivity(user?.id, "إضافة مشرف", mPhone);
                   setMName("");
-                  setMEmail("");
+                  setMPhone("");
                   setMPass("");
                   toast.success("تمت إضافة المشرف ✅");
                   admins.refetch();
+                  students.refetch();
                 } catch (e) {
                   toast.error(errorText(e, "تعذّرت إضافة المشرف"), { duration: 8000 });
                 } finally {
@@ -2071,10 +2388,11 @@ function Admin() {
               إضافة مشرف
             </Button>
           </div>
+          )}
 
           <div className="space-y-2">
             {(admins.data ?? []).map((a) => {
-              const isBoss = a.email.toLowerCase() === SUPER_ADMIN_EMAIL;
+              const isBoss = a.isOwner;
               if (isBoss)
                 return (
                   <div key={a.id} className="relative overflow-hidden rounded-2xl border-2 border-primary bg-gradient-to-l from-primary/25 via-card to-card p-4 shadow-card">
@@ -2098,10 +2416,10 @@ function Admin() {
                 <div>
                   <p className="font-bold">{a.name}</p>
                   <p className="text-xs text-muted-foreground" dir="ltr">
-                    {a.email}
+                    {a.phone || "من غير رقم"}
                   </p>
                 </div>
-                {a.id !== user?.id && (
+                {isSuperAdmin && a.id !== user?.id && (
                   <Button
                     size="sm"
                     variant="destructive"
@@ -2512,6 +2830,7 @@ function Admin() {
         </TabsContent>
       </Tabs>
 
+      </div>
     </AppShell>
   );
 }

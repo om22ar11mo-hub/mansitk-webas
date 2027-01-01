@@ -46,3 +46,26 @@ export const myDownloadedBookCount = createServerFn({ method: "POST" })
     if (error) return { ok: false as const, count: 0 };
     return { ok: true as const, count: new Set((data ?? []).map((r) => r.book_id)).size };
   });
+
+/** الكتب اللي الطالب حمّلها على جهاز تاني (مش على الجهاز ده) — بالأسماء عشان يعرضها ويختار. */
+export const myDownloadedBooks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: events, error } = await supabaseAdmin
+      .from("book_events")
+      .select("book_id")
+      .eq("user_id", context.userId)
+      .eq("event_type", "download")
+      .order("created_at", { ascending: false })
+      .limit(300);
+    if (error) return { ok: false as const, books: [] };
+    const ids = [...new Set((events ?? []).map((r) => r.book_id).filter(Boolean))] as string[];
+    if (ids.length === 0) return { ok: true as const, books: [] };
+    const { data: rows, error: bookErr } = await supabaseAdmin
+      .from("books")
+      .select("id, title, subject, file_url, pages")
+      .in("id", ids.slice(0, 100));
+    if (bookErr) return { ok: false as const, books: [] };
+    return { ok: true as const, books: rows ?? [] };
+  });

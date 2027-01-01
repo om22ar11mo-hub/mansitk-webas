@@ -3,6 +3,29 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { phoneToEmail } from "@/lib/consts";
 
+/** إيميل الحساب الحقيقي اللي مالك الرقم — عشان اللينك يروح للحساب الصح.
+ *  لو الرقم مش مربوط بحساب بنرجع لإيميل الرقم. */
+export async function resolveAccountEmail(phone: string): Promise<string> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const clean = String(phone || "").replace(/\D/g, "");
+  try {
+    const { data: prof } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("phone", clean)
+      .limit(1)
+      .maybeSingle();
+    if (prof?.id) {
+      const { data: u } = await supabaseAdmin.auth.admin.getUserById(prof.id as string);
+      const real = (u?.user?.email ?? "").trim();
+      if (real) return real;
+    }
+  } catch {
+    /* fallback below */
+  }
+  return phoneToEmail(clean);
+}
+
 const SITE = "https://www.mansitk.workers.dev";
 /** أي طلب أقدم من كده بيتقفل تلقائيًا ومبيتبعتش. */
 const EXPIRY_DAYS = 7;
@@ -53,11 +76,73 @@ export const createResetRequest = createServerFn({ method: "POST" })
       name: data.name,
       phone,
       note: data.note?.trim() || null,
-      email: phoneToEmail(phone),
+      email: await resolveAccountEmail(phone),
       status: "pending",
     });
     if (error) return { ok: false as const, error: error.message };
     return { ok: true as const };
+  });
+
+const requestByEmailSchema = z.object({
+  phone: z.string().trim().min(8).max(20),
+  email: z.string().trim().email().max(120),
+});
+
+/** نورمّل الرقم لنفس صيغة التخزين: 11 رقم محلي. */
+function normalizePhone(raw: string) {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("20") && d.length >= 12) d = d.slice(2);
+  if (d.length === 10 && d.startsWith("1")) d = "0" + d;
+  return d;
+}
+
+/**
+ * الخطوة التانية في «نسيت كلمة السر»: بعد ما نتأكد إن الرقم مسجل، بناخد الإيميل
+ * اللي المستخدم كتبه ونحفظه مع الطلب. اللينك بيتولّد على السيرفر (cron) وبيتبعت
+ * على الإيميل ده — مش بيظهر في المتصفح.
+ */
+export const requestResetByEmail = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => requestByEmailSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const phone = normalizePhone(data.phone);
+    const email = data.email.trim().toLowerCase();
+    const { data: profile, error: pErr } = await supabaseAdmin
+      .from("profiles")
+      .select("id, name")
+      .eq("phone", phone)
+      .limit(1)
+      .maybeSingle();
+    if (pErr) return { ok: false as const, error: "LOOKUP_FAILED" };
+    if (!profile?.id) return { ok: false as const, error: "PHONE_NOT_REGISTERED" };
+
+    await expireOldResetRequests();
+    const { data: active } = await supabaseAdmin
+      .from("password_reset_requests")
+      .select("id")
+      .eq("phone", phone)
+      .in("status", ACTIVE_STATUSES as unknown as string[])
+      .limit(1)
+      .maybeSingle();
+    if (active?.id) {
+      const { error } = await supabaseAdmin
+        .from("password_reset_requests")
+        .update({ notify_email: email })
+        .eq("id", active.id);
+      if (error) return { ok: false as const, error: error.message };
+      return { ok: true as const, reused: true };
+    }
+
+    const { error } = await supabaseAdmin.from("password_reset_requests").insert({
+      name: (profile.name as string | null) || "طالب",
+      phone,
+      email: await resolveAccountEmail(phone),
+      notify_email: email,
+      status: "pending",
+    });
+    if (error) return { ok: false as const, error: error.message };
+    return { ok: true as const, reused: false };
   });
 
 /** الـcron بينادي الدالة دي: بيولّد اللينكات للطلبات المعلّقة. */
@@ -309,7 +394,7 @@ export const adminResetWhatsAppUrl = createServerFn({ method: "POST" })
     }
     const text =
       "أهلاً 👋 ده لينك استرجاع كلمة السر بتاعك على منصة منصتك. " +
-      `اللينك صالح ٢٤ ساعة:\n${row.recovery_link}`;
+      `اللينك صالح لفترة محدودة — استخدمه على طول:\n${row.recovery_link}`;
     return {
       ok: true as const,
       url: `https://wa.me/${digits}?text=${encodeURIComponent(text)}`,

@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, ChevronLeft, ExternalLink, FileText, PlayCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { AppShell, EmptyState, SectionTitle } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { MaterialLink } from "@/components/MaterialLink";
@@ -26,17 +27,25 @@ function TeacherDetail() {
   const page = useQuery({
     queryKey: ["teacher", teacherId],
     queryFn: async () => {
-      const [teacherResult, coursesResult, videosResult, materialsResult] = await Promise.all([
+      const [teacherResult, coursesResult, videosResult, materialsResult, courseLessons] = await Promise.all([
         supabase.from("youtube_links").select("*").eq("id", teacherId).maybeSingle(),
         supabase.from("courses").select("*").eq("teacher_id", teacherId).order("position"),
         supabase.from("videos").select("*").eq("teacher_id", teacherId).order("created_at"),
         supabase.from("materials").select("*").eq("teacher_id", teacherId).is("course_id", null).order("created_at"),
+        fetchAllRows<{ video_id: string }>(() => supabase.from("course_videos").select("video_id")),
       ]);
       if (teacherResult.error || !teacherResult.data) throw notFound();
       if (coursesResult.error) throw coursesResult.error;
       if (videosResult.error) throw videosResult.error;
       if (materialsResult.error) throw materialsResult.error;
-      return { teacher: teacherResult.data, courses: coursesResult.data, videos: videosResult.data, materials: materialsResult.data };
+      // دروس الكورسات بتظهر جوه صفحة الكورس، مش في قائمة فيديوهات المدرس
+      const lessonIds = new Set((courseLessons ?? []).map((row) => row.video_id));
+      return {
+        teacher: teacherResult.data,
+        courses: coursesResult.data,
+        videos: (videosResult.data ?? []).filter((v) => !lessonIds.has(v.id)),
+        materials: materialsResult.data,
+      };
     },
   });
 

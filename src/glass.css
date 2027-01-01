@@ -1,0 +1,323 @@
+/* ============================================================
+   نظام تصميم الزجاج (Glass) — مكان واحد لكل التوكنز
+   أي صفحة عايزة تدخل اللغة الجديدة بتاخد class="glass-scope"
+   ============================================================ */
+:root {
+  /* السطح الزجاجي */
+  --glass-radius: 22px;
+  --glass-blur: 20px;
+
+  /* الافتراضي هنا = الوضع الغامق (الموقع بيحط .light للغامق) */
+  --glass-fill: rgba(255, 255, 255, 0.11);
+  --glass-fill-strong: rgba(255, 255, 255, 0.17);
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --glass-shadow: 0 22px 44px -26px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-ink: #f8f1e5;
+  --glass-ink-soft: rgba(248, 241, 229, 0.86);
+
+  /* أسطح الكروت: واضحة ومقروءة، من غير بلور (البلور للهيدر والشريط والهيرو بس) */
+  --surface-fill: rgba(255, 255, 255, 0.085);
+  --surface-border: rgba(255, 255, 255, 0.16);
+  --surface-shadow: 0 16px 32px -22px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  /* الحركة */
+  /* الحركة: نص المدة، ومن غير أرتداد — الموقع يبان سريع وهادي */
+  --ease-spring: cubic-bezier(0.34, 1.2, 0.64, 1);
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur-press: 70ms;
+  --dur-expand: 150ms;
+  --dur-cross: 420ms; /* التبديل بين الفاتح والغامق — ده جزء من التصميم نفسه */
+}
+
+/* الوضع الفاتح (الكلاس اللي بيستخدمه الموقع للفاتح هو .dark) */
+html.dark {
+  --glass-fill: rgba(255, 255, 255, 0.74);
+  --glass-fill-strong: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.92);
+  --glass-shadow: 0 24px 46px -24px rgba(42, 32, 24, 0.38), 0 2px 6px rgba(42, 32, 24, 0.1),
+    inset 0 1px 0 #fff;
+  --glass-ink: #2a2018;
+  --glass-ink-soft: rgba(42, 32, 24, 0.72);
+
+  --surface-fill: rgba(255, 255, 255, 0.86);
+  --surface-border: rgba(42, 32, 24, 0.1);
+  --surface-shadow: 0 18px 34px -18px rgba(42, 32, 24, 0.34), 0 2px 5px rgba(42, 32, 24, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* السطح نفسه */
+.glass,
+.glass-scope .glass-surface {
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  box-shadow: var(--glass-shadow);
+  color: var(--glass-ink);
+}
+
+.glass-strong {
+  background: var(--glass-fill-strong);
+}
+
+/* ضغط على أي عنصر تحكم */
+.glass-press {
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out);
+  will-change: transform;
+}
+.glass-press:active {
+  transform: scale(0.985);
+}
+
+/* فتح/قفل (expand/collapse) بحركة سبرينج */
+.glass-expand {
+  transition:
+    max-height var(--dur-expand) var(--ease-out),
+    opacity var(--dur-expand) var(--ease-out);
+}
+
+/* ============================================================
+   الخلفية: اللون المشبع على حواف الشاشة، وهادية في النص ورا المحتوى
+   ============================================================ */
+.glass-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    /* وسط هادي ورا النصوص */
+    radial-gradient(66% 46% at 50% 38%, rgba(255, 251, 243, 0.96) 0%, rgba(255, 251, 243, 0) 72%),
+    /* تيل مشبع من فوق يمين */
+    radial-gradient(92% 66% at 104% -8%, #155e63 0%, rgba(21, 94, 99, 0) 58%),
+    /* طوبي مشبع من تحت شمال */
+    radial-gradient(88% 62% at -6% 106%, #a63d22 0%, rgba(166, 61, 34, 0) 60%),
+    /* قاعدة كريمي أعمق شوية عشان الأبيض يبان */
+    linear-gradient(180deg, #f2e4cd 0%, #eddfc6 100%);
+  transition: background var(--dur-cross) var(--ease-out);
+}
+html.light .glass-backdrop {
+  background:
+    radial-gradient(66% 46% at 50% 38%, rgba(10, 24, 25, 0.96) 0%, rgba(10, 24, 25, 0) 72%),
+    radial-gradient(92% 66% at 104% -8%, #2f8d88 0%, rgba(47, 141, 136, 0) 58%),
+    radial-gradient(88% 62% at -6% 106%, #c1522f 0%, rgba(193, 82, 47, 0) 60%),
+    linear-gradient(180deg, #08161a 0%, #0d2124 100%);
+}
+.glass-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  transition: opacity var(--dur-cross) var(--ease-out);
+}
+.glass-blob-a {
+  width: 58vmax;
+  height: 58vmax;
+  top: -26vmax;
+  right: -20vmax;
+  background: radial-gradient(circle at 45% 45%, rgba(21, 94, 99, 0.75), transparent 70%);
+  opacity: 0.6;
+}
+.glass-blob-b {
+  width: 50vmax;
+  height: 50vmax;
+  bottom: -22vmax;
+  left: -18vmax;
+  background: radial-gradient(circle at 55% 55%, rgba(166, 61, 34, 0.65), transparent 70%);
+  opacity: 0.55;
+}
+/* مفيش بقعة كريمي في النص — بتعمل طين فوق المحتوى */
+.glass-blob-c {
+  display: none;
+}
+html.light .glass-blob-a {
+  opacity: 0.55;
+}
+html.light .glass-blob-b {
+  opacity: 0.45;
+}
+
+/* ============================================================
+   تحت التصميم الجديد: الخلفية تبان من ورا المحتوى
+   ============================================================ */
+html[data-design="g4"] body,
+html[data-design="g4"].light body,
+html[data-design="g4"].dark body {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* الكروت: سطح فاتح واضح بحد ١px وظل حقيقي — من غير بلور (أخف وأحدّ) */
+html[data-design="g4"] .g4-card,
+html[data-design="g4"] .bg-card {
+  background: var(--surface-fill) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 1px solid var(--surface-border);
+  box-shadow: var(--surface-shadow) !important;
+  border-radius: var(--glass-radius);
+  color: var(--glass-ink);
+}
+
+/* الهيرو: السطح الزجاجي الملوّن الوحيد في المحتوى */
+html[data-design="g4"] .g4-hero {
+  background: linear-gradient(160deg, rgba(37, 99, 101, 0.92) 0%, rgba(22, 66, 68, 0.95) 70%) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: var(--glass-shadow) !important;
+  border-radius: var(--glass-radius);
+}
+
+/* الهيدر والشريط السفلي: زجاج حقيقي (اتنين بس على الشاشة) */
+html[data-design="g4"] header.bg-header-gradient {
+  background: rgba(25, 74, 76, 0.62) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+html.light[data-design="g4"] header.bg-header-gradient {
+  background: rgba(18, 44, 45, 0.55) !important;
+}
+
+/* في الغامق: النصوص اللي كانت مكتوبة بلون ثابت تتقلب فاتحة */
+html.light[data-design="g4"] .text-\[\#2a2018\],
+html.light[data-design="g4"] .text-\[\#4a3626\] {
+  color: #f8f1e5 !important;
+}
+html.light[data-design="g4"] .text-\[\#8b7a68\],
+html.light[data-design="g4"] .text-\[\#6b5a4b\] {
+  color: #c3b6a3 !important;
+}
+html.light[data-design="g4"] .text-\[\#a63d22\],
+html.light[data-design="g4"] .text-\[\#1d5557\] {
+  color: #f0a58c !important;
+}
+html[data-design="g4"].light .bg-\[\#fbf4e8\],
+html[data-design="g4"] .bg-\[\#fbf4e8\] {
+  background-color: var(--surface-fill) !important;
+}
+html[data-design="g4"].light .bg-\[\#e8ddc9\],
+html[data-design="g4"] .bg-\[\#e8ddc9\] {
+  background-color: var(--surface-fill) !important;
+}
+html.light[data-design="g4"] .g4-body,
+html.light[data-design="g4"] .g4-small {
+  color: var(--glass-ink-soft);
+}
+html.light[data-design="g4"] .g4-title,
+html.light[data-design="g4"] .g4 h1,
+html.light[data-design="g4"] .g4 h2 {
+  color: var(--glass-ink);
+}
+
+/* لوحة الإدارة: زجاج بس من غير أي حركة */
+.admin-plain,
+.admin-plain * {
+  animation: none !important;
+  transition: none !important;
+}
+.admin-plain table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.admin-plain thead th {
+  text-align: right;
+  font-weight: 700;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--glass-border);
+  white-space: nowrap;
+}
+.admin-plain tbody td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--glass-border);
+  vertical-align: top;
+}
+.admin-plain tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* شريط إشعار رفيع بدل الكارت الكبير اللي كان بيغطي أول الشاشة */
+.g4-notice-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border-radius: 999px;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-fill);
+  box-shadow: var(--surface-shadow);
+  padding: 6px 10px;
+  color: var(--glass-ink);
+  text-align: right;
+}
+.g4-notice-strip .g4-notice-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(29, 85, 87, 0.14);
+  color: var(--g4-teal, #1d5557);
+  flex: 0 0 auto;
+}
+html.light .g4-notice-strip .g4-notice-icon {
+  background: rgba(29, 85, 87, 0.3);
+  color: #bfe3df;
+}
+
+/* ============================================================
+   تصفية الخلفيات الكريمية القديمة: الـwrapper بتاع g4 والكروت اللي
+   فيها ألوان ثابتة — عشان الخلفية تبان في الوضعين
+   ============================================================ */
+html[data-design="g4"] .g4 {
+  background: transparent !important;
+}
+
+/* مفيش ظهور متحرك للصفحة عند التنقّل — التنقّل نفسه هو الإشارة */
+html[data-design="g4"] .mtk-route-in {
+  animation: none !important;
+}
+
+/* احترام إعداد تقليل الحركة في الجهاز */
+@media (prefers-reduced-motion: reduce) {
+  html[data-design="g4"] *,
+  html[data-design="g4"] *::before,
+  html[data-design="g4"] *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+  html[data-design="g4"] .glass-backdrop {
+    transition: none !important;
+  }
+}
+
+/* ذكر اليوم وكل سطح كريمي مكتوب بلون ثابت */
+html[data-design="g4"].light .bg-\[\#fbf7ee\],
+html[data-design="g4"].light .border-\[\#e3d8c3\] {
+  background-color: rgba(20, 46, 47, 0.72) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+html[data-design="g4"].light .bg-white {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  color: #f3e9da !important;
+}
+
+/* ذكر اليوم في الفاتح: نفس سطح الكروت */
+html[data-design="g4"].dark .bg-\[\#fbf7ee\],
+html[data-design="g4"].dark .border-\[\#e3d8c3\] {
+  background-color: var(--surface-fill) !important;
+  border-color: rgba(42, 32, 24, 0.1) !important;
+}
+
+/* الشرائح وزرارات الشبح في الغامق */
+html[data-design="g4"].light .g4-chip,
+html[data-design="g4"].light .g4-btn--ghost {
+  background: var(--surface-fill) !important;
+  color: var(--glass-ink) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18) !important;
+}

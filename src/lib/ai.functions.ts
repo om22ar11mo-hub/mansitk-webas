@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assistantKey } from "@/lib/ai-keys";
+import { honorificFor } from "@/lib/tracks";
 
 export const askAiAssistant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -35,7 +37,7 @@ export const askAiAssistant = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    const geminiKey = process.env["GEMINI_API_KEY"];
+    const geminiKey = assistantKey();
     const groqKey = process.env["GROQ_API_KEY"];
 
     const message = data.message.trim();
@@ -47,7 +49,11 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       supabase.from("courses").select("title, description").limit(50),
       supabase.from("books").select("title, subject").order("created_at", { ascending: false }).limit(1000),
       supabase.from("youtube_links").select("name, subject").limit(50),
-      supabase.from("profiles").select("name, phone, grade, city").eq("id", userId).maybeSingle(),
+      // curriculum_lang و religion لسه مش في التايبس المولّدة، فبنقراهم من غير تايب
+      (supabase.from("profiles") as unknown as { select: (c: string) => any })
+        .select("name, phone, grade, city, track, study_path, curriculum_lang, religion, age")
+        .eq("id", userId)
+        .maybeSingle(),
       supabase
         .from("activity")
         .select("detail")
@@ -57,7 +63,56 @@ export const askAiAssistant = createServerFn({ method: "POST" })
         .maybeSingle(),
     ]);
 
+    // أبحاث البكالوريا كلها لازم تبقى في البرومبت — قائمة الكتب محدودة بـ١٠٠ صف
+    const { data: researchData } = await supabase
+      .from("books")
+      .select("title, subject")
+      .ilike("title", "بحث بكالوريا%")
+      .limit(200);
+    const researchBooks = researchData ?? [];
+
     const studentName = profileRes.data?.name?.trim() || "يا بطل";
+    // اللقب حسب المسار: «دكتور» للطب وعلوم الحياة، «مهندس» للهندسة وعلوم الحاسب، غير كده الاسم.
+    const studentPath = (profileRes.data as { study_path?: string | null } | null)?.study_path || "";
+    const honorific = honorificFor(studentPath, studentName);
+    const studentAge = (profileRes.data as { age?: number | null } | null)?.age;
+    const ageRule = studentAge ? `سن الطالب: ${studentAge} سنة — راعي إنه طالب ثانوي.` : "";
+    // لغة المنهج: طالب اللغات بياخد الشرح والمصطلحات والقوانين بلغة منهجه، والواجهة عربي.
+    const curriculumLang =
+      (profileRes.data as { curriculum_lang?: string | null } | null)?.curriculum_lang || "عربي";
+    // الديانة بتتفلتر بيها مادة الدين بس. لو مش محددة، مفيش محتوى ديني.
+    const religion = (profileRes.data as { religion?: string | null } | null)?.religion || "";
+    const langRule =
+      curriculumLang === "عربي"
+        ? `لغة الشرح: عربي زي ما هو مكتوب فوق (الواجهة والأزرار عربي دايمًا).`
+        : `لغة الشرح: الطالب في مدرسة لغات ومنهجه "${curriculumLang}". اشرح واكتب المصطلحات العلمية والقوانين والتعريفات بلغة المنهج (${curriculumLang})، وحط جانبها المصطلح العربي بين قوسين أول مرة بس. أسماء الأزرار والأقسام وأي كلام عن المنصة يفضل عربي.`;
+    // قاعدة المحتوى الديني: الشرح الدراسي مسموح، وممنوع تأكيد عقيدة تخالف الإسلام.
+    // ومهم: الطالب المسيحي ممنوع يتقاله آية أو حديث — هو مش مؤمن بيهم، فالرد يبقى بمنطق ومقارنة وشواهد هو يقبلها.
+    const aqeedahRule =
+      religion === "مسيحي"
+        ? [
+            "قاعدة الدين (الطالب مسيحي):",
+            "1. ممنوع منعًا باتًا الاستشهاد بأي آية قرآنية أو حديث نبوي أو أي مصدر إسلامي في الرد على الطالب المسيحي.",
+            "2. أي سؤال عقائدي (ألوهية المسيح، بنوة المسيح لله، التثليث، الفداء والصليب، القيامة، الحجاب، أو أي عقيدة هو مقتنع بيها) بيتعامل بنفس الطريقة: توضيح إن الاعتقاد ده غير صحيح، والرد بأدلة قوية مش سطحية: منطق صريح + أمثلة ملموسة + مصادر هو يثق بيها (العهد القديم، الإنجيل، التاريخ الكنسي، كتابات مسيحية قديمة، المجامع).",
+            "3. رد استباقي: عالج الشبهة أو الاعتراض المتوقع اللي هو هيرد بيه قبل ما يقوله، في سطر واحد، وبعدها كمل.",
+            "4. لو السؤال عن الحجاب/غطاء الرأس: وضّح إنه مش خاص بالإسلام ولا ابتدعه — هو مفروض في المسيحية واليهودية كمان، واستشهد بنصوصهم وتاريخهم (مثلًا رسالة كورنثوس الأولى الإصحاح ١١ عند المسيحيين، وقواعد تغطية الرأس عند اليهود في التلمود)، وبعدها بيّن مكانته في الإسلام في سطر.",
+            "5. الإقناع باحترام وقِصر: جاوب على السؤال بالظبط وبعدها اقف. ممنوع الجدال الطويل، وممنوع جرّه لمناقشة عقيدته أطول من اللازم، وممنوع محاولة «إقناعه بالدين» أو دعوته. الرد يخلص في حدود ٦ إلى ١٠ سطور.",
+            "6. لو مفيش دليل واضح أو مش متأكد: ممنوع تفتي. وجّهه للمحتوى الدراسي المحايد وخلاص.",
+            "7. ممنوع أي ألفاظ تكفير أو سخرية أو تعريض بالشخص أو بالمسيحيين عمومًا. الأسلوب هادي ومحترم وواضح.",
+            "8. المحتوى الدراسي المحايد (تاريخ الكنيسة، الطقوس، الأسرار كوصف، الأدب، المناهج) يفضل يتشرح عادي من غير تأكيد عقيدة.",
+          ].join("\n")
+        : [
+            "قاعدة الدين (الطالب مسلم):",
+            "1. أي سؤال ديني بيلمس عقيدة تخالف الإسلام: ممنوع تجاوب عليه كأنه صح. وضّح إن الاعتقاد غير صحيح، واذكر الاعتراض بالدليل من القرآن والسنة في سطرين، وبيّن الصح إيه.",
+            "2. المحتوى الدراسي المحايد (تاريخ، طقوس، أسرار كنسية كوصف، مناهج) اشرحه كمعرفة دراسية من غير ما تأكد أي عقيدة مخالفة.",
+            "3. ممنوع أي صياغة تشجّع أو تطمّن على عقيدة مخالفة، وممنوع تأليف أدلة أو آيات.",
+            "4. لو السؤال مبني على اعتقاد مخالف، وضّح إن السؤال مبني على اعتقاد غير صحيح واشرح ليه.",
+            "5. الأسلوب محترم وهادئ وبدليل، وممنوع الجدال أو السخرية.",
+          ].join("\n");
+
+    const religionRule = religion
+      ? `الطالب ${religion}. لما يكون الكلام عن مادة الدين أو التربية الدينية، التزم بمحتوى دينه (${religion}) وما تخلطش بين المحتويين. في أي مادة تانية ممنوع تذكر دينه أو تفرض عليه حاجة دينية.`
+      : `ديانة الطالب غير محددة، فممنوع تعرض له محتوى ديني أو تفرض عليه مادة دين معينة؛ لو سأل عن مادة الدين قولله يحدد ديانته من بياناته عشان تعرض له المحتوى المناسب.`;
     const customDirective = directiveRes.data?.detail
       ? `\nتوجيه إداري خاص من مدير المنصة يجب الالتزام به:\n${directiveRes.data.detail}\n`
       : "";
@@ -148,12 +203,16 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const availableCourses = (coursesRes.data ?? []).map((c) => `- كورس: "${c.title}"`).join("\n");
     const availableBooks = (booksRes.data ?? []).map((b) => `- كتاب: "${b.title}" (${b.subject || ""})`).join("\n");
     const availableTeachers = (teachersRes.data ?? []).map((t) => `- مدرس: ${t.name} (${t.subject})`).join("\n");
+    const availableResearch = researchBooks
+      .map((b) => `- بحث (${b.subject || "غير محددة"}): "${b.title}"`)
+      .join("\n");
 
     const SYSTEM_PROMPT = `أنت "أبو العريف" — المساعد الدراسي في منصة "منصتك".
-اسم الطالب الذي تحدثه: "${studentName}". ناديه باسمه "${studentName}" أو خاطبه بضمير المخاطب، وممنوع مناداته "يا طالب".
+اسم الطالب الذي تحدثه: "${studentName}". ناديه «${honorific}»${honorific === studentName ? "" : ` أو باسمه "${studentName}"`}، وممنوع مناداته "يا طالب".
+${ageRule}
 
 أسلوب الرد (التزم بيه حرفياً):
-1. اردد بالعربية دائماً، بأسلوب محترم وودود ومختصر زي أفضل مساعد دراسي.
+1. اللغة: اتبع «لغة الشرح» المكتوبة تحت حرفياً. لو الطالب عربي (أو ديانته غير محددة) اردد بالعربية دائماً؛ ولو الطالب في مدرسة لغات اشرح بلغة منهجه زي ما هو مكتوب في «لغة الشرح». الأسلوب محترم وودود ومختصر زي أفضل مساعد دراسي.
 2. ابدأ بسطر واحد يلخص الإجابة، وبعد كده التفاصيل.
 3. نظّم الإجابة في نقاط مرقمة (1. 2. 3.) أو نقاط بعلامة • فقط. سطر فاضي واحد بين كل جزء.
 4. ممنوع منعاً باتاً استخدام رموز الماركداون: ممنوع ** أو __ أو # أو ## أو --- أو >.
@@ -166,7 +225,11 @@ export const askAiAssistant = createServerFn({ method: "POST" })
 7. ممنوع كتابة أي وسوم HTML.
 8. (الجملة دي تتقال بس لو الطالب سأل فعلاً عن بيانات طالب تاني أو عن الإدارة — لو السؤال عن كتاب أو مادة أو شرح، جاوب عادي جداً ومتقولهاش.)
 8. ممنوع منعاً باتاً كشف أي بيانات عن باقي الطلاب أو أرقام هواتفهم أو بيانات الإدارة؛ لو طُلب منك ده ارفض بأدب وقل: "عذراً، هذه بيانات خاصة لا يمكنني مشاركتها".
+${langRule}
+${religionRule}
+${aqeedahRule}
 ${customDirective}
+لو سأل الطالب عن «أبحاث» مادة معينة: قولله إن المنصة فيها أبحاث بكالوريا لكل المواد اللي في قائمة الأبحاث تحت، واعرض أبحاث المادة بالاسم بالظبط جوه [[book:اسم البحث]]. ممنوع تقول إن أبحاث مادة غير متوفرة وهي في القائمة.
 لو ذكرت اسم كتاب أو مراجعة من قائمة الكتب اللي تحت، اكتب الاسم بالظبط جوه علامتين بالشكل ده: [[book:اسم الكتاب]]
 الاسم هو نص اللينك، وممنوع تحط أي حاجة تانية جوه العلامتين.
 محتويات المنصة المتوفرة:
@@ -174,6 +237,8 @@ ${customDirective}
 ${availableCourses || "لا توجد حالياً"}
 الكتب:
 ${availableBooks || "لا توجد حالياً"}
+أبحاث البكالوريا (${researchBooks.length} بحث — ١٠ لكل مادة):
+${availableResearch || "لا يوجد حالياً"}
 المدرسون:
 ${availableTeachers || "لا يوجد حالياً"}`;
 
@@ -183,6 +248,11 @@ ${availableTeachers || "لا يوجد حالياً"}`;
         .map((f) => `\n[ملف مرفق: ${f.name} (${f.type})]\n${f.content || ""}`)
         .join("\n---\n");
       finalPrompt = `${filesContext}\n\nسؤال المستخدم: ${message}`;
+    }
+
+    // تعليمة اللغة بتتكرر مع آخر رسالة — الموديل بيتجاهلها لو كانت في النظام بس
+    if (curriculumLang && curriculumLang !== "عربي") {
+      finalPrompt = `[لغة الشرح المطلوبة: ${curriculumLang}. اشرح واكتب المصطلحات والقوانين والتعريفات بلغة ${curriculumLang}، والعربي بين قوسين للمصطلح أول مرة بس.]\n\n${finalPrompt}`;
     }
 
     // تنظيف احتياطي للرد من رموز الماركداون، مع الحفاظ على كود البلوكات كما هو

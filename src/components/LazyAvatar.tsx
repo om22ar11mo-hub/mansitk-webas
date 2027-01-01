@@ -18,6 +18,7 @@ export function LazyAvatar({
 }) {
   const ref = useRef<HTMLSpanElement | null>(null);
   const [show, setShow] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
@@ -41,7 +42,7 @@ export function LazyAvatar({
 
   return (
     <span ref={ref} className="block size-full">
-      {show ? <img src={src} alt={alt ?? ""} loading="lazy" decoding="async" className={className} /> : null}
+      {show && !failed ? <img onError={() => setFailed(true)} src={src} alt={alt ?? ""} loading="lazy" decoding="async" className={className} /> : null}
     </span>
   );
 }

@@ -11,11 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BaccalaureateRouteImport } from './routes/baccalaureate'
 import { Route as GateRouteImport } from './routes/gate'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as LibraryRouteImport } from './routes/library'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ResearchRouteImport } from './routes/research'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -27,38 +29,83 @@ import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.
 import { Route as SitemapTeachersDotxmlRouteImport } from './routes/sitemap-teachers[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SwV14DotjsRouteImport } from './routes/sw-v14[.]js'
+import { Route as SwV15DotjsRouteImport } from './routes/sw-v15[.]js'
 import { Route as TeachersRouteImport } from './routes/teachers'
 import { Route as ThanawyaRouteImport } from './routes/thanawya'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as AuthenticatedAdhkarRouteImport } from './routes/_authenticated/adhkar'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAiRouteImport } from './routes/_authenticated/ai'
 import { Route as AuthenticatedAnnouncementsRouteImport } from './routes/_authenticated/announcements'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
+import { Route as AuthenticatedExamRouteImport } from './routes/_authenticated/exam'
 import { Route as AuthenticatedHadithRouteImport } from './routes/_authenticated/hadith'
+import { Route as AuthenticatedLearnSignRouteImport } from './routes/_authenticated/learn-sign'
+import { Route as AuthenticatedMateRouteImport } from './routes/_authenticated/mate'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
 import { Route as AuthenticatedOfflineRouteImport } from './routes/_authenticated/offline'
+import { Route as AuthenticatedPlantRouteImport } from './routes/_authenticated/plant'
 import { Route as AuthenticatedQuranRouteImport } from './routes/_authenticated/quran'
 import { Route as AuthenticatedReviewsRouteImport } from './routes/_authenticated/reviews'
 import { Route as AuthenticatedSearchRouteImport } from './routes/_authenticated/search'
+import { Route as AuthenticatedSignRouteImport } from './routes/_authenticated/sign'
+import { Route as AuthenticatedSignLiveRouteImport } from './routes/_authenticated/sign-live'
+import { Route as AuthenticatedSignReviewRouteImport } from './routes/_authenticated/sign-review'
+import { Route as AuthenticatedStudyRouteImport } from './routes/_authenticated/study'
+import { Route as AuthenticatedSubjectsRouteImport } from './routes/_authenticated/subjects'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
+import { Route as AuthenticatedWeaknessesRouteImport } from './routes/_authenticated/weaknesses'
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai-stream'
 import { Route as ApiAiUploadRouteImport } from './routes/api/ai-upload'
+import { Route as ApiBookDumpRouteImport } from './routes/api/book-dump'
+import { Route as ApiBookIngestRouteImport } from './routes/api/book-ingest'
 import { Route as ApiBooksListRouteImport } from './routes/api/books-list'
+import { Route as ApiCheckPhoneRouteImport } from './routes/api/check-phone'
+import { Route as ApiExamCorrectRouteImport } from './routes/api/exam-correct'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiHealthCronRouteImport } from './routes/api/health-cron'
+import { Route as ApiModerateRouteImport } from './routes/api/moderate'
+import { Route as ApiPlantAnalyzeRouteImport } from './routes/api/plant-analyze'
 import { Route as ApiResetCronRouteImport } from './routes/api/reset-cron'
 import { Route as ApiResetOutboxRouteImport } from './routes/api/reset-outbox'
+import { Route as ApiResetSendRouteImport } from './routes/api/reset-send'
+import { Route as ApiStudyPlanRouteImport } from './routes/api/study-plan'
+import { Route as ApiStudyProgressRouteImport } from './routes/api/study-progress'
+import { Route as ApiStudyQuizRouteImport } from './routes/api/study-quiz'
+import { Route as ApiVerifyEmailRouteImport } from './routes/api/verify-email'
+import { Route as AppIndexRouteImport } from './routes/app.index'
+import { Route as AppMansitkDotapkRouteImport } from './routes/app.mansitk[.]apk'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as TeacherSlugRouteImport } from './routes/teacher.$slug'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_authenticated/courses.$courseId'
 import { Route as AuthenticatedReadBookIdRouteImport } from './routes/_authenticated/read.$bookId'
+import { Route as AuthenticatedStudySubjectRouteImport } from './routes/_authenticated/study_.subject'
 import { Route as AuthenticatedTeachersTeacherIdRouteImport } from './routes/_authenticated/teachers.$teacherId'
 import { Route as AuthenticatedVideosVideoIdRouteImport } from './routes/_authenticated/videos.$videoId'
+import { Route as ApiAppAiRouteImport } from './routes/api/app/ai'
+import { Route as ApiAppBookFileTicketRouteImport } from './routes/api/app/book-file-ticket'
+import { Route as ApiAppHelloRouteImport } from './routes/api/app/hello'
+import { Route as ApiAppPasswordResetRouteImport } from './routes/api/app/password-reset'
+import { Route as ApiAppResearchRouteImport } from './routes/api/app/research'
+import { Route as ApiAppSignupRouteImport } from './routes/api/app/signup'
 import { Route as ApiBookFileSlugRouteImport } from './routes/api/book-file.$slug'
+import { Route as ApiOwnerDashboardRouteImport } from './routes/api/owner/dashboard'
+import { Route as ApiOwnerGateRouteImport } from './routes/api/owner/gate'
+import { Route as ApiPushNotifyRouteImport } from './routes/api/push/notify'
+import { Route as ApiPushRegisterRouteImport } from './routes/api/push/register'
+import { Route as ApiPushTestRouteImport } from './routes/api/push/test'
 import { Route as LibrarySubjectGradeRouteImport } from './routes/library_.$subject.$grade'
+import { Route as ApiAppAccountEmailRouteImport } from './routes/api/app/account/email'
+import { Route as ApiAppChatChannelsRouteImport } from './routes/api/app/chat.channels'
+import { Route as ApiAppChatMessagesRouteImport } from './routes/api/app/chat.messages'
+import { Route as ApiAppPasswordResetConfirmRouteImport } from './routes/api/app/password-reset.confirm'
+import { Route as ApiAppPasswordResetStartRouteImport } from './routes/api/app/password-reset.start'
+import { Route as ApiAppAccountEmailConfirmRouteImport } from './routes/api/app/account/email.confirm'
+import { Route as ApiAppAccountEmailStartRouteImport } from './routes/api/app/account/email.start'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -67,6 +114,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -92,6 +144,11 @@ const HealthzRoute = HealthzRouteImport.update({
 const LibraryRoute = LibraryRouteImport.update({
   id: '/library',
   path: '/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const McpRoute = McpRouteImport.update({
@@ -149,6 +206,11 @@ const SwV14DotjsRoute = SwV14DotjsRouteImport.update({
   path: '/sw-v14.js',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SwV15DotjsRoute = SwV15DotjsRouteImport.update({
+  id: '/sw-v15.js',
+  path: '/sw-v15.js',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TeachersRoute = TeachersRouteImport.update({
   id: '/teachers',
   path: '/teachers',
@@ -176,6 +238,11 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdhkarRoute = AuthenticatedAdhkarRouteImport.update({
+  id: '/adhkar',
+  path: '/adhkar',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -197,9 +264,24 @@ const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedExamRoute = AuthenticatedExamRouteImport.update({
+  id: '/exam',
+  path: '/exam',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHadithRoute = AuthenticatedHadithRouteImport.update({
   id: '/hadith',
   path: '/hadith',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLearnSignRoute = AuthenticatedLearnSignRouteImport.update({
+  id: '/learn-sign',
+  path: '/learn-sign',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMateRoute = AuthenticatedMateRouteImport.update({
+  id: '/mate',
+  path: '/mate',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
@@ -217,6 +299,11 @@ const AuthenticatedOfflineRoute = AuthenticatedOfflineRouteImport.update({
   path: '/offline',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPlantRoute = AuthenticatedPlantRouteImport.update({
+  id: '/plant',
+  path: '/plant',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedQuranRoute = AuthenticatedQuranRouteImport.update({
   id: '/quran',
   path: '/quran',
@@ -232,9 +319,39 @@ const AuthenticatedSearchRoute = AuthenticatedSearchRouteImport.update({
   path: '/search',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSignRoute = AuthenticatedSignRouteImport.update({
+  id: '/sign',
+  path: '/sign',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSignLiveRoute = AuthenticatedSignLiveRouteImport.update({
+  id: '/sign-live',
+  path: '/sign-live',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSignReviewRoute = AuthenticatedSignReviewRouteImport.update({
+  id: '/sign-review',
+  path: '/sign-review',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedStudyRoute = AuthenticatedStudyRouteImport.update({
+  id: '/study',
+  path: '/study',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSubjectsRoute = AuthenticatedSubjectsRouteImport.update({
+  id: '/subjects',
+  path: '/subjects',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
   id: '/support',
   path: '/support',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWeaknessesRoute = AuthenticatedWeaknessesRouteImport.update({
+  id: '/weaknesses',
+  path: '/weaknesses',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const ApiAiStreamRoute = ApiAiStreamRouteImport.update({
@@ -247,14 +364,49 @@ const ApiAiUploadRoute = ApiAiUploadRouteImport.update({
   path: '/api/ai-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBookDumpRoute = ApiBookDumpRouteImport.update({
+  id: '/api/book-dump',
+  path: '/api/book-dump',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBookIngestRoute = ApiBookIngestRouteImport.update({
+  id: '/api/book-ingest',
+  path: '/api/book-ingest',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiBooksListRoute = ApiBooksListRouteImport.update({
   id: '/api/books-list',
   path: '/api/books-list',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCheckPhoneRoute = ApiCheckPhoneRouteImport.update({
+  id: '/api/check-phone',
+  path: '/api/check-phone',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiExamCorrectRoute = ApiExamCorrectRouteImport.update({
+  id: '/api/exam-correct',
+  path: '/api/exam-correct',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHealthCronRoute = ApiHealthCronRouteImport.update({
   id: '/api/health-cron',
   path: '/api/health-cron',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiModerateRoute = ApiModerateRouteImport.update({
+  id: '/api/moderate',
+  path: '/api/moderate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPlantAnalyzeRoute = ApiPlantAnalyzeRouteImport.update({
+  id: '/api/plant-analyze',
+  path: '/api/plant-analyze',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiResetCronRoute = ApiResetCronRouteImport.update({
@@ -265,6 +417,41 @@ const ApiResetCronRoute = ApiResetCronRouteImport.update({
 const ApiResetOutboxRoute = ApiResetOutboxRouteImport.update({
   id: '/api/reset-outbox',
   path: '/api/reset-outbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiResetSendRoute = ApiResetSendRouteImport.update({
+  id: '/api/reset-send',
+  path: '/api/reset-send',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStudyPlanRoute = ApiStudyPlanRouteImport.update({
+  id: '/api/study-plan',
+  path: '/api/study-plan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStudyProgressRoute = ApiStudyProgressRouteImport.update({
+  id: '/api/study-progress',
+  path: '/api/study-progress',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStudyQuizRoute = ApiStudyQuizRouteImport.update({
+  id: '/api/study-quiz',
+  path: '/api/study-quiz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVerifyEmailRoute = ApiVerifyEmailRouteImport.update({
+  id: '/api/verify-email',
+  path: '/api/verify-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
+  id: '/app/',
+  path: '/app/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppMansitkDotapkRoute = AppMansitkDotapkRouteImport.update({
+  id: '/app/mansitk.apk',
+  path: '/app/mansitk.apk',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BSlugRoute = BSlugRouteImport.update({
@@ -294,6 +481,12 @@ const AuthenticatedReadBookIdRoute = AuthenticatedReadBookIdRouteImport.update({
   path: '/read/$bookId',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedStudySubjectRoute =
+  AuthenticatedStudySubjectRouteImport.update({
+    id: '/study_/subject',
+    path: '/study/subject',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTeachersTeacherIdRoute =
   AuthenticatedTeachersTeacherIdRouteImport.update({
     id: '/teachers/$teacherId',
@@ -306,9 +499,64 @@ const AuthenticatedVideosVideoIdRoute =
     path: '/videos/$videoId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiAppAiRoute = ApiAppAiRouteImport.update({
+  id: '/api/app/ai',
+  path: '/api/app/ai',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppBookFileTicketRoute = ApiAppBookFileTicketRouteImport.update({
+  id: '/api/app/book-file-ticket',
+  path: '/api/app/book-file-ticket',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppHelloRoute = ApiAppHelloRouteImport.update({
+  id: '/api/app/hello',
+  path: '/api/app/hello',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppPasswordResetRoute = ApiAppPasswordResetRouteImport.update({
+  id: '/api/app/password-reset',
+  path: '/api/app/password-reset',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppResearchRoute = ApiAppResearchRouteImport.update({
+  id: '/api/app/research',
+  path: '/api/app/research',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppSignupRoute = ApiAppSignupRouteImport.update({
+  id: '/api/app/signup',
+  path: '/api/app/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiBookFileSlugRoute = ApiBookFileSlugRouteImport.update({
   id: '/api/book-file/$slug',
   path: '/api/book-file/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOwnerDashboardRoute = ApiOwnerDashboardRouteImport.update({
+  id: '/api/owner/dashboard',
+  path: '/api/owner/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOwnerGateRoute = ApiOwnerGateRouteImport.update({
+  id: '/api/owner/gate',
+  path: '/api/owner/gate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPushNotifyRoute = ApiPushNotifyRouteImport.update({
+  id: '/api/push/notify',
+  path: '/api/push/notify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPushRegisterRoute = ApiPushRegisterRouteImport.update({
+  id: '/api/push/register',
+  path: '/api/push/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPushTestRoute = ApiPushTestRouteImport.update({
+  id: '/api/push/test',
+  path: '/api/push/test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LibrarySubjectGradeRoute = LibrarySubjectGradeRouteImport.update({
@@ -316,14 +564,54 @@ const LibrarySubjectGradeRoute = LibrarySubjectGradeRouteImport.update({
   path: '/library/$subject/$grade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAppAccountEmailRoute = ApiAppAccountEmailRouteImport.update({
+  id: '/api/app/account/email',
+  path: '/api/app/account/email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppChatChannelsRoute = ApiAppChatChannelsRouteImport.update({
+  id: '/api/app/chat/channels',
+  path: '/api/app/chat/channels',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppChatMessagesRoute = ApiAppChatMessagesRouteImport.update({
+  id: '/api/app/chat/messages',
+  path: '/api/app/chat/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppPasswordResetConfirmRoute =
+  ApiAppPasswordResetConfirmRouteImport.update({
+    id: '/confirm',
+    path: '/confirm',
+    getParentRoute: () => ApiAppPasswordResetRoute,
+  } as any)
+const ApiAppPasswordResetStartRoute =
+  ApiAppPasswordResetStartRouteImport.update({
+    id: '/start',
+    path: '/start',
+    getParentRoute: () => ApiAppPasswordResetRoute,
+  } as any)
+const ApiAppAccountEmailConfirmRoute =
+  ApiAppAccountEmailConfirmRouteImport.update({
+    id: '/confirm',
+    path: '/confirm',
+    getParentRoute: () => ApiAppAccountEmailRoute,
+  } as any)
+const ApiAppAccountEmailStartRoute = ApiAppAccountEmailStartRouteImport.update({
+  id: '/start',
+  path: '/start',
+  getParentRoute: () => ApiAppAccountEmailRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/baccalaureate': typeof BaccalaureateRoute
   '/gate': typeof GateRoute
   '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
+  '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/research': typeof ResearchRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -335,46 +623,93 @@ export interface FileRoutesByFullPath {
   '/sitemap-teachers.xml': typeof SitemapTeachersDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
+  '/sw-v15.js': typeof SwV15DotjsRoute
   '/teachers': typeof TeachersRoute
   '/thanawya': typeof ThanawyaRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/adhkar': typeof AuthenticatedAdhkarRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/ai': typeof AuthenticatedAiRoute
   '/announcements': typeof AuthenticatedAnnouncementsRoute
   '/chat': typeof AuthenticatedChatRoute
+  '/exam': typeof AuthenticatedExamRoute
   '/hadith': typeof AuthenticatedHadithRoute
+  '/learn-sign': typeof AuthenticatedLearnSignRoute
+  '/mate': typeof AuthenticatedMateRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/offline': typeof AuthenticatedOfflineRoute
+  '/plant': typeof AuthenticatedPlantRoute
   '/quran': typeof AuthenticatedQuranRoute
   '/reviews': typeof AuthenticatedReviewsRoute
   '/search': typeof AuthenticatedSearchRoute
+  '/sign': typeof AuthenticatedSignRoute
+  '/sign-live': typeof AuthenticatedSignLiveRoute
+  '/sign-review': typeof AuthenticatedSignReviewRoute
+  '/study': typeof AuthenticatedStudyRoute
+  '/subjects': typeof AuthenticatedSubjectsRoute
   '/support': typeof AuthenticatedSupportRoute
+  '/weaknesses': typeof AuthenticatedWeaknessesRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
+  '/api/book-dump': typeof ApiBookDumpRoute
+  '/api/book-ingest': typeof ApiBookIngestRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/check-phone': typeof ApiCheckPhoneRoute
+  '/api/exam-correct': typeof ApiExamCorrectRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/health-cron': typeof ApiHealthCronRoute
+  '/api/moderate': typeof ApiModerateRoute
+  '/api/plant-analyze': typeof ApiPlantAnalyzeRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
+  '/api/reset-send': typeof ApiResetSendRoute
+  '/api/study-plan': typeof ApiStudyPlanRoute
+  '/api/study-progress': typeof ApiStudyProgressRoute
+  '/api/study-quiz': typeof ApiStudyQuizRoute
+  '/api/verify-email': typeof ApiVerifyEmailRoute
+  '/app/mansitk.apk': typeof AppMansitkDotapkRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
+  '/app/': typeof AppIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
+  '/study/subject': typeof AuthenticatedStudySubjectRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
+  '/api/app/ai': typeof ApiAppAiRoute
+  '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/hello': typeof ApiAppHelloRoute
+  '/api/app/password-reset': typeof ApiAppPasswordResetRouteWithChildren
+  '/api/app/research': typeof ApiAppResearchRoute
+  '/api/app/signup': typeof ApiAppSignupRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
+  '/api/owner/dashboard': typeof ApiOwnerDashboardRoute
+  '/api/owner/gate': typeof ApiOwnerGateRoute
+  '/api/push/notify': typeof ApiPushNotifyRoute
+  '/api/push/register': typeof ApiPushRegisterRoute
+  '/api/push/test': typeof ApiPushTestRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
+  '/api/app/account/email': typeof ApiAppAccountEmailRouteWithChildren
+  '/api/app/chat/channels': typeof ApiAppChatChannelsRoute
+  '/api/app/chat/messages': typeof ApiAppChatMessagesRoute
+  '/api/app/password-reset/confirm': typeof ApiAppPasswordResetConfirmRoute
+  '/api/app/password-reset/start': typeof ApiAppPasswordResetStartRoute
+  '/api/app/account/email/confirm': typeof ApiAppAccountEmailConfirmRoute
+  '/api/app/account/email/start': typeof ApiAppAccountEmailStartRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/baccalaureate': typeof BaccalaureateRoute
   '/gate': typeof GateRoute
   '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
+  '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/research': typeof ResearchRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -386,48 +721,95 @@ export interface FileRoutesByTo {
   '/sitemap-teachers.xml': typeof SitemapTeachersDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
+  '/sw-v15.js': typeof SwV15DotjsRoute
   '/teachers': typeof TeachersRoute
   '/thanawya': typeof ThanawyaRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/adhkar': typeof AuthenticatedAdhkarRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/ai': typeof AuthenticatedAiRoute
   '/announcements': typeof AuthenticatedAnnouncementsRoute
   '/chat': typeof AuthenticatedChatRoute
+  '/exam': typeof AuthenticatedExamRoute
   '/hadith': typeof AuthenticatedHadithRoute
+  '/learn-sign': typeof AuthenticatedLearnSignRoute
+  '/mate': typeof AuthenticatedMateRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/offline': typeof AuthenticatedOfflineRoute
+  '/plant': typeof AuthenticatedPlantRoute
   '/quran': typeof AuthenticatedQuranRoute
   '/reviews': typeof AuthenticatedReviewsRoute
   '/search': typeof AuthenticatedSearchRoute
+  '/sign': typeof AuthenticatedSignRoute
+  '/sign-live': typeof AuthenticatedSignLiveRoute
+  '/sign-review': typeof AuthenticatedSignReviewRoute
+  '/study': typeof AuthenticatedStudyRoute
+  '/subjects': typeof AuthenticatedSubjectsRoute
   '/support': typeof AuthenticatedSupportRoute
+  '/weaknesses': typeof AuthenticatedWeaknessesRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
+  '/api/book-dump': typeof ApiBookDumpRoute
+  '/api/book-ingest': typeof ApiBookIngestRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/check-phone': typeof ApiCheckPhoneRoute
+  '/api/exam-correct': typeof ApiExamCorrectRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/health-cron': typeof ApiHealthCronRoute
+  '/api/moderate': typeof ApiModerateRoute
+  '/api/plant-analyze': typeof ApiPlantAnalyzeRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
+  '/api/reset-send': typeof ApiResetSendRoute
+  '/api/study-plan': typeof ApiStudyPlanRoute
+  '/api/study-progress': typeof ApiStudyProgressRoute
+  '/api/study-quiz': typeof ApiStudyQuizRoute
+  '/api/verify-email': typeof ApiVerifyEmailRoute
+  '/app/mansitk.apk': typeof AppMansitkDotapkRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
+  '/app': typeof AppIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/read/$bookId': typeof AuthenticatedReadBookIdRoute
+  '/study/subject': typeof AuthenticatedStudySubjectRoute
   '/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
+  '/api/app/ai': typeof ApiAppAiRoute
+  '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/hello': typeof ApiAppHelloRoute
+  '/api/app/password-reset': typeof ApiAppPasswordResetRouteWithChildren
+  '/api/app/research': typeof ApiAppResearchRoute
+  '/api/app/signup': typeof ApiAppSignupRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
+  '/api/owner/dashboard': typeof ApiOwnerDashboardRoute
+  '/api/owner/gate': typeof ApiOwnerGateRoute
+  '/api/push/notify': typeof ApiPushNotifyRoute
+  '/api/push/register': typeof ApiPushRegisterRoute
+  '/api/push/test': typeof ApiPushTestRoute
   '/library/$subject/$grade': typeof LibrarySubjectGradeRoute
+  '/api/app/account/email': typeof ApiAppAccountEmailRouteWithChildren
+  '/api/app/chat/channels': typeof ApiAppChatChannelsRoute
+  '/api/app/chat/messages': typeof ApiAppChatMessagesRoute
+  '/api/app/password-reset/confirm': typeof ApiAppPasswordResetConfirmRoute
+  '/api/app/password-reset/start': typeof ApiAppPasswordResetStartRoute
+  '/api/app/account/email/confirm': typeof ApiAppAccountEmailConfirmRoute
+  '/api/app/account/email/start': typeof ApiAppAccountEmailStartRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/baccalaureate': typeof BaccalaureateRoute
   '/gate': typeof GateRoute
   '/healthz': typeof HealthzRoute
   '/library': typeof LibraryRoute
+  '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/research': typeof ResearchRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -439,48 +821,95 @@ export interface FileRoutesById {
   '/sitemap-teachers.xml': typeof SitemapTeachersDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sw-v14.js': typeof SwV14DotjsRoute
+  '/sw-v15.js': typeof SwV15DotjsRoute
   '/teachers': typeof TeachersRoute
   '/thanawya': typeof ThanawyaRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/_authenticated/adhkar': typeof AuthenticatedAdhkarRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/ai': typeof AuthenticatedAiRoute
   '/_authenticated/announcements': typeof AuthenticatedAnnouncementsRoute
   '/_authenticated/chat': typeof AuthenticatedChatRoute
+  '/_authenticated/exam': typeof AuthenticatedExamRoute
   '/_authenticated/hadith': typeof AuthenticatedHadithRoute
+  '/_authenticated/learn-sign': typeof AuthenticatedLearnSignRoute
+  '/_authenticated/mate': typeof AuthenticatedMateRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
   '/_authenticated/offline': typeof AuthenticatedOfflineRoute
+  '/_authenticated/plant': typeof AuthenticatedPlantRoute
   '/_authenticated/quran': typeof AuthenticatedQuranRoute
   '/_authenticated/reviews': typeof AuthenticatedReviewsRoute
   '/_authenticated/search': typeof AuthenticatedSearchRoute
+  '/_authenticated/sign': typeof AuthenticatedSignRoute
+  '/_authenticated/sign-live': typeof AuthenticatedSignLiveRoute
+  '/_authenticated/sign-review': typeof AuthenticatedSignReviewRoute
+  '/_authenticated/study': typeof AuthenticatedStudyRoute
+  '/_authenticated/subjects': typeof AuthenticatedSubjectsRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
+  '/_authenticated/weaknesses': typeof AuthenticatedWeaknessesRoute
   '/api/ai-stream': typeof ApiAiStreamRoute
   '/api/ai-upload': typeof ApiAiUploadRoute
+  '/api/book-dump': typeof ApiBookDumpRoute
+  '/api/book-ingest': typeof ApiBookIngestRoute
   '/api/books-list': typeof ApiBooksListRoute
+  '/api/check-phone': typeof ApiCheckPhoneRoute
+  '/api/exam-correct': typeof ApiExamCorrectRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/health-cron': typeof ApiHealthCronRoute
+  '/api/moderate': typeof ApiModerateRoute
+  '/api/plant-analyze': typeof ApiPlantAnalyzeRoute
   '/api/reset-cron': typeof ApiResetCronRoute
   '/api/reset-outbox': typeof ApiResetOutboxRoute
+  '/api/reset-send': typeof ApiResetSendRoute
+  '/api/study-plan': typeof ApiStudyPlanRoute
+  '/api/study-progress': typeof ApiStudyProgressRoute
+  '/api/study-quiz': typeof ApiStudyQuizRoute
+  '/api/verify-email': typeof ApiVerifyEmailRoute
+  '/app/mansitk.apk': typeof AppMansitkDotapkRoute
   '/b/$slug': typeof BSlugRoute
   '/teacher/$slug': typeof TeacherSlugRoute
+  '/app/': typeof AppIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/_authenticated/read/$bookId': typeof AuthenticatedReadBookIdRoute
+  '/_authenticated/study_/subject': typeof AuthenticatedStudySubjectRoute
   '/_authenticated/teachers/$teacherId': typeof AuthenticatedTeachersTeacherIdRoute
   '/_authenticated/videos/$videoId': typeof AuthenticatedVideosVideoIdRoute
+  '/api/app/ai': typeof ApiAppAiRoute
+  '/api/app/book-file-ticket': typeof ApiAppBookFileTicketRoute
+  '/api/app/hello': typeof ApiAppHelloRoute
+  '/api/app/password-reset': typeof ApiAppPasswordResetRouteWithChildren
+  '/api/app/research': typeof ApiAppResearchRoute
+  '/api/app/signup': typeof ApiAppSignupRoute
   '/api/book-file/$slug': typeof ApiBookFileSlugRoute
+  '/api/owner/dashboard': typeof ApiOwnerDashboardRoute
+  '/api/owner/gate': typeof ApiOwnerGateRoute
+  '/api/push/notify': typeof ApiPushNotifyRoute
+  '/api/push/register': typeof ApiPushRegisterRoute
+  '/api/push/test': typeof ApiPushTestRoute
   '/library_/$subject/$grade': typeof LibrarySubjectGradeRoute
+  '/api/app/account/email': typeof ApiAppAccountEmailRouteWithChildren
+  '/api/app/chat/channels': typeof ApiAppChatChannelsRoute
+  '/api/app/chat/messages': typeof ApiAppChatMessagesRoute
+  '/api/app/password-reset/confirm': typeof ApiAppPasswordResetConfirmRoute
+  '/api/app/password-reset/start': typeof ApiAppPasswordResetStartRoute
+  '/api/app/account/email/confirm': typeof ApiAppAccountEmailConfirmRoute
+  '/api/app/account/email/start': typeof ApiAppAccountEmailStartRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/auth'
     | '/baccalaureate'
     | '/gate'
     | '/healthz'
     | '/library'
+    | '/login'
     | '/mcp'
     | '/research'
     | '/reset-password'
@@ -492,46 +921,93 @@ export interface FileRouteTypes {
     | '/sitemap-teachers.xml'
     | '/sitemap.xml'
     | '/sw-v14.js'
+    | '/sw-v15.js'
     | '/teachers'
     | '/thanawya'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/account'
+    | '/adhkar'
     | '/admin'
     | '/ai'
     | '/announcements'
     | '/chat'
+    | '/exam'
     | '/hadith'
+    | '/learn-sign'
+    | '/mate'
     | '/messages'
     | '/notes'
     | '/offline'
+    | '/plant'
     | '/quran'
     | '/reviews'
     | '/search'
+    | '/sign'
+    | '/sign-live'
+    | '/sign-review'
+    | '/study'
+    | '/subjects'
     | '/support'
+    | '/weaknesses'
     | '/api/ai-stream'
     | '/api/ai-upload'
+    | '/api/book-dump'
+    | '/api/book-ingest'
     | '/api/books-list'
+    | '/api/check-phone'
+    | '/api/exam-correct'
+    | '/api/health'
     | '/api/health-cron'
+    | '/api/moderate'
+    | '/api/plant-analyze'
     | '/api/reset-cron'
     | '/api/reset-outbox'
+    | '/api/reset-send'
+    | '/api/study-plan'
+    | '/api/study-progress'
+    | '/api/study-quiz'
+    | '/api/verify-email'
+    | '/app/mansitk.apk'
     | '/b/$slug'
     | '/teacher/$slug'
+    | '/app/'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
+    | '/study/subject'
     | '/teachers/$teacherId'
     | '/videos/$videoId'
+    | '/api/app/ai'
+    | '/api/app/book-file-ticket'
+    | '/api/app/hello'
+    | '/api/app/password-reset'
+    | '/api/app/research'
+    | '/api/app/signup'
     | '/api/book-file/$slug'
+    | '/api/owner/dashboard'
+    | '/api/owner/gate'
+    | '/api/push/notify'
+    | '/api/push/register'
+    | '/api/push/test'
     | '/library/$subject/$grade'
+    | '/api/app/account/email'
+    | '/api/app/chat/channels'
+    | '/api/app/chat/messages'
+    | '/api/app/password-reset/confirm'
+    | '/api/app/password-reset/start'
+    | '/api/app/account/email/confirm'
+    | '/api/app/account/email/start'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/auth'
     | '/baccalaureate'
     | '/gate'
     | '/healthz'
     | '/library'
+    | '/login'
     | '/mcp'
     | '/research'
     | '/reset-password'
@@ -543,47 +1019,94 @@ export interface FileRouteTypes {
     | '/sitemap-teachers.xml'
     | '/sitemap.xml'
     | '/sw-v14.js'
+    | '/sw-v15.js'
     | '/teachers'
     | '/thanawya'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/account'
+    | '/adhkar'
     | '/admin'
     | '/ai'
     | '/announcements'
     | '/chat'
+    | '/exam'
     | '/hadith'
+    | '/learn-sign'
+    | '/mate'
     | '/messages'
     | '/notes'
     | '/offline'
+    | '/plant'
     | '/quran'
     | '/reviews'
     | '/search'
+    | '/sign'
+    | '/sign-live'
+    | '/sign-review'
+    | '/study'
+    | '/subjects'
     | '/support'
+    | '/weaknesses'
     | '/api/ai-stream'
     | '/api/ai-upload'
+    | '/api/book-dump'
+    | '/api/book-ingest'
     | '/api/books-list'
+    | '/api/check-phone'
+    | '/api/exam-correct'
+    | '/api/health'
     | '/api/health-cron'
+    | '/api/moderate'
+    | '/api/plant-analyze'
     | '/api/reset-cron'
     | '/api/reset-outbox'
+    | '/api/reset-send'
+    | '/api/study-plan'
+    | '/api/study-progress'
+    | '/api/study-quiz'
+    | '/api/verify-email'
+    | '/app/mansitk.apk'
     | '/b/$slug'
     | '/teacher/$slug'
+    | '/app'
     | '/.mcp/invoke-tool/$tool'
     | '/courses/$courseId'
     | '/read/$bookId'
+    | '/study/subject'
     | '/teachers/$teacherId'
     | '/videos/$videoId'
+    | '/api/app/ai'
+    | '/api/app/book-file-ticket'
+    | '/api/app/hello'
+    | '/api/app/password-reset'
+    | '/api/app/research'
+    | '/api/app/signup'
     | '/api/book-file/$slug'
+    | '/api/owner/dashboard'
+    | '/api/owner/gate'
+    | '/api/push/notify'
+    | '/api/push/register'
+    | '/api/push/test'
     | '/library/$subject/$grade'
+    | '/api/app/account/email'
+    | '/api/app/chat/channels'
+    | '/api/app/chat/messages'
+    | '/api/app/password-reset/confirm'
+    | '/api/app/password-reset/start'
+    | '/api/app/account/email/confirm'
+    | '/api/app/account/email/start'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/about'
     | '/auth'
     | '/baccalaureate'
     | '/gate'
     | '/healthz'
     | '/library'
+    | '/login'
     | '/mcp'
     | '/research'
     | '/reset-password'
@@ -595,48 +1118,95 @@ export interface FileRouteTypes {
     | '/sitemap-teachers.xml'
     | '/sitemap.xml'
     | '/sw-v14.js'
+    | '/sw-v15.js'
     | '/teachers'
     | '/thanawya'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/account'
+    | '/_authenticated/adhkar'
     | '/_authenticated/admin'
     | '/_authenticated/ai'
     | '/_authenticated/announcements'
     | '/_authenticated/chat'
+    | '/_authenticated/exam'
     | '/_authenticated/hadith'
+    | '/_authenticated/learn-sign'
+    | '/_authenticated/mate'
     | '/_authenticated/messages'
     | '/_authenticated/notes'
     | '/_authenticated/offline'
+    | '/_authenticated/plant'
     | '/_authenticated/quran'
     | '/_authenticated/reviews'
     | '/_authenticated/search'
+    | '/_authenticated/sign'
+    | '/_authenticated/sign-live'
+    | '/_authenticated/sign-review'
+    | '/_authenticated/study'
+    | '/_authenticated/subjects'
     | '/_authenticated/support'
+    | '/_authenticated/weaknesses'
     | '/api/ai-stream'
     | '/api/ai-upload'
+    | '/api/book-dump'
+    | '/api/book-ingest'
     | '/api/books-list'
+    | '/api/check-phone'
+    | '/api/exam-correct'
+    | '/api/health'
     | '/api/health-cron'
+    | '/api/moderate'
+    | '/api/plant-analyze'
     | '/api/reset-cron'
     | '/api/reset-outbox'
+    | '/api/reset-send'
+    | '/api/study-plan'
+    | '/api/study-progress'
+    | '/api/study-quiz'
+    | '/api/verify-email'
+    | '/app/mansitk.apk'
     | '/b/$slug'
     | '/teacher/$slug'
+    | '/app/'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/courses/$courseId'
     | '/_authenticated/read/$bookId'
+    | '/_authenticated/study_/subject'
     | '/_authenticated/teachers/$teacherId'
     | '/_authenticated/videos/$videoId'
+    | '/api/app/ai'
+    | '/api/app/book-file-ticket'
+    | '/api/app/hello'
+    | '/api/app/password-reset'
+    | '/api/app/research'
+    | '/api/app/signup'
     | '/api/book-file/$slug'
+    | '/api/owner/dashboard'
+    | '/api/owner/gate'
+    | '/api/push/notify'
+    | '/api/push/register'
+    | '/api/push/test'
     | '/library_/$subject/$grade'
+    | '/api/app/account/email'
+    | '/api/app/chat/channels'
+    | '/api/app/chat/messages'
+    | '/api/app/password-reset/confirm'
+    | '/api/app/password-reset/start'
+    | '/api/app/account/email/confirm'
+    | '/api/app/account/email/start'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AboutRoute: typeof AboutRoute
   AuthRoute: typeof AuthRoute
   BaccalaureateRoute: typeof BaccalaureateRoute
   GateRoute: typeof GateRoute
   HealthzRoute: typeof HealthzRoute
   LibraryRoute: typeof LibraryRoute
+  LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
   ResearchRoute: typeof ResearchRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -648,21 +1218,50 @@ export interface RootRouteChildren {
   SitemapTeachersDotxmlRoute: typeof SitemapTeachersDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SwV14DotjsRoute: typeof SwV14DotjsRoute
+  SwV15DotjsRoute: typeof SwV15DotjsRoute
   TeachersRoute: typeof TeachersRoute
   ThanawyaRoute: typeof ThanawyaRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiAiStreamRoute: typeof ApiAiStreamRoute
   ApiAiUploadRoute: typeof ApiAiUploadRoute
+  ApiBookDumpRoute: typeof ApiBookDumpRoute
+  ApiBookIngestRoute: typeof ApiBookIngestRoute
   ApiBooksListRoute: typeof ApiBooksListRoute
+  ApiCheckPhoneRoute: typeof ApiCheckPhoneRoute
+  ApiExamCorrectRoute: typeof ApiExamCorrectRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   ApiHealthCronRoute: typeof ApiHealthCronRoute
+  ApiModerateRoute: typeof ApiModerateRoute
+  ApiPlantAnalyzeRoute: typeof ApiPlantAnalyzeRoute
   ApiResetCronRoute: typeof ApiResetCronRoute
   ApiResetOutboxRoute: typeof ApiResetOutboxRoute
+  ApiResetSendRoute: typeof ApiResetSendRoute
+  ApiStudyPlanRoute: typeof ApiStudyPlanRoute
+  ApiStudyProgressRoute: typeof ApiStudyProgressRoute
+  ApiStudyQuizRoute: typeof ApiStudyQuizRoute
+  ApiVerifyEmailRoute: typeof ApiVerifyEmailRoute
+  AppMansitkDotapkRoute: typeof AppMansitkDotapkRoute
   BSlugRoute: typeof BSlugRoute
   TeacherSlugRoute: typeof TeacherSlugRoute
+  AppIndexRoute: typeof AppIndexRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiAppAiRoute: typeof ApiAppAiRoute
+  ApiAppBookFileTicketRoute: typeof ApiAppBookFileTicketRoute
+  ApiAppHelloRoute: typeof ApiAppHelloRoute
+  ApiAppPasswordResetRoute: typeof ApiAppPasswordResetRouteWithChildren
+  ApiAppResearchRoute: typeof ApiAppResearchRoute
+  ApiAppSignupRoute: typeof ApiAppSignupRoute
   ApiBookFileSlugRoute: typeof ApiBookFileSlugRoute
+  ApiOwnerDashboardRoute: typeof ApiOwnerDashboardRoute
+  ApiOwnerGateRoute: typeof ApiOwnerGateRoute
+  ApiPushNotifyRoute: typeof ApiPushNotifyRoute
+  ApiPushRegisterRoute: typeof ApiPushRegisterRoute
+  ApiPushTestRoute: typeof ApiPushTestRoute
   LibrarySubjectGradeRoute: typeof LibrarySubjectGradeRoute
+  ApiAppAccountEmailRoute: typeof ApiAppAccountEmailRouteWithChildren
+  ApiAppChatChannelsRoute: typeof ApiAppChatChannelsRoute
+  ApiAppChatMessagesRoute: typeof ApiAppChatMessagesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -679,6 +1278,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -714,6 +1320,13 @@ declare module '@tanstack/react-router' {
       path: '/library'
       fullPath: '/library'
       preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mcp': {
@@ -793,6 +1406,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SwV14DotjsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sw-v15.js': {
+      id: '/sw-v15.js'
+      path: '/sw-v15.js'
+      fullPath: '/sw-v15.js'
+      preLoaderRoute: typeof SwV15DotjsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/teachers': {
       id: '/teachers'
       path: '/teachers'
@@ -828,6 +1448,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/adhkar': {
+      id: '/_authenticated/adhkar'
+      path: '/adhkar'
+      fullPath: '/adhkar'
+      preLoaderRoute: typeof AuthenticatedAdhkarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin': {
       id: '/_authenticated/admin'
       path: '/admin'
@@ -856,11 +1483,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedChatRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/exam': {
+      id: '/_authenticated/exam'
+      path: '/exam'
+      fullPath: '/exam'
+      preLoaderRoute: typeof AuthenticatedExamRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/hadith': {
       id: '/_authenticated/hadith'
       path: '/hadith'
       fullPath: '/hadith'
       preLoaderRoute: typeof AuthenticatedHadithRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/learn-sign': {
+      id: '/_authenticated/learn-sign'
+      path: '/learn-sign'
+      fullPath: '/learn-sign'
+      preLoaderRoute: typeof AuthenticatedLearnSignRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mate': {
+      id: '/_authenticated/mate'
+      path: '/mate'
+      fullPath: '/mate'
+      preLoaderRoute: typeof AuthenticatedMateRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/messages': {
@@ -884,6 +1532,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOfflineRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/plant': {
+      id: '/_authenticated/plant'
+      path: '/plant'
+      fullPath: '/plant'
+      preLoaderRoute: typeof AuthenticatedPlantRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/quran': {
       id: '/_authenticated/quran'
       path: '/quran'
@@ -905,11 +1560,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSearchRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/sign': {
+      id: '/_authenticated/sign'
+      path: '/sign'
+      fullPath: '/sign'
+      preLoaderRoute: typeof AuthenticatedSignRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/sign-live': {
+      id: '/_authenticated/sign-live'
+      path: '/sign-live'
+      fullPath: '/sign-live'
+      preLoaderRoute: typeof AuthenticatedSignLiveRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/sign-review': {
+      id: '/_authenticated/sign-review'
+      path: '/sign-review'
+      fullPath: '/sign-review'
+      preLoaderRoute: typeof AuthenticatedSignReviewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/study': {
+      id: '/_authenticated/study'
+      path: '/study'
+      fullPath: '/study'
+      preLoaderRoute: typeof AuthenticatedStudyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/subjects': {
+      id: '/_authenticated/subjects'
+      path: '/subjects'
+      fullPath: '/subjects'
+      preLoaderRoute: typeof AuthenticatedSubjectsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/support': {
       id: '/_authenticated/support'
       path: '/support'
       fullPath: '/support'
       preLoaderRoute: typeof AuthenticatedSupportRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/weaknesses': {
+      id: '/_authenticated/weaknesses'
+      path: '/weaknesses'
+      fullPath: '/weaknesses'
+      preLoaderRoute: typeof AuthenticatedWeaknessesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/ai-stream': {
@@ -926,6 +1623,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/book-dump': {
+      id: '/api/book-dump'
+      path: '/api/book-dump'
+      fullPath: '/api/book-dump'
+      preLoaderRoute: typeof ApiBookDumpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/book-ingest': {
+      id: '/api/book-ingest'
+      path: '/api/book-ingest'
+      fullPath: '/api/book-ingest'
+      preLoaderRoute: typeof ApiBookIngestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/books-list': {
       id: '/api/books-list'
       path: '/api/books-list'
@@ -933,11 +1644,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBooksListRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/check-phone': {
+      id: '/api/check-phone'
+      path: '/api/check-phone'
+      fullPath: '/api/check-phone'
+      preLoaderRoute: typeof ApiCheckPhoneRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/exam-correct': {
+      id: '/api/exam-correct'
+      path: '/api/exam-correct'
+      fullPath: '/api/exam-correct'
+      preLoaderRoute: typeof ApiExamCorrectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/health-cron': {
       id: '/api/health-cron'
       path: '/api/health-cron'
       fullPath: '/api/health-cron'
       preLoaderRoute: typeof ApiHealthCronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/moderate': {
+      id: '/api/moderate'
+      path: '/api/moderate'
+      fullPath: '/api/moderate'
+      preLoaderRoute: typeof ApiModerateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/plant-analyze': {
+      id: '/api/plant-analyze'
+      path: '/api/plant-analyze'
+      fullPath: '/api/plant-analyze'
+      preLoaderRoute: typeof ApiPlantAnalyzeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/reset-cron': {
@@ -952,6 +1698,55 @@ declare module '@tanstack/react-router' {
       path: '/api/reset-outbox'
       fullPath: '/api/reset-outbox'
       preLoaderRoute: typeof ApiResetOutboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reset-send': {
+      id: '/api/reset-send'
+      path: '/api/reset-send'
+      fullPath: '/api/reset-send'
+      preLoaderRoute: typeof ApiResetSendRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/study-plan': {
+      id: '/api/study-plan'
+      path: '/api/study-plan'
+      fullPath: '/api/study-plan'
+      preLoaderRoute: typeof ApiStudyPlanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/study-progress': {
+      id: '/api/study-progress'
+      path: '/api/study-progress'
+      fullPath: '/api/study-progress'
+      preLoaderRoute: typeof ApiStudyProgressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/study-quiz': {
+      id: '/api/study-quiz'
+      path: '/api/study-quiz'
+      fullPath: '/api/study-quiz'
+      preLoaderRoute: typeof ApiStudyQuizRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/verify-email': {
+      id: '/api/verify-email'
+      path: '/api/verify-email'
+      fullPath: '/api/verify-email'
+      preLoaderRoute: typeof ApiVerifyEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/': {
+      id: '/app/'
+      path: '/app'
+      fullPath: '/app/'
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/mansitk.apk': {
+      id: '/app/mansitk.apk'
+      path: '/app/mansitk.apk'
+      fullPath: '/app/mansitk.apk'
+      preLoaderRoute: typeof AppMansitkDotapkRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/b/$slug': {
@@ -989,6 +1784,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReadBookIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/study_/subject': {
+      id: '/_authenticated/study_/subject'
+      path: '/study/subject'
+      fullPath: '/study/subject'
+      preLoaderRoute: typeof AuthenticatedStudySubjectRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/teachers/$teacherId': {
       id: '/_authenticated/teachers/$teacherId'
       path: '/teachers/$teacherId'
@@ -1003,11 +1805,88 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVideosVideoIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/app/ai': {
+      id: '/api/app/ai'
+      path: '/api/app/ai'
+      fullPath: '/api/app/ai'
+      preLoaderRoute: typeof ApiAppAiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/book-file-ticket': {
+      id: '/api/app/book-file-ticket'
+      path: '/api/app/book-file-ticket'
+      fullPath: '/api/app/book-file-ticket'
+      preLoaderRoute: typeof ApiAppBookFileTicketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/hello': {
+      id: '/api/app/hello'
+      path: '/api/app/hello'
+      fullPath: '/api/app/hello'
+      preLoaderRoute: typeof ApiAppHelloRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/password-reset': {
+      id: '/api/app/password-reset'
+      path: '/api/app/password-reset'
+      fullPath: '/api/app/password-reset'
+      preLoaderRoute: typeof ApiAppPasswordResetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/research': {
+      id: '/api/app/research'
+      path: '/api/app/research'
+      fullPath: '/api/app/research'
+      preLoaderRoute: typeof ApiAppResearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/signup': {
+      id: '/api/app/signup'
+      path: '/api/app/signup'
+      fullPath: '/api/app/signup'
+      preLoaderRoute: typeof ApiAppSignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/book-file/$slug': {
       id: '/api/book-file/$slug'
       path: '/api/book-file/$slug'
       fullPath: '/api/book-file/$slug'
       preLoaderRoute: typeof ApiBookFileSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/owner/dashboard': {
+      id: '/api/owner/dashboard'
+      path: '/api/owner/dashboard'
+      fullPath: '/api/owner/dashboard'
+      preLoaderRoute: typeof ApiOwnerDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/owner/gate': {
+      id: '/api/owner/gate'
+      path: '/api/owner/gate'
+      fullPath: '/api/owner/gate'
+      preLoaderRoute: typeof ApiOwnerGateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/push/notify': {
+      id: '/api/push/notify'
+      path: '/api/push/notify'
+      fullPath: '/api/push/notify'
+      preLoaderRoute: typeof ApiPushNotifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/push/register': {
+      id: '/api/push/register'
+      path: '/api/push/register'
+      fullPath: '/api/push/register'
+      preLoaderRoute: typeof ApiPushRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/push/test': {
+      id: '/api/push/test'
+      path: '/api/push/test'
+      fullPath: '/api/push/test'
+      preLoaderRoute: typeof ApiPushTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/library_/$subject/$grade': {
@@ -1017,45 +1896,118 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LibrarySubjectGradeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/app/account/email': {
+      id: '/api/app/account/email'
+      path: '/api/app/account/email'
+      fullPath: '/api/app/account/email'
+      preLoaderRoute: typeof ApiAppAccountEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/chat/channels': {
+      id: '/api/app/chat/channels'
+      path: '/api/app/chat/channels'
+      fullPath: '/api/app/chat/channels'
+      preLoaderRoute: typeof ApiAppChatChannelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/chat/messages': {
+      id: '/api/app/chat/messages'
+      path: '/api/app/chat/messages'
+      fullPath: '/api/app/chat/messages'
+      preLoaderRoute: typeof ApiAppChatMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/password-reset/confirm': {
+      id: '/api/app/password-reset/confirm'
+      path: '/confirm'
+      fullPath: '/api/app/password-reset/confirm'
+      preLoaderRoute: typeof ApiAppPasswordResetConfirmRouteImport
+      parentRoute: typeof ApiAppPasswordResetRoute
+    }
+    '/api/app/password-reset/start': {
+      id: '/api/app/password-reset/start'
+      path: '/start'
+      fullPath: '/api/app/password-reset/start'
+      preLoaderRoute: typeof ApiAppPasswordResetStartRouteImport
+      parentRoute: typeof ApiAppPasswordResetRoute
+    }
+    '/api/app/account/email/confirm': {
+      id: '/api/app/account/email/confirm'
+      path: '/confirm'
+      fullPath: '/api/app/account/email/confirm'
+      preLoaderRoute: typeof ApiAppAccountEmailConfirmRouteImport
+      parentRoute: typeof ApiAppAccountEmailRoute
+    }
+    '/api/app/account/email/start': {
+      id: '/api/app/account/email/start'
+      path: '/start'
+      fullPath: '/api/app/account/email/start'
+      preLoaderRoute: typeof ApiAppAccountEmailStartRouteImport
+      parentRoute: typeof ApiAppAccountEmailRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+  AuthenticatedAdhkarRoute: typeof AuthenticatedAdhkarRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAiRoute: typeof AuthenticatedAiRoute
   AuthenticatedAnnouncementsRoute: typeof AuthenticatedAnnouncementsRoute
   AuthenticatedChatRoute: typeof AuthenticatedChatRoute
+  AuthenticatedExamRoute: typeof AuthenticatedExamRoute
   AuthenticatedHadithRoute: typeof AuthenticatedHadithRoute
+  AuthenticatedLearnSignRoute: typeof AuthenticatedLearnSignRoute
+  AuthenticatedMateRoute: typeof AuthenticatedMateRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedNotesRoute: typeof AuthenticatedNotesRoute
   AuthenticatedOfflineRoute: typeof AuthenticatedOfflineRoute
+  AuthenticatedPlantRoute: typeof AuthenticatedPlantRoute
   AuthenticatedQuranRoute: typeof AuthenticatedQuranRoute
   AuthenticatedReviewsRoute: typeof AuthenticatedReviewsRoute
   AuthenticatedSearchRoute: typeof AuthenticatedSearchRoute
+  AuthenticatedSignRoute: typeof AuthenticatedSignRoute
+  AuthenticatedSignLiveRoute: typeof AuthenticatedSignLiveRoute
+  AuthenticatedSignReviewRoute: typeof AuthenticatedSignReviewRoute
+  AuthenticatedStudyRoute: typeof AuthenticatedStudyRoute
+  AuthenticatedSubjectsRoute: typeof AuthenticatedSubjectsRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
+  AuthenticatedWeaknessesRoute: typeof AuthenticatedWeaknessesRoute
   AuthenticatedCoursesCourseIdRoute: typeof AuthenticatedCoursesCourseIdRoute
   AuthenticatedReadBookIdRoute: typeof AuthenticatedReadBookIdRoute
+  AuthenticatedStudySubjectRoute: typeof AuthenticatedStudySubjectRoute
   AuthenticatedTeachersTeacherIdRoute: typeof AuthenticatedTeachersTeacherIdRoute
   AuthenticatedVideosVideoIdRoute: typeof AuthenticatedVideosVideoIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+  AuthenticatedAdhkarRoute: AuthenticatedAdhkarRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAiRoute: AuthenticatedAiRoute,
   AuthenticatedAnnouncementsRoute: AuthenticatedAnnouncementsRoute,
   AuthenticatedChatRoute: AuthenticatedChatRoute,
+  AuthenticatedExamRoute: AuthenticatedExamRoute,
   AuthenticatedHadithRoute: AuthenticatedHadithRoute,
+  AuthenticatedLearnSignRoute: AuthenticatedLearnSignRoute,
+  AuthenticatedMateRoute: AuthenticatedMateRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedNotesRoute: AuthenticatedNotesRoute,
   AuthenticatedOfflineRoute: AuthenticatedOfflineRoute,
+  AuthenticatedPlantRoute: AuthenticatedPlantRoute,
   AuthenticatedQuranRoute: AuthenticatedQuranRoute,
   AuthenticatedReviewsRoute: AuthenticatedReviewsRoute,
   AuthenticatedSearchRoute: AuthenticatedSearchRoute,
+  AuthenticatedSignRoute: AuthenticatedSignRoute,
+  AuthenticatedSignLiveRoute: AuthenticatedSignLiveRoute,
+  AuthenticatedSignReviewRoute: AuthenticatedSignReviewRoute,
+  AuthenticatedStudyRoute: AuthenticatedStudyRoute,
+  AuthenticatedSubjectsRoute: AuthenticatedSubjectsRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
+  AuthenticatedWeaknessesRoute: AuthenticatedWeaknessesRoute,
   AuthenticatedCoursesCourseIdRoute: AuthenticatedCoursesCourseIdRoute,
   AuthenticatedReadBookIdRoute: AuthenticatedReadBookIdRoute,
+  AuthenticatedStudySubjectRoute: AuthenticatedStudySubjectRoute,
   AuthenticatedTeachersTeacherIdRoute: AuthenticatedTeachersTeacherIdRoute,
   AuthenticatedVideosVideoIdRoute: AuthenticatedVideosVideoIdRoute,
 }
@@ -1063,14 +2015,42 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface ApiAppPasswordResetRouteChildren {
+  ApiAppPasswordResetConfirmRoute: typeof ApiAppPasswordResetConfirmRoute
+  ApiAppPasswordResetStartRoute: typeof ApiAppPasswordResetStartRoute
+}
+
+const ApiAppPasswordResetRouteChildren: ApiAppPasswordResetRouteChildren = {
+  ApiAppPasswordResetConfirmRoute: ApiAppPasswordResetConfirmRoute,
+  ApiAppPasswordResetStartRoute: ApiAppPasswordResetStartRoute,
+}
+
+const ApiAppPasswordResetRouteWithChildren =
+  ApiAppPasswordResetRoute._addFileChildren(ApiAppPasswordResetRouteChildren)
+
+interface ApiAppAccountEmailRouteChildren {
+  ApiAppAccountEmailConfirmRoute: typeof ApiAppAccountEmailConfirmRoute
+  ApiAppAccountEmailStartRoute: typeof ApiAppAccountEmailStartRoute
+}
+
+const ApiAppAccountEmailRouteChildren: ApiAppAccountEmailRouteChildren = {
+  ApiAppAccountEmailConfirmRoute: ApiAppAccountEmailConfirmRoute,
+  ApiAppAccountEmailStartRoute: ApiAppAccountEmailStartRoute,
+}
+
+const ApiAppAccountEmailRouteWithChildren =
+  ApiAppAccountEmailRoute._addFileChildren(ApiAppAccountEmailRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AboutRoute: AboutRoute,
   AuthRoute: AuthRoute,
   BaccalaureateRoute: BaccalaureateRoute,
   GateRoute: GateRoute,
   HealthzRoute: HealthzRoute,
   LibraryRoute: LibraryRoute,
+  LoginRoute: LoginRoute,
   McpRoute: McpRoute,
   ResearchRoute: ResearchRoute,
   ResetPasswordRoute: ResetPasswordRoute,
@@ -1082,6 +2062,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapTeachersDotxmlRoute: SitemapTeachersDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SwV14DotjsRoute: SwV14DotjsRoute,
+  SwV15DotjsRoute: SwV15DotjsRoute,
   TeachersRoute: TeachersRoute,
   ThanawyaRoute: ThanawyaRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
@@ -1089,15 +2070,43 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiAiStreamRoute: ApiAiStreamRoute,
   ApiAiUploadRoute: ApiAiUploadRoute,
+  ApiBookDumpRoute: ApiBookDumpRoute,
+  ApiBookIngestRoute: ApiBookIngestRoute,
   ApiBooksListRoute: ApiBooksListRoute,
+  ApiCheckPhoneRoute: ApiCheckPhoneRoute,
+  ApiExamCorrectRoute: ApiExamCorrectRoute,
+  ApiHealthRoute: ApiHealthRoute,
   ApiHealthCronRoute: ApiHealthCronRoute,
+  ApiModerateRoute: ApiModerateRoute,
+  ApiPlantAnalyzeRoute: ApiPlantAnalyzeRoute,
   ApiResetCronRoute: ApiResetCronRoute,
   ApiResetOutboxRoute: ApiResetOutboxRoute,
+  ApiResetSendRoute: ApiResetSendRoute,
+  ApiStudyPlanRoute: ApiStudyPlanRoute,
+  ApiStudyProgressRoute: ApiStudyProgressRoute,
+  ApiStudyQuizRoute: ApiStudyQuizRoute,
+  ApiVerifyEmailRoute: ApiVerifyEmailRoute,
+  AppMansitkDotapkRoute: AppMansitkDotapkRoute,
   BSlugRoute: BSlugRoute,
   TeacherSlugRoute: TeacherSlugRoute,
+  AppIndexRoute: AppIndexRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiAppAiRoute: ApiAppAiRoute,
+  ApiAppBookFileTicketRoute: ApiAppBookFileTicketRoute,
+  ApiAppHelloRoute: ApiAppHelloRoute,
+  ApiAppPasswordResetRoute: ApiAppPasswordResetRouteWithChildren,
+  ApiAppResearchRoute: ApiAppResearchRoute,
+  ApiAppSignupRoute: ApiAppSignupRoute,
   ApiBookFileSlugRoute: ApiBookFileSlugRoute,
+  ApiOwnerDashboardRoute: ApiOwnerDashboardRoute,
+  ApiOwnerGateRoute: ApiOwnerGateRoute,
+  ApiPushNotifyRoute: ApiPushNotifyRoute,
+  ApiPushRegisterRoute: ApiPushRegisterRoute,
+  ApiPushTestRoute: ApiPushTestRoute,
   LibrarySubjectGradeRoute: LibrarySubjectGradeRoute,
+  ApiAppAccountEmailRoute: ApiAppAccountEmailRouteWithChildren,
+  ApiAppChatChannelsRoute: ApiAppChatChannelsRoute,
+  ApiAppChatMessagesRoute: ApiAppChatMessagesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

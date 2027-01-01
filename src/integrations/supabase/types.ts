@@ -14,6 +14,7 @@ export type Database = {
   }
   public: {
     Tables: {
+      sign_words: { Row: { id: string; word: string; takes: Json; created_by: string; status: string; created_at: string }; Insert: { id?: string; word: string; takes: Json; created_by?: string; status?: string; created_at?: string }; Update: Partial<{ id: string; word: string; takes: Json; created_by: string; status: string; created_at: string }>; Relationships: [] }
       activity: {
         Row: {
           created_at: string

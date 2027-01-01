@@ -2,6 +2,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Suspense, lazy } from "react";
 import { PublicLibrary } from "@/components/PublicPages";
+import { LibraryFirstCards } from "@/components/LibraryFirstCards";
 import { useAuth } from "@/hooks/use-auth";
 import { OfflineHome } from "@/components/OfflineHome";
 import { hasCachedSession, isOffline } from "@/lib/session-cache";
@@ -12,6 +13,9 @@ const AppLibrary = lazy(() => import("@/components/AppLibrary"));
 const SITE = "https://www.mansitk.workers.dev";
 
 export const Route = createFileRoute("/library")({
+  validateSearch: (search: Record<string, unknown>): { type?: string } => ({
+    type: typeof search.type === "string" ? search.type : undefined,
+  }),
   loader: async () => {
     try {
       const books = await listPublicBooks();
@@ -42,11 +46,13 @@ export const Route = createFileRoute("/library")({
 function LibraryRoute() {
   const { books } = Route.useLoaderData();
   const { user } = useAuth();
+  const { type } = Route.useSearch();
   if (isOffline() && hasCachedSession() && !user) return <OfflineHome />;
   if (user) {
     return (
-      <Suspense fallback={null}>
-        <AppLibrary />
+      // الكروت الأولى بتترندر من السيرفر بنفس الحجم، والباقي بيكمّل بعد كده
+      <Suspense fallback={<LibraryFirstCards books={books ?? []} />}>
+        <AppLibrary initialType={type} initialBooks={books ?? []} />
       </Suspense>
     );
   }

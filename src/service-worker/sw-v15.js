@@ -5,7 +5,7 @@
    - قشرة التطبيق (HTML + JS + CSS) بتتخزن عند التثبيت، مش عند أول زيارة،
      عشان التطبيق يفتح من غير نت زي أي تطبيق متثبت.
 */
-const VERSION = "v16";
+const VERSION = "v17";
 const SHELL = `mansitk-shell-${VERSION}`;
 const BOOKS = "mansitk-books"; // بيانات المستخدم — مبنمسحهاش أبدًا
 const SHELL_HTML = "/__shell.html"; // نسخة HTML للتطبيق كله لما الصفحة المطلوبة مش متخزنة
@@ -21,15 +21,27 @@ const PRECACHE = [
 // الصفحات الأساسية اللي بنجهّزها بعد التثبيت
 const WARM = ["/", "/library", "/account", "/offline"];
 // مسارات ممنوع تتكاش نهائيًا
-const NEVER = [/^\/api\//, /^\/auth/, /^\/reset-password/, /^\/sw\.js$/, /^\/mcp/, /^\/\.well-known/];
+const NEVER = [
+  /^\/api\//,
+  /^\/auth/,
+  /^\/reset-password/,
+  // ملف الـservice worker نفسه ممنوع يتكاش أبدًا — لو اتكاش الجهاز بيفضل
+  // على نسخة قديمة للأبد ومش بيتحدّث.
+  /^\/sw-[^/]*\.js$/,
+  /^\/sw\.js$/,
+  /^\/mcp/,
+  /^\/\.well-known/,
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL);
-      await cache.addAll(PRECACHE).catch(() => undefined);
-      await cacheAllAssets(cache);
-      await warmShell(cache);
+      const withTimeout = (p, ms) =>
+        Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, ms))]);
+      await withTimeout(cache.addAll(PRECACHE), 15000);
+      await withTimeout(cacheAllAssets(cache), 25000);
+      await withTimeout(warmShell(cache), 25000);
       await self.skipWaiting();
     })(),
   );

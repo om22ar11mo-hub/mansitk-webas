@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Send, Trash2, Ban } from "lucide-react";
 import { toast } from "sonner";
@@ -167,6 +167,30 @@ function Chat() {
     if (!value || !user) return;
 
     setText("");
+
+    // كاشف التنمر: الرسالة بتتفحص قبل ما تتنشر
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session?.session?.access_token;
+      if (token) {
+        const res = await fetch("/api/moderate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ text: value, context: "chat" }),
+        });
+        const verdict = await res.json();
+        if (verdict && verdict.allowed === false) {
+          toast.error(verdict.message || "الرسالة دي فيها إساءة فممنعتش");
+          if (verdict.reason) toast.message(`السبب: ${verdict.reason}`);
+          await logActivity(user.id, verdict.banned ? "حظر بعد تكرار الإساءة" : "محاولة إساءة في الشات", value.slice(0, 120));
+          if (!verdict.banned) setText(value);
+          return;
+        }
+      }
+    } catch {
+      // لو الفحص وقع، منمنعش الشات
+    }
+
     const { error } = await supabase.from("chat_messages").insert({
       user_id: user.id,
       name: profile?.name ?? "طالب",
@@ -199,6 +223,12 @@ function Chat() {
 
   return (
     <AppShell>
+      <div className="mb-2 flex gap-2">
+        <span className="rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground">الدردشة العامة</span>
+        <Link to="/subjects" className="rounded-full border border-border px-3 py-1 text-[11px] font-bold">
+          📚 دردشة المواد
+        </Link>
+      </div>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-lg font-extrabold">💬 غرفة الدردشة العامة</h2>
         <div className="flex items-center gap-2">
