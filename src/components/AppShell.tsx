@@ -297,8 +297,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div>
         <main className="mx-auto w-full max-w-3xl px-4 py-4 md:max-w-5xl md:px-6 lg:max-w-6xl lg:px-8 lg:py-6">
-          {!isPublicBookPage && design === "g4" && <InAppBanner inline />}
-          {/* تنبيه «عندك كتب على جهاز تاني» — بقى جوه المحتوى مش عايم فوقه */}
+          {/* شريط الإعلان محجوز بارتفاعه النهائي في HTML السيرفر، فظهوره بعد
+              الهيدريشن مش بيحرّك المحتوى اللي تحته. */}
+          {!isPublicBookPage && design === "g4" && (
+            <div className="h-10">
+              <InAppBanner inline />
+            </div>
+          )}
+          {/* كارت «محفوظ على جهاز تاني» بقى بانر ثابت — مش بيدفع القايمة ولا
+              بيسيب مكان فاضي لما ميكونش موجود */}
           <SavedElsewhereNotice />
           {children}
         </main>
