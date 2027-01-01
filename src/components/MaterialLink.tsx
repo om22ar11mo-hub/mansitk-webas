@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Download, Eye, FileText, X } from "lucide-react";
 import { signedUrl } from "@/lib/media";
 import { externalTargets } from "@/lib/external-links";
+import { checkExternalLink } from "@/lib/link-check.functions";
 import { Button } from "@/components/ui/button";
 import { PdfViewer } from "@/components/PdfViewer";
 import { useAuth } from "@/hooks/use-auth";
@@ -34,6 +35,16 @@ export function MaterialLink({
     enabled: reading && !!path && !external,
   });
 
+  // لينك خارجي ميت؟ بنعرف قبل ما نعرض أزرار تودّي الطالب لصفحة خطأ
+  const alive = useQuery({
+    queryKey: ["material-alive", href],
+    queryFn: () => checkExternalLink({ data: { url: href as string } }),
+    enabled: !!href,
+    staleTime: 1000 * 60 * 60 * 6,
+    retry: 0,
+  });
+  const dead = !!href && !!alive.data && !alive.data.ok;
+
   const embedUrl = external?.embed;
   const downloadUrl = external ? external.download : link.data;
   const openUrl = external?.open;
@@ -50,12 +61,17 @@ export function MaterialLink({
         <FileText className="size-5 shrink-0 text-primary" />
         <span className="min-w-0 flex-1 truncate text-sm font-bold">{title}</span>
 
-        {canRead && (
+        {dead && (
+          <span className="shrink-0 rounded-lg bg-surface px-2.5 py-1.5 text-[11px] font-bold text-[#8b7a68]">
+            الملف مش متاح دلوقتي
+          </span>
+        )}
+        {!dead && canRead && (
           <Button size="sm" onClick={startReading}>
             <Eye />مشاهدة
           </Button>
         )}
-        {!canRead && openUrl && (
+        {!dead && !canRead && openUrl && (
           <Button asChild size="sm" onClick={() => void logActivity(user?.id, "material_open", title)}>
             <a href={openUrl} target="_blank" rel="noreferrer">
               <Eye />مشاهدة
@@ -63,7 +79,7 @@ export function MaterialLink({
           </Button>
         )}
 
-        {downloadUrl && (
+        {!dead && downloadUrl && (
           <Button asChild size="sm" variant="secondary" aria-label={`تحميل ${title}`}>
             <a
               href={downloadUrl}
