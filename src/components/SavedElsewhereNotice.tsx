@@ -118,7 +118,7 @@ export function SavedElsewhereNotice() {
           aria-expanded={open}
         >
           <span className="block truncate text-[12.5px] font-extrabold text-[#2a2018]">
-            عندك {books.length} كتاب محفوظ على جهاز
+            عندك {books.length} كتاب على جهاز تاني
           </span>
           <span className="block text-[10.5px] text-[#8b7a68]">
             {open ? "اقفل القايمة" : "شوف القايمة"}
