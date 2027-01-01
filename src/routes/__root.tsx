@@ -17,6 +17,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/hooks/use-auth";
 import { Toaster } from "@/components/ui/sonner";
 import { RouteError } from "@/components/RouteError";
+import { GATE_GUARD } from "@/lib/gate-guard";
 
 
 /** بيفتح آخر نسخة محفوظة من بيانات الشاشات، وبيحفظ كل نتيجة ناجحة. */
@@ -310,6 +311,8 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="ar" dir="rtl" className="dark">
       <head>
+        {/* بوابة الزائر: لازم تشتغل قبل أي باندل، عشان التحويل ميعتمدش على تحميل الـJS. */}
+        <script dangerouslySetInnerHTML={{ __html: GATE_GUARD }} />
         <HeadContent />
 
         <style dangerouslySetInnerHTML={{ __html: BOOT_CSS }} />
