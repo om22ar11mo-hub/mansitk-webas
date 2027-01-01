@@ -50,6 +50,13 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
       try {
 
         // لو الملف متخزّن على الجهاز بنقراه من الذاكرة — كده بيفتح من غير نت
+        if (url) {
+          const u = url;
+          console.log("PDF_URL_LEN " + u.length + " " + u);
+          fetch(u, { headers: { Range: "bytes=0-1023" } })
+            .then((r) => console.log("PDF_PROBE_OK " + r.status + " " + (r.headers.get("content-range") || "")))
+            .catch((e) => console.log("PDF_PROBE_FAIL " + String((e as Error)?.message || e)));
+        }
         const task = data
           ? pdfjs.getDocument({ data: data as Uint8Array })
           : pdfjs.getDocument({

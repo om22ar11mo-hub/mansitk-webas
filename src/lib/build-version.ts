@@ -1,3 +1,3 @@
 // ملف مولَّد أوتوماتيك وقت البناء — ما تعدّلوش بإيدك.
-export const BUILD_VERSION = "e72f156-2027-01-011717";
+export const BUILD_VERSION = "3fa94fa-2027-01-011718";
 export const SIGN_IMAGE_COUNT = 28;
