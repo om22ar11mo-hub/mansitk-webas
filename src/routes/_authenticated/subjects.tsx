@@ -4,7 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Mic, Plus, Send, Trash2, X } from "lucide-react";
+import { Keyboard, Mic, Plus, Send, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { AppShell } from "@/components/AppShell";
@@ -79,6 +79,7 @@ function SubjectsPage() {
   const [catalog, setCatalog] = useState<string[]>([]);
   const [pick, setPick] = useState("");
   const [recording, setRecording] = useState(false);
+  const [showText, setShowText] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
@@ -335,34 +336,52 @@ function SubjectsPage() {
             </button>
           )}
 
-          <div className="sticky bottom-20 mt-3 flex items-end gap-2 rounded-3xl bg-card p-2 shadow-card">
-            <button
-              type="button"
-              onClick={() => void startRecording()}
-              aria-label="اشرح بالمايك"
-              className={`flex size-11 shrink-0 items-center justify-center rounded-full ${
-                recording ? "animate-pulse bg-destructive text-white" : "bg-muted text-foreground"
-              }`}
-            >
-              <Mic className="size-5" />
-            </button>
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onFocus={() => void loadCatalog()}
-              rows={1}
-              placeholder="اشرح اللي فهمته…"
-              className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-            />
-            <button
-              type="button"
-              disabled={busy || !text.trim()}
-              onClick={() => void send({ text })}
-              aria-label="إرسال"
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
-            >
-              <Send className="size-5" />
-            </button>
+          <div className="sticky bottom-20 mt-3 rounded-3xl bg-card p-2 shadow-card">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void startRecording()}
+                aria-label="اشرح بالمايك"
+                className={`flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl text-sm font-extrabold ${
+                  recording ? "animate-pulse bg-destructive text-white" : "bg-primary text-primary-foreground"
+                }`}
+              >
+                <Mic className="size-6" />
+                {recording ? "دوس توقف" : busy ? "لحظة…" : "اتكلم وأنا أسمعك"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowText((v) => !v)}
+                aria-label="اكتب بدل الكلام"
+                className={`flex size-12 shrink-0 items-center justify-center rounded-2xl border ${
+                  showText ? "border-primary text-primary" : "border-border text-muted-foreground"
+                }`}
+              >
+                <Keyboard className="size-5" />
+              </button>
+            </div>
+            {showText && (
+              <div className="mt-2 flex items-end gap-2">
+                <textarea
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onFocus={() => void loadCatalog()}
+                  rows={1}
+                  autoFocus
+                  placeholder="اكتب اللي فهمته…"
+                  className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+                />
+                <button
+                  type="button"
+                  disabled={busy || !text.trim()}
+                  onClick={() => void send({ text })}
+                  aria-label="إرسال"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
+                >
+                  <Send className="size-5" />
+                </button>
+              </div>
+            )}
           </div>
           {recording && <p className="mt-2 text-center text-xs text-destructive">بتسجل… دوس المايك تاني عشان توقف</p>}
           <div className="h-40" aria-hidden />

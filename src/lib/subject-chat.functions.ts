@@ -14,6 +14,7 @@ const JOB = [
   "لو كلامه غلط في حاجة أساسية اشرحها من الأول بمثال بسيط.",
   "خليك مختصر: من ٣ لـ٨ أسطر، من غير ماركداون ولا جداول.",
   "لو السؤال تبع مادة دراسية تانية (مش المادة الحالية)، ما تجاوبش عليه، ورد بالسطر ده بس من غير أي كلام تاني: [[مادة: اسم المادة]]",
+  "لو الطالب طلب شرح أو حل، اعملها حل عملي متدرّج خطوة بخطوة (أرقام/مثال محسوب)، مش كلام عام ولا رد جاهز.",
 ].join("\n");
 
 export const askSubject = createServerFn({ method: "POST" })
@@ -109,11 +110,21 @@ export const askSubject = createServerFn({ method: "POST" })
     try {
       let system = systemPrompt(profile, `${JOB}\nالمادة الحالية: ${data.subject}.`);
       if (isMate) {
-        const { data: mine } = await supabase
-          .from("subject_chats")
-          .select("subject")
-          .eq("user_id", userId);
-        system = matePrompt(profile, ((mine ?? []) as { subject: string }[]).map((m) => m.subject));
+        // الزميل لازم يعرف كل مواد الطالب (من صفه ومساره) مش بس اللي فتحها
+        const names = new Set<string>();
+        const { data: mine } = await supabase.from("subject_chats").select("subject").eq("user_id", userId);
+        for (const row of (mine ?? []) as { subject: string }[]) if (row.subject) names.add(row.subject);
+        const { data: studied } = await supabase.from("study_subjects").select("subject").eq("user_id", userId);
+        for (const row of (studied ?? []) as { subject: string }[]) if (row.subject) names.add(row.subject);
+        if (profile.grade) {
+          const { data: books } = await supabase
+            .from("books")
+            .select("subject")
+            .eq("grade", profile.grade)
+            .limit(1000);
+          for (const row of (books ?? []) as { subject: string | null }[]) if (row.subject) names.add(row.subject);
+        }
+        system = matePrompt(profile, Array.from(names).slice(0, 14));
       }
       const askTurn: Turn = isMate && data.ask ? { role: "user", text: "اسألني سؤال جديد" } : last;
       const reply = await askAI(isMate ? "companion" : "subject", system, [...turns, askTurn]);
