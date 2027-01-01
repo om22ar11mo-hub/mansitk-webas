@@ -7,7 +7,7 @@ import { OfflineHome } from "@/components/OfflineHome";
 import { hasCachedSession, isOffline } from "@/lib/session-cache";
 import { listPublicBooks } from "@/lib/public-books.functions";
 import { hasAuthCookie } from "@/lib/auth-cookie.functions";
-import { AppShellSkeleton } from "@/components/AppShellSkeleton";
+import { LogoMark } from "@/components/LogoMark";
 
 const AppHome = lazy(() => import("@/components/AppHome"));
 
@@ -15,9 +15,14 @@ const AppHome = lazy(() => import("@/components/AppHome"));
 // الأول — ده بيوفر رحلة شبكة كاملة على الموبايل.
 if (typeof window !== "undefined") void import("@/components/AppHome");
 
-/** هيكل الشل الكامل (هيدر + محتوى + شريط سفلي) بيظهر فورًا بدل الشاشة الفاضية. */
+/** وقت التحميل: الشتلة لوحدها في نص الشاشة، بنفس خلفية شاشة البداية — مفيش
+ *  أي بلوكات رمادية ولا هيكل جانبها، والصفحة بتظهر كاملة مرة واحدة بعدها. */
 function HomeSkeleton() {
-  return <AppShellSkeleton />;
+  return (
+    <div className="grid min-h-screen place-items-center bg-[#FAF3E6]" aria-busy="true">
+      <LogoMark animate colored className="w-[156px] max-w-[64vw]" />
+    </div>
+  );
 }
 
 const SITE = "https://www.mansitk.workers.dev";
