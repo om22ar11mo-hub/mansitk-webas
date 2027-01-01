@@ -82,7 +82,7 @@ export function SavedElsewhereNotice() {
   // بانر ثابت مش في مسار المحتوى: كان بيوصل بعد الهيدريشن ويزق قايمة المكتبة
   // لتحت (قفزة 0.46)، دلوقتي بيطلع فوق الشريط السفلي من غير ما يحرّك حاجة.
   return (
-    <div className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto w-auto max-w-md rounded-2xl border border-border bg-card p-4 shadow-card">
+    <div className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-h-[42vh] w-auto max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
           <HardDriveDownload className="size-5" />
