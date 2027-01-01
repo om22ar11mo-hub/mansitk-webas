@@ -194,6 +194,14 @@ export function PdfViewer({ url, data, maxPages }: { url?: string; data?: ArrayB
       } catch (err) {
         console.warn("pdf view failed", err);
         if (!cancelled) {
+          // تشخيص مؤقت: بنطبع تفاصيل الفشل عشان نعرف السبب الحقيقي
+          console.error("PDF_OPEN_FAIL", {
+            name: err instanceof Error ? err.name : typeof err,
+            message: err instanceof Error ? err.message : String(err),
+            hasData: !!data,
+            dataLen: data ? (data as ArrayBuffer).byteLength : null,
+            url: url ? url.slice(0, 120) : null,
+          });
           setErrorText(err instanceof Error ? `${err.name}: ${err.message}` : String(err));
           setStatus("error");
         }
